@@ -1,0 +1,1880 @@
+"use strict";
+/* MaykzzzPlay · web pública de la comunidad.
+   Réplica del prototipo «Equipos de Overwatch» de Muse.
+   Datos en el navegador (localStorage); el multiusuario real llegará
+   con cuentas + base de datos + login oficial Battle.net/Twitch. */
+const HEROES=[
+["ana","Ana","Support","Nanoestimulante"],["anran","Anran","DPS",""],["ashe","Ashe","DPS","B.O.B."],
+["baptiste","Baptiste","Support","Matriz de amplificación"],["bastion","Bastion","DPS","Configuración: Artillería"],
+["brigitte","Brigitte","Support","Reagrupación"],["cassidy","Cassidy","DPS","Deadeye"],
+["d-mon","D.Mon","Tanque",""],["d-va","D.Va","Tanque","Autodestrucción"],
+["doctrine","Doctrine","Support",""],["domina","Domina","Tanque",""],
+["doomfist","Doomfist","Tanque","Impacto meteoro"],["echo","Echo","DPS","Duplicar"],
+["emre","Emre","DPS",""],["freja","Freja","DPS",""],
+["genji","Genji","DPS","Hoja del dragón"],["hanzo","Hanzo","DPS","Ataque del dragón"],
+["hazard","Hazard","Tanque","Caída en picado"],["hudson","Hudson","DPS",""],
+["illari","Illari","Support","Sol cautivo"],["jetpack-cat","Jetpack Cat","Support",""],
+["junker-queen","Junker Queen","Tanque","Desenfreno"],["junkrat","Junkrat","DPS","Rueda explosiva"],
+["juno","Juno","Support","Rayo orbital"],["kiriko","Kiriko","Support","Kitsune Rush"],
+["lifeweaver","Lifeweaver","Support","Árbol de la Vida"],["lucio","Lúcio","Support","Barrera de sonido"],
+["mauga","Mauga","Tanque","Jaula"],["mei","Mei","DPS","Ventisca"],
+["mercy","Mercy","Support","Valquiria"],["mizuki","Mizuki","Support",""],
+["moira","Moira","Support","Coalescencia"],["orisa","Orisa","Tanque","Terra Surge"],
+["pharah","Pharah","DPS","Bombardeo"],["ramattra","Ramattra","Tanque","Aniquilación"],
+["reaper","Reaper","DPS","Espiral de muerte"],["reinhardt","Reinhardt","Tanque","Seísmo"],
+["roadhog","Roadhog","Tanque","Toda la carne en el asador"],["shion","Shion","DPS",""],
+["sierra","Sierra","DPS",""],["sigma","Sigma","Tanque","Flujo gravitacional"],
+["sojourn","Sojourn","DPS","Overclock"],["soldado-76","Soldado: 76","DPS","Visor táctico"],
+["sombra","Sombra","DPS","EMP"],["symmetra","Symmetra","DPS","Barrera de fotones"],
+["torbjorn","Torbjörn","DPS","Núcleo de magma"],["tracer","Tracer","DPS","Bomba de pulsos"],
+["vendetta","Vendetta","DPS",""],["venture","Venture","DPS","Sacudida tectónica"],
+["widowmaker","Widowmaker","DPS","Infravisión"],["winston","Winston","Tanque","Furia primigenia"],
+["wrecking-ball","Wrecking Ball","Tanque","Campo de minas"],["wuyang","Wuyang","Support",""],
+["zarya","Zarya","Tanque","Bomba de gravitones"],["zenyatta","Zenyatta","Support","Trascendencia"]
+].map(([id,name,role,ulti])=>({id,name,role,ulti}));
+const heroById=id=>HEROES.find(h=>h.id===id);
+const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
+const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon"};
+const SERVERS=["Europa","Latinoamérica","Norteamérica","Asia"];
+const SERVER_COLOR={"Europa":"#3fa9f5","Latinoamérica":"#2fd6a3","Norteamérica":"#ff5c8a","Asia":"#ffd23f"};
+const MAPS=["King's Row","Ruta 66","Dorado","Hollywood","Eichenwalde","Midtown","Blizzard World","Ilios","Lijiang Tower","Oasis","Colosseo","New Queen Street"];
+const TABS=[
+["inicio","🏠","#ffd23f","Inicio"],["equipos","🛡️","#3fa9f5","Equipos"],["torneos","🏆","#ffb020","Torneos"],
+["tabla","⚔️","#ff5a5a","Tabla"],["tier","📋","#ff7ab6","Tier List"],["juego","🎮","#2fd6a3","Juego"],
+["sorteos","🎁","#b98cff","Sorteos"],["avisos","🔔","#ffd23d","Avisos"],["duo","💞","#ff5c8a","Buscar dúo"],
+["info","ℹ️","#4dd0e1","Info"]];
+const SOCIALS=`
+<a class="soc-ig" href="https://www.instagram.com/maykzzzplay" target="_blank" rel="noopener">📷 @MAYKZZZPLAY</a>
+<a class="soc-tw" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">🟣 MAYKZZZPLAY</a>
+<a class="soc-yt" href="https://www.youtube.com/@MaykzzzPlay" target="_blank" rel="noopener">▶ MAYKZZZPLAY</a>
+<a class="soc-dc" href="https://discord.gg/5c9yYcn3Sb" target="_blank" rel="noopener">💬 DISCORD</a>`;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+/* Admin SOLO si el servidor (/auth/me) lo confirma con la lista blanca
+   ADMIN_TWITCH_LOGINS / ADMIN_BATTLETAGS. Nunca por nombre de perfil
+   ni por localStorage: llamarse "Maykzzz" no da ningún permiso. */
+function isAdmin(){return AUTH.isAdmin===true||AUTH.user?.isAdmin===true}
+const isCreator=()=>isAdmin();
+function adminOnly(){
+ if(isAdmin())return true;
+ modal(`<h2>🔒 Solo el administrador puede hacer esto</h2>
+ <p class="mut">Crear, editar o borrar torneos y sorteos, regalar sobres, crear retos semanales y moderar el chat es solo para el administrador de MaykzzzPlay.</p>
+ <p class="mut">${AUTH.user?"Tu cuenta no tiene acceso de administrador.":"Inicia sesión con la cuenta de administrador si eres Maykzzz."}</p>
+ <div class="row">${AUTH.user?"":'<button class="btn" onclick="openLogin()">Iniciar sesión</button>'}
+ <button class="btn ghost" onclick="closeModal()">Entendido</button></div>`);
+ return false;
+}
+function madridDay(offset=0){const d=new Date(Date.now()+offset*864e5);return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}
+function daySeed(day){let h=0;for(const c of day)h=(h*31+c.charCodeAt(0))>>>0;return h}
+function seeded(day,n){let x=daySeed(day)||1;return()=>{x=(x*1103515245+12345)%2147483648;return Math.floor(x/2147483648*n)}}
+function countdown(to){let ms=Math.max(0,to-Date.now());const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);
+ return (d?d+"d ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
+function hms(to){let ms=Math.max(0,to-Date.now());const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);
+ return h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
+function nextMidnightMadrid(){const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date()).split(":").map(Number);
+ return Date.now()+((24-p[0])*3600-p[1]*60-p[2])*1000}
+const DEF={profile:null,teams:[],tournaments:[],tier:{},tierSaved:"",
+game:{points:0,streak:0,bestStreak:0,lastDay:"",results:{}},packs:0,collection:{},credits:0,opened:0,
+challenges:[{id:"c1",title:"Gana 5 partidas esta semana",goal:5,progress:0,reward:1,done:false}],
+giveaways:[],notices:[{id:"n1",title:"¡Bienvenido a MaykzzzPlay!",body:"Entra cada día: juego diario, cartas, tier list y buscar dúo. Los torneos y sorteos son lo especial.",at:Date.now(),read:false,scope:"Comunidad"}],
+chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],wantRole:"Cualquiera",myRole:"",mode:"5v5",platform:"PC",voice:true,presentation:"",showNumber:false,schedule:""},
+wins:{solo:0,team:0},stats:{challengesDone:0,tournaments:0,community:0},seenBadges:[]};
+let S;
+try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem("maykzzzplay")||"{}"))}catch(e){S=structuredClone(DEF)}
+for(const k in DEF)if(S[k]===undefined)S[k]=structuredClone(DEF[k]);
+S.game=Object.assign(structuredClone(DEF.game),S.game);S.duo=Object.assign(structuredClone(DEF.duo),S.duo);
+S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
+if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
+let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
+function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome()}
+function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save()}
+function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:""}
+function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
+function closeModal(){$("#modal").classList.remove("on");$("#mbox").className="mbox"}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
+let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false}};
+function needProfile(){if(S.profile)return true;openLogin();return false}
+const TWITCH_SVG='<svg viewBox="0 0 24 24" width="26" height="26" fill="#fff" aria-hidden="true"><path d="M4.3 1.8 2.5 6.2v15h5.4V24h3l2.7-2.8h4L22.5 16V1.8H4.3Zm16.4 12.7-2.9 3h-5.9l-2.4 2.5v-2.5H5.1V3.6h15.6v10.9ZM17.3 7.2v5.5h-2V7.2h2Zm-5.4 0v5.5h-2V7.2h2Z"/></svg>';
+const BNET_SVG='<svg viewBox="0 0 24 24" width="26" height="26" fill="#fff" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="3.2"/></svg>';
+function openLogin(){
+ const miss=!AUTH.configured.twitch&&!AUTH.configured.battlenet;
+ modal(`<h2>Iniciar sesión</h2>
+ <p class="mut">Para crear tu cuenta en MaykzzzPlay conéctate con Twitch o con Battle.net, como en las páginas de la comunidad. Pulsas el botón, autorizas en la página oficial de Twitch o de Blizzard y entras. <b>Aquí nunca te pediremos tu contraseña.</b></p>
+ <div class="authbtns">
+  <a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
+  <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a>
+ </div>
+ ${miss?'<p class="small" style="color:#ff8a94;margin-top:12px">⚠️ El inicio de sesión aún está pendiente de configurar por Maykzzz. En cuanto ponga las claves, estos botones funcionarán.</p>':""}
+ <p class="small" style="margin-top:12px">Al entrar se crea tu perfil con tu nombre de Twitch o tu BattleTag. Después podrás modificarlo aparte: rango, rol, héroes y redes.</p>
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`);
+}
+async function loadAuth(){
+ try{const r=await fetch("/auth/me",{headers:{accept:"application/json"}});
+  if(r.ok){AUTH=await r.json();AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){}
+ const u=AUTH.user;
+ if(!u){AUTH.isAdmin=false;renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
+ const isNew=!S.profile;
+ if(isNew){
+  S.profile={name:u.displayName||u.login||u.battletag||"Jugador",battletag:u.battletag||"",rank:"Sin rango",role:"DPS",heroes:[],server:"Europa",instagram:"",twitch:u.provider==="twitch"?(u.login||""):"",discord:"",provider:u.provider,providerId:u.id,avatar:u.avatar||""};
+ }else{
+  S.profile.provider=u.provider;S.profile.providerId=u.id;S.profile.avatar=u.avatar||S.profile.avatar||"";
+  if(u.battletag&&!S.profile.battletag)S.profile.battletag=u.battletag;
+  if(u.provider==="twitch"&&u.login&&!S.profile.twitch)S.profile.twitch=u.login;
+ }
+ save();
+ if(new URLSearchParams(location.search).get("login")==="ok"){
+  history.replaceState(null,"",location.pathname);
+  notify("✅ Sesión iniciada","Has entrado con "+(u.provider==="twitch"?"Twitch":"Battle.net")+". Completa tu perfil: rango, rol y héroes.");
+  openProfile();
+ }else{renderChrome();(VIEWS[tab]||VIEWS.inicio)()}
+}
+async function logoutAuth(){
+ try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
+ AUTH.user=null;AUTH.isAdmin=false;if(S.profile){delete S.profile.provider;delete S.profile.providerId;delete S.profile.isAdmin}
+ save();closeModal();VIEWS[tab]();
+}
+function myTeam(){return S.profile?S.teams.find(t=>t.members.some(m=>m&&m.name===S.profile.name)):null}
+function teamCount(t){return t.members.filter(Boolean).length}
+function pendingRequests(){const t=myTeam();return t&&S.profile&&t.captain===S.profile.name?(t.requests||[]).filter(r=>r.status==="pendiente").length:0}
+function unreadNotices(){return S.notices.filter(n=>!n.read).length}
+function unreadMsgs(){return S.messages.filter(m=>!m.read&&m.to===S.profile?.name).length}
+function censor(text){return text.replace(/https?:\/\/\S+/g,"***").replace(/\b(mierda|puta|puto|cabr[oó]n|gilipollas|imb[eé]cil|idiota|joder|co[ñn]o)\b/gi,m=>"*".repeat(m.length))}
+
+/* ---------------- CABECERA + PESTAÑAS + PIE ---------------- */
+function renderChrome(){
+ const p=S.profile,t=myTeam(),flash=S.duo.flashUntil>Date.now();
+ const players=S.teams.reduce((a,x)=>a+teamCount(x),0)+(p&&!t?1:0);
+ const g=S.giveaways.filter(x=>!x.winner&&new Date(x.ends)>new Date()).length;
+ const req=pendingRequests(),un=unreadNotices(),um=unreadMsgs();
+ $("#hero").innerHTML=`<div class="hero-in">
+  <div class="hero-top">
+   <div class="brandrow">
+    <img class="hero-logo" src="assets/logo.png" alt="MaykzzzPlay">
+    <div><div class="brandname">MAYKZZZ<span>PLAY</span></div>
+    <div class="brandtag">Guías y directos de Overwatch. Sígueme en:</div></div>
+   </div>
+   <div class="hero-actions">
+    <button class="hact bellbtn" onclick="openBell()" title="Notificaciones">🔔${un?`<span class="pill">${un}</span>`:""}</button>
+    <button class="hact ${tab==="mensajes"?"active":""}" onclick="go('mensajes')">
+      <span style="font-size:24px;color:#f99e1a">💬</span>
+      <span><span class="t">MENSAJES</span><div class="s">PRIVADOS</div></span>
+      ${um?`<span class="pill">${um}</span>`:""}</button>
+    <div class="hcol">
+     <button class="hact ${tab==="perfil"?"active":""}" onclick="openProfile()">
+      <span class="hex">${p?esc(p.name.trim()[0].toUpperCase()):"👤"}</span>
+      <span><span class="t">${p?esc(p.name)+(isCreator()?" 👑":""):"INICIAR SESIÓN"}</span>
+      <div class="s">${p?rankImg(p.rank)+" "+esc(p.rank)+" · "+esc(p.role):"TWITCH O BATTLE.NET"}</div></span></button>
+     <button class="hact blueish ${tab==="miequipo"?"active":""}" onclick="go('miequipo')">
+      <span class="hex blue">🛡️</span>
+      <span><span class="t">MI EQUIPO</span><div class="s">${t?esc(t.name):"CREA TU PERFIL"}</div></span>
+      ${req?`<span class="pill">${req}</span>`:""}</button>
+     <button class="hact pinkish ${flash?"flash-on":""}" onclick="flashDuo()">
+      <span class="hex pink">⚡</span>
+      <span><span class="t">BUSCAR DÚO</span><div class="s">${flash?"Flash activo · "+hms(S.duo.flashUntil):"FLASH · BUSCO YA"}</div></span>
+      ${flash?`<span class="pill green">1</span>`:""}</button>
+    </div>
+   </div>
+  </div>
+  <div class="socials">${SOCIALS}</div>
+  <div class="kicker">COMPETITIVO 5V5 · 1 TANQUE · 2 DPS · 2 SUPPORTS</div>
+  <div class="headline">MONTA TU EQUIPO<br><span class="org">Y A COMPETIR</span></div>
+  <p class="hero-p">Crea tu equipo con su nombre e imagen, solicita el hueco libre de otro según tu rol, habla con la comunidad en el chat general y apuntaos a los torneos.</p>
+  <div class="hero-cta">
+   ${t?`<button class="btn" onclick="go('miequipo')">🛡️ VER MI EQUIPO</button>`
+      :`<button class="btn" onclick="editTeam()">+ CREAR EQUIPO</button>`}
+   <button class="btn glass" onclick="go('duo')"><span style="color:#ff5c8a">♡</span> BUSCAR DÚO</button>
+   <span class="hero-counters"><b>${players}</b> jugadores · <b>${S.teams.length}</b> equipos · <b>${S.tournaments.length}</b> torneos</span>
+   ${g?`<a class="giveaway-link" href="#" onclick="go('sorteos');return false">🎁 ${g} sorteo para subs</a>`:""}
+  </div>
+  ${t?`<div class="myteam-strip">${emblemHtml(t,44)}
+    <span>Tu equipo: <b>${esc(t.name)}</b> (${teamCount(t)}/5 · ${esc(t.server)})</span>
+    <a href="#" onclick="go('miequipo');return false">Gestionarlo en Mi equipo</a></div>`:""}
+ </div>`;
+ const today=madridDay(),gamePending=!S.game.results[today];
+ const invites=S.tournaments.filter(x=>(x.invites||[]).some(i=>i.name===p?.name&&i.status==="pendiente")).length;
+ $("#nav").innerHTML='<div class="nav-in">'+TABS.map(([id,ic,color,label])=>{
+   let b="";
+   if(id==="juego"&&gamePending)b=`<span class="badge">1</span>`;
+   if(id==="avisos"&&un)b=`<span class="badge">${un}</span>`;
+   if(id==="torneos"&&invites)b=`<span class="badge">${invites}</span>`;
+   if(id==="duo"&&S.duo.matches.length)b=`<span class="badge">${S.duo.matches.length}</span>`;
+   const shown=id==="duo"&&innerWidth<560?"Dúo":label;
+   return `<button class="${tab===id?"on":""}" onclick="go('${id}')"><span class="ic" style="color:${color}">${ic}</span>${shown}${b}</button>`}).join("")+"</div>";
+ $("#foot").innerHTML=`<div class="foot-in">
+   <img src="assets/logo.png" alt="">
+   <div><div class="foot-name">MAYKZZZ<span>PLAY</span></div>
+   <div class="small" style="color:#b9c8dc">Vídeos cada día y directos de Overwatch.</div></div>
+   <div class="socials">${SOCIALS}</div>
+   <div class="small" style="color:#8fa3bf;width:100%">Página de fans, sin afiliación con Blizzard. Overwatch es marca de Blizzard Entertainment.</div>
+ </div>`;
+}
+function emblemHtml(t,size=52){
+ const inner=t.img?`<img src="${t.img}" alt="${esc(t.name)}" style="transform:scale(${t.imgScale||1}) translate(${t.imgX||0}%,${t.imgY||0}%)">`
+   :esc((t.tag||t.name||"?").slice(0,3).toUpperCase());
+ return `<span class="emblem" style="width:${size}px;height:${size}px" ${t.img?`onclick="event.stopPropagation();zoomTeamImg('${t.id}')" title="Ampliar imagen"`:""}>${inner}${t.img?'<span class="zoom">🔍+</span>':""}</span>`;
+}
+function zoomTeamImg(id){const t=S.teams.find(x=>x.id===id);if(!t||!t.img)return;
+ modal(`<div style="text-align:center"><img src="${t.img}" style="max-width:100%;border-radius:6px" alt="${esc(t.name)}">
+ <h2 style="margin:12px 0 4px">${esc(t.name)}</h2><p class="mut">${esc(t.server)} · ${teamCount(t)}/5 jugadores</p>
+ <button class="btn" onclick="closeModal()">Cerrar</button></div>`)}
+function openBell(){
+ const list=S.notices.slice(0,12);
+ modal(`<h2>🔔 Notificaciones</h2>
+ ${list.length?list.map(n=>`<div class="msgrow" onclick="closeModal();go('avisos')">
+   <span style="font-size:22px">${n.read?"🔕":"🔔"}</span>
+   <span style="flex:1"><b>${esc(n.title)}</b><br><span class="small">${esc(n.body)}</span></span>
+   ${n.read?"":'<span class="tag red">Nuevo</span>'}</div>`).join("")
+  :'<p class="mut">Sin notificaciones.</p>'}
+ <div class="row" style="margin-top:14px"><button class="btn" onclick="S.notices.forEach(n=>n.read=true);save();closeModal()">Marcar leídas</button>
+ <button class="btn ghost" onclick="closeModal();go('avisos')">Ver avisos</button></div>`);
+}
+const VIEWS={};
+function go(t){tab=t;renderChrome();(VIEWS[t]||VIEWS.inicio)();window.scrollTo({top:0,behavior:"smooth"})}
+function tickCountdowns(){
+ clearInterval(window._cd);
+ window._cd=setInterval(()=>{
+  let alive=false;
+  document.querySelectorAll("[data-cd]").forEach(el=>{alive=true;
+    const kind=el.dataset.cd;
+    el.textContent=kind==="day"?countdown(nextMidnightMadrid()):countdown(+kind)});
+  if(S.duo.flashUntil>Date.now())renderChrome();
+  if(!alive&&S.duo.flashUntil<=Date.now())clearInterval(window._cd);
+ },1000);
+}
+
+/* ---------------- INICIO ---------------- */
+function dailyTitle(){return {pistas:"Adivina el héroe por pistas",ulti:"¿De quién es esta ulti?",mapa:"Adivina el mapa",mayor:"¿Quién es mayor?"}[dailyChallenge().type]}
+VIEWS.inicio=function(){
+ const t=S.tournaments.filter(x=>new Date(x.when)>new Date()).sort((a,b)=>new Date(a.when)-new Date(b.when))[0];
+ const g=S.giveaways.find(x=>!x.winner&&new Date(x.ends)>new Date());
+ const today=madridDay(),done=!!S.game.results[today];
+ const my=myTeam();
+ const open=S.teams.filter(x=>teamCount(x)<5);
+ const holes=S.teams.reduce((a,x)=>a+(5-teamCount(x)),0);
+ const sTier=(S.tier.S||[]).slice(0,6);
+ const cards=Object.keys(S.collection).length;
+ const got=badges().filter(b=>b.got).length;
+ const challenge=S.challenges.find(c=>!c.done)||S.challenges[0];
+ $("#main").innerHTML=`
+ <div class="quick">
+  ${my?`<button class="btn" onclick="go('miequipo')">🛡️ VER MI EQUIPO</button>`
+      :`<button class="btn" onclick="editTeam()">+ CREAR EQUIPO</button>`}
+  <button class="btn pink" onclick="go('duo')">♡ BUSCAR DÚO</button>
+  ${S.packs?`<button class="btn green" onclick="sub.juego='coleccion';go('juego')">🎴 ABRIR ${S.packs} SOBRE${S.packs>1?"S":""}</button>`
+           :`<button class="btn green" onclick="sub.juego='reto';go('juego')">🎮 JUEGO DIARIO</button>`}
+  <button class="btn pur" onclick="sub.juego='retos';go('juego')">◎ RETO SEMANAL</button>
+ </div>
+ <h2 style="font-size:36px">✨ DESTACADO DE LA SEMANA</h2>
+ <div class="feat">
+  <div class="featcard feat-torneo">
+   <div class="lab">🏆 Próximo torneo</div>
+   ${t?`<div class="tit">${esc(t.title)}</div>
+     <div class="chiprow"><span class="tag gold">${esc(t.format)}</span>
+     <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220">${esc(t.server)}</span></div>
+     <div class="dat">📅 ${new Date(t.when).toLocaleString("es-ES",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}<br>
+     👥 ${t.signups.length}${t.cap?"/"+t.cap:""} apuntados${t.cap?" · "+Math.max(0,t.cap-t.signups.length)+" cupos libres":""}${t.waitlist.length?" · "+t.waitlist.length+" en espera":""}
+     ${t.p1?`<br><span style="color:#ffe29a">🎁 1º · ${esc(t.p1)}</span>`:""}</div>`
+     :`<div class="tit">Sin torneo anunciado</div>
+     <div class="dat">Los torneos son lo especial: cuando haya uno, saldrá aquí con su fecha, formato y premios.</div>`}
+   <div class="foot"><button class="btn" style="background:#ffd23f" onclick="go('torneos')">APUNTARME</button></div>
+  </div>
+  <div class="featcard feat-sorteo">
+   <div class="lab">🎁 Sorteo para subs</div>
+   ${g?`<div class="tit">${esc(g.prize)}</div>
+     <div class="count" data-cd="${new Date(g.ends).getTime()}">${countdown(new Date(g.ends))}</div>
+     <div class="dat">Participan todos los subs automáticamente.</div>`
+     :`<div class="tit">Sin sorteo activo</div>
+     <div class="dat">El sorteo mensual para subs de Twitch aparecerá aquí. Participan todos los subs automáticamente.</div>`}
+   <div class="foot"><button class="btn pur" onclick="go('sorteos')">VER SORTEOS</button></div>
+  </div>
+  <div class="featcard feat-juego">
+   <div class="lab">🎮 Juego diario</div>
+   <div class="tit">${done?"¡Reto de hoy completado! 🎉":dailyTitle()}</div>
+   <div class="dat">Racha: <b>${S.game.streak} 🔥</b> · Puntos: <b>${S.game.points}</b> · Sobres por abrir: <b>${S.packs}</b><br>
+   Nuevo reto en <b data-cd="day">${countdown(nextMidnightMadrid())}</b> (00:00 hora española)</div>
+   <div class="foot"><button class="btn green" onclick="sub.juego='reto';go('juego')">JUEGO DIARIO</button></div>
+  </div>
+  <div class="featcard feat-tier">
+   <div class="lab">📋 Tier list de la comunidad</div>
+   ${sTier.length?`<div class="tit">Tier S ahora mismo</div>
+     <div class="chiprow">${sTier.map(id=>`<span class="schip"><img src="assets/heroes/${id}.png" alt="">${esc(heroById(id).name)}</span>`).join("")}</div>
+     <div class="dat">Según las tier lists guardadas. Haz la tuya y mueve el meta.</div>`
+     :`<div class="tit">¿Cómo está el meta?</div>
+     <div class="dat">Todavía no hay tier lists guardadas. Haz la tuya y sé el primero en marcar el tier S.</div>`}
+   <div class="foot"><button class="btn pink" onclick="go('tier')">HACER MI TIER LIST</button></div>
+  </div>
+ </div>
+ <div class="home-cols">
+  <div>
+   <h2 style="font-size:36px">🛡️ ÚLTIMOS EQUIPOS</h2>
+   <p class="mut" style="margin-top:-8px">${S.teams.length} equipos · ${holes} huecos libres</p>
+   ${S.teams.length?S.teams.slice(0,3).map(x=>teamMini(x)).join("")
+     :`<div class="card"><p class="mut">Todavía no hay equipos. Crea el primero, elige tu rol y que la comunidad ocupe los huecos.</p>
+       <button class="btn" onclick="editTeam()">+ CREAR EQUIPO</button></div>`}
+   <button class="btn ghost" style="width:100%;margin-top:12px" onclick="go('equipos')">VER TODOS LOS EQUIPOS Y HUECOS LIBRES</button>
+  </div>
+  <aside>
+   <div class="sidecard duo-side">
+    <div class="lab">💞 Buscar dúo</div>
+    <div class="cond" style="font-size:30px;line-height:1;margin:6px 0">¿CON QUIÉN JUEGAS HOY?</div>
+    <p style="color:rgba(255,255,255,.85);font-size:14px">Por servidor, rango cercano y rol. Con Flash «Busco ya» sales primero dos horas.</p>
+    <button class="btn pink" onclick="go('duo')">♡ EMPEZAR A BUSCAR</button>
+   </div>
+   <div class="card" style="text-align:center;margin-bottom:14px">
+    <div class="cond" style="font-size:20px;letter-spacing:.14em;color:var(--mut)">COLECCIÓN</div>
+    <div style="transform:scale(.72);margin:-34px 0 -30px">${packHtml(false)}</div>
+    <div class="cond" style="font-size:30px">${cards}/55 CARTAS</div>
+    <p class="small">${S.packs?S.packs+" sobre(s) por abrir · ":""}${S.credits} créditos</p>
+    <button class="btn" onclick="sub.juego='coleccion';go('juego')">${S.packs?"ABRIR SOBRES":"VER MI ÁLBUM"}</button>
+   </div>
+   <div class="card" style="margin-bottom:14px">
+    <div class="row"><span style="font-size:30px;color:var(--pur)">◎</span>
+     <div><div class="cond" style="font-size:22px">RETO SEMANAL</div>
+     <div class="small">${challenge?esc(challenge.title)+" · "+challenge.progress+"/"+challenge.goal:"Sin reto activo"}</div>
+     <div class="small">Recompensa: +1 sobre</div></div></div>
+    <button class="btn pur" style="margin-top:10px" onclick="sub.juego='retos';go('juego')">VER RETOS SEMANALES</button>
+   </div>
+   <div class="card">
+    <div class="row"><span style="font-size:30px">🏆</span>
+     <div><div class="cond" style="font-size:22px">LOGROS</div>
+     <div class="small">${got}/24 INSIGNIAS</div></div></div>
+    <div class="bar" style="margin:10px 0"><div style="width:${got/24*100}%"></div></div>
+    <button class="btn ghost" onclick="sub.juego='retos';go('juego')">VER MIS INSIGNIAS</button>
+   </div>
+  </aside>
+ </div>`;
+ tickCountdowns();
+};
+function missingRoles(t){
+ const roles=["Tanque","DPS","DPS","Support","Support"],need={};
+ roles.forEach((r,i)=>{if(!t.members[i])need[r]=(need[r]||0)+1});
+ return Object.entries(need);
+}
+function teamMini(t){
+ const miss=missingRoles(t);
+ return `<div class="card hoverable" style="margin-bottom:12px;cursor:pointer" onclick="go('equipos')">
+  <div class="teammini">${emblemHtml(t)}
+   <div style="flex:1;min-width:0">
+    <div class="cond" style="font-size:24px">[${esc(t.tag||"—")}] ${esc(t.name)}
+     <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:3px">${esc(t.server)}</span></div>
+    <div class="team-desc">${esc(t.desc||"Sin descripción")}</div>
+    <div class="small"><span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span></div>
+    <div class="chiprow" style="margin-top:7px">${miss.length
+      ?miss.map(([r,n])=>`<span class="rolechip role-${r}">BUSCA ${n} ${r.toUpperCase()}</span>`).join("")
+      :'<span class="rolechip" style="background:var(--gold)">EQUIPO COMPLETO</span>'}</div>
+   </div>
+   <div style="text-align:center"><div class="cond" style="font-size:32px;color:var(--accent)">${teamCount(t)}/5</div>
+   <div class="small" style="font-size:11px">jugadores</div></div>
+  </div></div>`;
+}
+
+/* ---------------- EQUIPOS ---------------- */
+VIEWS.equipos=function(){
+ $("#main").innerHTML=`<div class="spread"><h1>🛡️ Equipos</h1>
+ <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>
+ <div class="row" style="margin-bottom:14px">
+  <select id="f-server" style="max-width:240px" onchange="filterTeams()">
+   <option value="">Todos los servidores (${S.teams.length})</option>
+   ${SERVERS.map(s=>`<option value="${s}">${s} (${S.teams.filter(t=>t.server===s).length})</option>`).join("")}</select>
+  <select id="f-role" style="max-width:220px" onchange="filterTeams()">
+   <option value="">Cualquier hueco</option><option>Tanque</option><option>DPS</option><option>Support</option></select>
+  <input id="f-q" style="max-width:260px" placeholder="Buscar equipo…" oninput="filterTeams()">
+ </div><div id="teamlist"></div>`;
+ filterTeams();
+};
+function filterTeams(){
+ const sv=$("#f-server").value,role=$("#f-role").value,q=$("#f-q").value.toLowerCase();
+ const list=S.teams.filter(t=>(!sv||t.server===sv)&&t.name.toLowerCase().includes(q)
+   &&(!role||missingRoles(t).some(([r])=>r===role)));
+ $("#teamlist").innerHTML=list.length?list.map(teamCard).join("")
+  :`<div class="card"><p class="mut">No hay equipos así todavía. Crea el primero y sé capitán.</p>
+    <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>`;
+}
+function teamCard(t){
+ const roles=["Tanque","DPS","DPS","Support","Support"];
+ const mine=S.profile&&t.members.some(m=>m&&m.name===S.profile.name);
+ const slots=roles.map((r,i)=>{const m=t.members[i];
+  const pending=(t.requests||[]).some(x=>x.slot===i&&x.name===S.profile?.name&&x.status==="pendiente");
+  return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
+   ${m?` <b>${esc(m.name)}</b> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
+      :' <span class="mut">Hueco libre</span>'}</span>
+   ${!m&&!mine?(pending?'<span class="tag gold">Solicitud enviada</span>'
+      :`<button class="btn" style="font-size:16px;padding:7px 18px" onclick="requestJoin('${t.id}',${i})">Solicitar unirme</button>`):""}
+  </div>`}).join("");
+ return `<details class="card team" style="margin-bottom:12px">
+  <summary><div class="teammini">${emblemHtml(t,38)}
+   <div style="flex:1;min-width:0">
+    <div class="team-name">[${esc(t.tag||"—")}] ${esc(t.name)}
+     <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:3px">${esc(t.server)}</span>
+     ${mine?'<span class="tag org">Tu equipo</span>':""}</div>
+    <div class="team-desc">${esc(t.desc||"Sin descripción")}</div>
+    <div class="small">${5-teamCount(t)} huecos libres <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span></div>
+   </div>
+   <div style="text-align:center"><div class="cond" style="font-size:30px;color:var(--accent)">${teamCount(t)}/5</div>
+   <div class="small" style="font-size:11px">jugadores</div></div>
+  </div></summary>
+  <div class="team-body">${slots}
+   ${mine?`<p class="small" style="margin-top:10px">Tu equipo se gestiona en <a href="#" onclick="go('miequipo');return false">Mi equipo</a>.</p>`:""}
+  </div></details>`;
+}
+function requestJoin(id,slot){
+ if(!needProfile())return;
+ if(myTeam()){alert("Ya estás en un equipo. Sal primero si quieres cambiar.");return}
+ const t=S.teams.find(x=>x.id===id),roles=["Tanque","DPS","DPS","Support","Support"];
+ modal(`<h2>Solicitar unirme a ${esc(t.name)}</h2>
+ <p class="mut">Pides el hueco de <b>${roles[slot]}</b>. Solo el capitán verá tu solicitud.</p>
+ <label>Mensaje para el capitán (opcional)</label>
+ <textarea id="req-msg" placeholder="Ej.: juego tardes, Gran Maestro, main Ana"></textarea>
+ <div class="row" style="margin-top:14px">
+  <button class="btn" onclick="sendJoinRequest('${id}',${slot})">Enviar solicitud</button>
+  <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function sendJoinRequest(id,slot){
+ const t=S.teams.find(x=>x.id===id);
+ t.requests=t.requests||[];
+ t.requests.push({id:uid(),name:S.profile.name,rank:S.profile.rank,slot,
+  msg:($("#req-msg")?.value||"").trim(),status:"pendiente",at:Date.now()});
+ notify("Solicitud enviada a "+t.name,"El capitán la verá en Mi equipo y te llegará el resultado como aviso.");
+ save();closeModal();VIEWS.equipos();
+}
+let teamImgDraft=null;
+function isTeamCaptain(t){return !!t&&!!S.profile&&t.captain===S.profile.name}
+function captainOnly(t){
+ if(isTeamCaptain(t)||isAdmin())return true;
+ modal(`<h2>🔒 Solo el capitán de este equipo puede hacer esto</h2>
+ <p class="mut">Editar el equipo, expulsar jugadores, responder solicitudes, anotar resultados y disolverlo es solo para su capitán.</p>
+ <div class="row"><button class="btn ghost" onclick="closeModal()">Entendido</button></div>`);
+ return false;
+}
+function editTeam(id){
+ if(!needProfile())return;
+ const t=id?S.teams.find(x=>x.id===id):null;
+ if(t&&!captainOnly(t))return;
+ if(!t&&myTeam()){
+   modal(`<h2 style="color:var(--red)">No puedes crear otro equipo</h2>
+   <p class="mut">Ya estás en «${esc(myTeam().name)}». Sal de ese equipo primero si quieres crear el tuyo.</p>
+   <div class="row"><button class="btn" onclick="closeModal();go('miequipo')">Ir a Mi equipo</button>
+   <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);return}
+ teamImgDraft=t?{img:t.img||"",scale:t.imgScale||1,x:t.imgX||0,y:t.imgY||0}:{img:"",scale:1,x:0,y:0};
+ modal(`<h2>${t?"Editar mi equipo":"Crear equipo"}</h2>
+ <label>Nombre</label><input id="tm-name" value="${esc(t?.name||"")}" placeholder="Nombre del equipo">
+ <div class="grid2"><div><label>Siglas</label><input id="tm-tag" maxlength="5" value="${esc(t?.tag||"")}" placeholder="ABC"></div>
+ <div><label>Servidor</label><select id="tm-server">${SERVERS.map(s=>`<option ${s===(t?.server||S.profile.server)?"selected":""}>${s}</option>`).join("")}</select></div></div>
+ <label>Descripción</label><textarea id="tm-desc" placeholder="Qué buscáis, horarios, nivel…">${esc(t?.desc||"")}</textarea>
+ ${t?"":`<label>Tu rol en el equipo</label><select id="tm-slot">${["Tanque","DPS 1","DPS 2","Support 1","Support 2"].map((r,i)=>`<option value="${i}" ${["Tanque","DPS","Support"].indexOf(S.profile.role)===i||(S.profile.role==="Support"&&i===3)?"selected":""}>${r}</option>`).join("")}</select>`}
+ <label>Imagen del equipo (opcional)</label>
+ <input type="file" accept="image/*" onchange="loadTeamImg(event)">
+ <div id="tm-imgbox" style="margin-top:10px"></div>
+ <div class="row" style="margin-top:16px"><button class="btn" onclick="saveTeam('${id||""}')">${t?"Guardar cambios":"Crear equipo"}</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+ drawTeamImgEditor();
+}
+function loadTeamImg(ev){
+ const f=ev.target.files[0];if(!f)return;
+ const img=new Image();
+ img.onload=()=>{
+  const c=document.createElement("canvas"),max=420,sc=Math.min(1,max/Math.max(img.width,img.height));
+  c.width=img.width*sc;c.height=img.height*sc;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  teamImgDraft={img:c.toDataURL("image/jpeg",.85),scale:1,x:0,y:0};
+  drawTeamImgEditor();
+ };
+ img.src=URL.createObjectURL(f);
+}
+function drawTeamImgEditor(){
+ const box=$("#tm-imgbox");if(!box)return;
+ if(!teamImgDraft.img){box.innerHTML='<p class="small">Sin imagen: se usarán las siglas en un hexágono.</p>';return}
+ const d=teamImgDraft;
+ box.innerHTML=`<div class="row" style="align-items:flex-start">
+  <span class="emblem" style="width:110px;height:110px"><img src="${d.img}" style="transform:scale(${d.scale}) translate(${d.x}%,${d.y}%)"></span>
+  <div style="flex:1;min-width:200px">
+   <label style="margin-top:0">Zoom</label><input type="range" min="1" max="2.6" step="0.05" value="${d.scale}" oninput="teamImgDraft.scale=+this.value;drawTeamImgEditor()">
+   <label>Mover ↔</label><input type="range" min="-40" max="40" step="1" value="${d.x}" oninput="teamImgDraft.x=+this.value;drawTeamImgEditor()">
+   <label>Mover ↕</label><input type="range" min="-40" max="40" step="1" value="${d.y}" oninput="teamImgDraft.y=+this.value;drawTeamImgEditor()">
+   <button class="btn ghost" style="margin-top:8px" onclick="teamImgDraft={img:'',scale:1,x:0,y:0};drawTeamImgEditor()">Quitar imagen</button>
+  </div></div>
+  <p class="small">Así quedará dentro del hexágono. Ajusta zoom y posición a tu gusto.</p>`;
+}
+function saveTeam(id){
+ if(id&&!captainOnly(S.teams.find(t=>t.id===id)))return;
+ const name=$("#tm-name").value.trim();if(!name){alert("Pon un nombre al equipo");return}
+ const data={name,tag:$("#tm-tag").value.trim().toUpperCase(),desc:$("#tm-desc").value.trim(),
+   server:$("#tm-server").value,img:teamImgDraft.img,imgScale:teamImgDraft.scale,imgX:teamImgDraft.x,imgY:teamImgDraft.y};
+ if(id){Object.assign(S.teams.find(t=>t.id===id),data)}
+ else{const members=[null,null,null,null,null];
+  members[+$("#tm-slot").value]={name:S.profile.name,rank:S.profile.rank};
+  S.teams.unshift({id:uid(),...data,captain:S.profile.name,members,wins:0,losses:0,requests:[]});
+  notify("Equipo creado","Tu equipo «"+name+"» ya está en la lista. Comparte la página para llenar los huecos.");}
+ save();closeModal();go(id?"miequipo":"equipos");
+}
+function leaveTeam(id){
+ const t=S.teams.find(x=>x.id===id);
+ if(!confirm("¿Salir de «"+t.name+"»?"))return;
+ t.members=t.members.map(m=>m&&m.name===S.profile.name?null:m);
+ save();go("equipos");
+}
+function deleteTeam(id){
+ if(!captainOnly(S.teams.find(t=>t.id===id)))return;
+ if(confirm("¿Disolver tu equipo? Esto no se puede deshacer.")){
+  S.teams=S.teams.filter(t=>t.id!==id);save();go("equipos")}}
+let recordState={teamId:"",result:"v",msg:""};
+function recordFormHtml(t){
+ const r=recordState;
+ return `<div class="record-form"><h3>Anotar resultado de ${esc(t.name)}</h3>
+  <div class="record-pick">
+   <button class="${r.result==="v"?"on-v":""}" onclick="recordState.result='v';refreshRecordForm('${t.id}')">✓ Victoria</button>
+   <button class="${r.result==="d"?"on-d":""}" onclick="recordState.result='d';refreshRecordForm('${t.id}')">✕ Derrota</button>
+  </div>
+  <div class="grid2">
+   <div><label>Rival (opcional)</label><input id="rec-rival" placeholder="Nombre del equipo rival"></div>
+   <div><label>Mapa (opcional)</label><input id="rec-map" placeholder="Ej.: King's Row"></div>
+  </div>
+  <button class="btn" style="width:100%;font-size:24px;margin-top:14px" onclick="saveRecord('${t.id}')">Guardar resultado</button>
+  ${r.msg?`<div class="record-ok">${esc(r.msg)}</div>`:""}
+ </div>`;
+}
+function refreshRecordForm(id){
+ const t=S.teams.find(x=>x.id===id),box=$("#record-box");
+ if(t&&box)box.innerHTML=recordFormHtml(t);
+}
+function toggleRecordForm(id){
+ const box=$("#record-box");if(!box)return;
+ if(recordState.teamId===id&&box.innerHTML){box.innerHTML="";recordState.teamId="";return}
+ recordState={teamId:id,result:"v",msg:""};refreshRecordForm(id);
+ box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function saveRecord(id){
+ const t=S.teams.find(x=>x.id===id);if(!t||!captainOnly(t))return;
+ const win=recordState.result==="v";
+ const rival=($("#rec-rival")?.value||"").trim(),map=($("#rec-map")?.value||"").trim();
+ if(win){t.wins=(t.wins||0)+1;S.wins.team++}else t.losses=(t.losses||0)+1;
+ t.history=t.history||[];
+ t.history.unshift({result:win?"v":"d",rival,map,at:Date.now()});
+ recordState.msg=(win?"✓ Victoria anotada":"✕ Derrota anotada")+" para "+t.name+
+   (rival?" contra "+rival:"")+(map?" en "+map:"")+". Ahora vais "+t.wins+"V · "+t.losses+"D.";
+ save();VIEWS[tab]();
+ if(tab==="miequipo")refreshRecordForm(id);
+}
+function lastMatchesHtml(t){
+ const h=(t.history||[]).slice(0,8);
+ if(!h.length)return "";
+ return `<h3 style="margin-top:18px">Últimas partidas</h3>
+  <div class="chiprow">${h.map(m=>`<span class="match-chip ${m.result}">${m.result==="v"?"✓ Victoria":"✕ Derrota"}${
+   m.rival?" · vs "+esc(m.rival):""}${m.map?" · "+esc(m.map):""} · ${
+   new Date(m.at).toLocaleDateString("es-ES",{day:"numeric",month:"short"})}</span>`).join("")}</div>`;
+}
+function kickMember(id,slot){
+ const t=S.teams.find(x=>x.id===id);if(!captainOnly(t))return;
+ const m=t.members[slot];
+ if(m&&confirm("¿Expulsar a "+m.name+" del equipo?")){t.members[slot]=null;save();VIEWS.miequipo()}
+}
+function answerRequest(teamId,reqId,accept){
+ const t=S.teams.find(x=>x.id===teamId);if(!captainOnly(t))return;
+ const r=(t.requests||[]).find(x=>x.id===reqId);
+ if(!r)return;
+ if(accept){
+  if(t.members[r.slot]){alert("Ese hueco ya está ocupado.");return}
+  t.members[r.slot]={name:r.name,rank:r.rank};r.status="aceptada";
+  notify("Solicitud aceptada","«"+r.name+"» ya ocupa su hueco en "+t.name+".");
+ }else{r.status="rechazada";notify("Solicitud rechazada","Has rechazado la solicitud de «"+r.name+"».")}
+ save();VIEWS.miequipo();
+}
+
+/* ---------------- MI EQUIPO ---------------- */
+VIEWS.miequipo=function(){
+ if(!S.profile){$("#main").innerHTML=`<h1>🛡️ Mi equipo</h1><div class="card">
+  <p class="mut">Crea tu perfil primero y luego monta tu equipo o solicita un hueco en otro.</p>
+  <button class="btn" onclick="openProfile()">Iniciar sesión</button></div>`;return}
+ const t=myTeam();
+ if(!t){$("#main").innerHTML=`<h1>🛡️ Mi equipo</h1><div class="card">
+  <p class="mut">Aún no estás en ningún equipo. Crea el tuyo como capitán o solicita un hueco libre según tu rol.</p>
+  <div class="row"><button class="btn" onclick="editTeam()">+ Crear equipo</button>
+  <button class="btn ghost" onclick="go('equipos')">Ver equipos con huecos</button></div></div>`;return}
+ const captain=t.captain===S.profile.name;
+ const roles=["Tanque","DPS","DPS","Support","Support"];
+ const reqs=(t.requests||[]).filter(r=>r.status==="pendiente");
+ const myTours=S.tournaments.filter(x=>x.signups.some(s=>s.name===t.name||s.name===S.profile.name));
+ $("#main").innerHTML=`<div class="spread"><h1>🛡️ Mi equipo</h1>
+  ${captain?`<button class="btn" onclick="editTeam('${t.id}')">Editar equipo</button>`:""}</div>
+ <div class="card" style="margin-bottom:14px"><div class="teammini">${emblemHtml(t,72)}
+  <div style="flex:1"><div class="cond" style="font-size:32px">[${esc(t.tag||"—")}] ${esc(t.name)}
+   <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:5px">${esc(t.server)}</span></div>
+   <div class="mut">${esc(t.desc||"Sin descripción")}</div>
+   <div class="small">${teamCount(t)}/5 jugadores <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span> · Capitán: ${esc(t.captain)}</div></div></div>
+  <div style="margin-top:12px">${roles.map((r,i)=>{const m=t.members[i];
+   return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
+    ${m?` <b>${esc(m.name)}</b> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
+       :' <span class="mut">Hueco libre</span>'}</span>
+    ${captain&&m&&m.name!==S.profile.name?`<button class="btn ghost" onclick="kickMember('${t.id}',${i})">Expulsar</button>`:""}
+   </div>`}).join("")}</div>
+  <div class="row" style="margin-top:14px">
+   ${captain?`<button class="btn ghost" onclick="toggleRecordForm('${t.id}')">Anotar partida</button>
+              <button class="btn red" onclick="deleteTeam('${t.id}')">Disolver equipo</button>`
+            :`<button class="btn red" onclick="leaveTeam('${t.id}')">Salir del equipo</button>`}
+  </div><div id="record-box"></div></div>
+ ${captain?`<h2>📨 Solicitudes (${reqs.length})</h2>
+  ${reqs.length?reqs.map(r=>`<div class="card" style="margin-bottom:10px">
+    <div class="spread"><span><b>${esc(r.name)}</b> ${rankImg(r.rank)} <span class="small">${esc(r.rank||"")} quiere el hueco de <b>${roles[r.slot]}</b></span></span>
+    <span class="small">${new Date(r.at).toLocaleString("es-ES")}</span></div>
+    ${r.msg?`<p class="mut">«${esc(r.msg)}»</p>`:""}
+    <div class="row"><button class="btn green" onclick="answerRequest('${t.id}','${r.id}',true)">Aceptar</button>
+    <button class="btn ghost" onclick="answerRequest('${t.id}','${r.id}',false)">Rechazar</button>
+    <button class="btn ghost" onclick="openThread('${esc(r.name).replace(/'/g,"\\'")}')">Escribirle</button></div></div>`).join("")
+   :'<div class="card"><p class="mut">Sin solicitudes pendientes. Cuando alguien pida un hueco, saldrá aquí y en la pastilla roja de Mi equipo.</p></div>'}`:""}
+ <h2>🏆 Torneos de mi equipo</h2>
+ ${myTours.length?`<div class="grid">${myTours.map(x=>tCard(x)).join("")}</div>`
+  :'<div class="card"><p class="mut">Tu equipo no está apuntado a ningún torneo todavía.</p><button class="btn" onclick="go(\'torneos\')">Ver torneos</button></div>'}`;
+};
+
+/* ---------------- MENSAJES PRIVADOS ---------------- */
+VIEWS.mensajes=function(){
+ if(!S.profile){$("#main").innerHTML=`<h1>💬 Mensajes</h1><div class="card">
+  <p class="mut">Crea tu perfil para escribir mensajes privados a la comunidad.</p>
+  <button class="btn" onclick="openProfile()">Iniciar sesión</button></div>`;return}
+ const me=S.profile.name,threads={};
+ S.messages.forEach(m=>{const other=m.from===me?m.to:m.from;
+  if(m.from!==me&&m.to!==me)return;
+  (threads[other]=threads[other]||[]).push(m)});
+ const names=Object.keys(threads).sort((a,b)=>threads[b].at(-1).at-threads[a].at(-1).at);
+ $("#main").innerHTML=`<div class="spread"><h1>💬 Mensajes privados</h1>
+ <button class="btn" onclick="newMessage()">+ Nuevo mensaje</button></div>
+ <div class="card">${names.length?names.map(n=>{const last=threads[n].at(-1);
+   const un=threads[n].filter(m=>!m.read&&m.to===me).length;
+   return `<div class="msgrow" onclick="openThread('${esc(n).replace(/'/g,"\\'")}')">
+    <span class="hex" style="width:44px;height:44px">${esc(n.trim()[0].toUpperCase())}</span>
+    <span style="flex:1;min-width:0"><b>${esc(n)}</b><br>
+    <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last.text)}</span></span>
+    ${un?`<span class="tag red">${un} nuevo${un>1?"s":""}</span>`:""}
+    <span class="small">${new Date(last.at).toLocaleDateString("es-ES")}</span></div>`}).join("")
+  :'<p class="mut">Sin conversaciones todavía. Escríbele a un capitán o a tu dúo desde aquí.</p>'}</div>`;
+};
+function newMessage(){
+ modal(`<h2>Nuevo mensaje</h2><label>¿A quién?</label>
+ <input id="msg-to" placeholder="Nombre del jugador">
+ <label>Mensaje</label><textarea id="msg-text" placeholder="Hola…"></textarea>
+ <div class="row"><button class="btn" onclick="sendPrivate(document.querySelector('#msg-to').value,document.querySelector('#msg-text').value)">Enviar</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function sendPrivate(to,text){
+ to=(to||"").trim();text=(text||"").trim();
+ if(!to||!text){alert("Pon destinatario y mensaje");return}
+ S.messages.push({id:uid(),from:S.profile.name,to,text:censor(text),at:Date.now(),read:false});
+ S.stats.community++;save();openThread(to);
+}
+function openThread(name){
+ if(!needProfile())return;
+ const me=S.profile.name;
+ S.messages.forEach(m=>{if(m.to===me&&m.from===name)m.read=true});
+ save();
+ const list=S.messages.filter(m=>(m.from===me&&m.to===name)||(m.from===name&&m.to===me));
+ modal(`<h2>💬 ${esc(name)}</h2>
+ <div style="max-height:46vh;overflow:auto;padding:4px">
+ ${list.length?list.map(m=>`<div class="bubble ${m.from===me?"me":""}">${esc(m.text)}
+   <div class="small" style="${m.from===me?"color:#5a3c05":""}">${new Date(m.at).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+   ${isCreator()||m.from===me?` · <a href="#" onclick="deleteMessage('${m.id}','${esc(name).replace(/'/g,"\\'")}');return false">borrar</a>`:""}</div></div>`).join("")
+  :'<p class="mut">Sin mensajes con esta persona todavía.</p>'}</div>
+ <div class="chatrow" style="border:0;padding:10px 0 0">
+  <input id="msg-in" placeholder="Escribe un mensaje…" onkeydown="if(event.key==='Enter')sendPrivate('${esc(name).replace(/'/g,"\\'")}',this.value)">
+  <button class="btn" onclick="sendPrivate('${esc(name).replace(/'/g,"\\'")}',document.querySelector('#msg-in').value)">Enviar</button></div>
+ <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal();go('mensajes')">Ver todas</button></div>`);
+}
+function deleteMessage(id,name){
+ const m=S.messages.find(x=>x.id===id);
+ if(!m)return;
+ if(m.from!==S.profile?.name&&!adminOnly())return;
+ S.messages=S.messages.filter(x=>x.id!==id);save();openThread(name)}
+
+/* ---------------- PERFIL ---------------- */
+let profileDraft=null;
+function openProfile(){
+ if(!S.profile&&!AUTH.user){openLogin();return}
+ const p=S.profile||{name:"",rank:"Sin rango",role:"DPS",heroes:[],battletag:"",server:"Europa",instagram:"",twitch:"",discord:""};
+ profileDraft={rank:p.rank,heroes:[...(p.heroes||[])]};
+ const bt=p.battletag&&p.battletag.includes("#")
+   ?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(p.battletag.replace("#","-"))}/`:null;
+ modal(`<h2>${S.profile?"Mi perfil":"Crea tu perfil"}</h2>
+ ${S.profile&&S.profile.provider?`<p class="mut">${S.profile.avatar?`<img src="${esc(S.profile.avatar)}" alt="" style="width:34px;height:34px;border-radius:50%;vertical-align:middle"> `:""}<span class="tag ${S.profile.provider==="twitch"?"pur":"blue"}">${S.profile.provider==="twitch"?"🟣 Conectado con Twitch":"🔵 Conectado con Battle.net"}</span></p>`:""}
+ ${S.profile&&!S.profile.provider?`<p class="mut">Tu cuenta aún no está conectada. Conéctala para entrar siempre con Twitch o Battle.net:</p>
+ <div class="authbtns"><a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
+ <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a></div>`:""}
+ ${S.profile?`<p class="mut">${rankImg(p.rank)} <b>${esc(p.name)}</b>${isCreator()?' <span class="tag org">👑 Administrador</span>':""}
+   · ${esc(p.rank)} · ${esc(p.role)} · ${esc(p.server)}<br>
+   Victorias: ${S.wins.solo} individuales · ${S.wins.team} con equipo · Puntos: ${S.game.points} · Racha: ${S.game.streak} 🔥
+   ${bt?`<br>BattleTag: <a href="${bt}" target="_blank" rel="noopener">${esc(p.battletag)}</a>
+     <span class="small">(las estadísticas solo se ven si tu perfil de carrera está en público: Opciones &gt; Social &gt; Perfil de carrera)</span>`:""}</p>`:""}
+ <label>Nombre</label><input id="pf-name" value="${esc(p.name)}" placeholder="Tu nombre en la comunidad">
+ <label>BattleTag</label><input id="pf-bt" value="${esc(p.battletag)}" placeholder="Nombre#1234">
+ <label>Rango</label><div class="rankpick" id="pf-ranks">
+  ${RANKS.map(r=>`<button class="${r===p.rank?"on":""}" onclick="pickRank('${r}')">${RANKIMG[r]?`<img src="assets/rangos/${RANKIMG[r]}.png" alt="">`:"<span style='font-size:20px'>—</span>"}${r}</button>`).join("")}
+ </div>
+ <div class="grid2"><div><label>Rol principal</label>
+  <select id="pf-role">${["Tanque","DPS","Support"].map(r=>`<option ${r===p.role?"selected":""}>${r}</option>`).join("")}</select></div>
+ <div><label>Servidor</label>
+  <select id="pf-server">${SERVERS.map(s=>`<option ${s===p.server?"selected":""}>${s}</option>`).join("")}</select></div></div>
+ <label>Héroes principales (toca para elegir)</label>
+ <div class="heropick" id="pf-heroes">${HEROES.map(h=>
+   `<div class="pickchip ${profileDraft.heroes.includes(h.name)?"sel":""}" data-name="${esc(h.name)}" onclick="toggleHero('${esc(h.name).replace(/'/g,"\\'")}')">
+    <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}"><div>${esc(h.name)}</div></div>`).join("")}</div>
+ <h3>Tus redes (opcional)</h3>
+ <div class="grid2"><div><label>Instagram</label><input id="pf-ig" value="${esc(p.instagram)}" placeholder="@tuusuario"></div>
+ <div><label>Twitch</label><input id="pf-tw" value="${esc(p.twitch)}" placeholder="tuusuario"></div></div>
+ <label>Discord</label><input id="pf-dc" value="${esc(p.discord)}" placeholder="tuusuario">
+ ${S.profile?`<h3>🏅 Mis insignias (${badges().filter(b=>b.got).length}/24)</h3>
+  <div class="ach" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
+  ${badges().map(b=>`<div class="${b.got?"got":""}" title="${esc(b.desc)}"><div class="ic">${b.icon}</div>
+   <div class="lvl lvl-${b.level.toLowerCase()}">${b.level}</div><b style="font-size:13px">${esc(b.name)}</b></div>`).join("")}</div>`:""}
+ ${isCreator()?`<h3>👑 Herramientas del administrador · solo tú</h3>
+  <div class="row"><button class="btn green" onclick="giftPacks()">Regalar sobres · solo administrador</button>
+  <button class="btn ghost" onclick="resetDaily()">Reiniciar juego diario de hoy</button>
+  <button class="btn pur" onclick="editChallenge()">Crear reto semanal</button></div>`:""}
+ <div class="row" style="margin-top:18px"><button class="btn" onclick="saveProfile()">Guardar perfil</button>
+ ${AUTH.user?'<button class="btn ghost" onclick="logoutAuth()">Cerrar sesión</button>':""}
+ <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+}
+function pickRank(r){profileDraft.rank=r;
+ document.querySelectorAll("#pf-ranks button").forEach(b=>b.classList.toggle("on",b.textContent.trim()===r))}
+function toggleHero(name){
+ const i=profileDraft.heroes.indexOf(name);
+ if(i>=0)profileDraft.heroes.splice(i,1);else profileDraft.heroes.push(name);
+ document.querySelectorAll("#pf-heroes .pickchip").forEach(el=>el.classList.toggle("sel",profileDraft.heroes.includes(el.dataset.name)));
+}
+function saveProfile(){
+ const name=$("#pf-name").value.trim();if(!name){alert("Pon tu nombre");return}
+ const old=S.profile?.name;
+ S.profile={...(S.profile||{}),name,battletag:$("#pf-bt").value.trim(),rank:profileDraft.rank,role:$("#pf-role").value,
+  server:$("#pf-server").value,heroes:profileDraft.heroes,
+  instagram:$("#pf-ig").value.trim(),twitch:$("#pf-tw").value.trim(),discord:$("#pf-dc").value.trim()};
+ delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;
+ if(old&&old!==name)S.teams.forEach(t=>{if(t.captain===old)t.captain=name;
+   t.members.forEach(m=>{if(m&&m.name===old)m.name=name})});
+ save();closeModal();VIEWS[tab]();
+}
+function giftPacks(){
+ if(!adminOnly())return;
+ modal(`<h2>🎴 Regalar sobres · solo administrador</h2>
+ <p class="mut">¿Cuántos sobres quieres regalarte?</p>
+ <div class="row">${[1,2,3,5,10].map(n=>
+  `<button class="btn green" onclick="doGiftPacks(${n})">${n} sobre${n>1?"s":""}</button>`).join("")}</div>
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function doGiftPacks(n){
+ if(!adminOnly())return;
+ S.packs+=n;notify("🎴 Sobres recibidos","Has recibido "+n+" sobre(s). ¡A abrirlos en Colección!");
+ save();closeModal();sub.juego="coleccion";go("juego");
+}
+function resetDaily(){
+ if(!adminOnly())return;
+ delete S.game.results[madridDay()];save();closeModal();
+ notify("Juego diario reiniciado","El reto de hoy vuelve a estar disponible (conservas tus sobres).");
+ sub.juego="reto";go("juego");
+}
+
+/* ---------------- TABLA ---------------- */
+VIEWS.tabla=function(){
+ const rows=[...S.teams].sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
+ const mine=myTeam(),captain=mine&&S.profile&&mine.captain===S.profile.name;
+ $("#main").innerHTML=`<h1 style="font-size:36px">⚔️ Clasificación</h1>
+ <p class="mut">Equipos ordenados por victorias. El capitán anota cada partida aquí o desde Mi equipo.</p>
+ <div class="card tabla-panel">${rows.length?`
+  <div class="tabla-head"><span>#</span><span>Equipo</span><span class="hv">V</span><span class="hd">D</span><span class="hp">% Vic</span></div>
+  ${rows.map((t,i)=>{const w=t.wins||0,l=t.losses||0,cap=t.members.find(m=>m&&m.name===t.captain);
+   return `<div class="tabla-row">
+    <span class="tabla-pos ${i===0?"first":""}">${i+1}</span>
+    <span class="tabla-team">${emblemHtml(t,30)}
+     <span style="min-width:0"><span class="team-name"><span style="color:${SERVER_COLOR[t.server]}">[${esc(t.tag||"—")}]</span> ${esc(t.name)}</span>
+     <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/5 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span></span></span>
+    <span class="tabla-num v">${w}</span><span class="tabla-num d">${l}</span>
+    <span class="tabla-pct">${w+l?Math.round(w/(w+l)*100):0}%</span>
+   </div>`}).join("")}`
+  :`<p class="mut">Aún no hay equipos en la clasificación. Crea el tuyo y anota vuestras partidas.</p>
+    <button class="btn" onclick="editTeam()">+ Crear equipo</button>`}
+  ${captain?`<div id="record-box">${recordState.teamId===mine.id?recordFormHtml(mine):""}</div>
+   ${recordState.teamId===mine.id?"":`<button class="btn" style="margin-top:16px" onclick="recordState={teamId:'${mine.id}',result:'v',msg:''};VIEWS.tabla()">Anotar resultado de ${esc(mine.name)}</button>`}
+   ${lastMatchesHtml(mine)}`:""}
+ </div>`;
+};
+
+/* ---------------- TORNEOS ---------------- */
+VIEWS.torneos=function(){
+ $("#main").innerHTML=`<div class="spread"><h1>🏆 Torneos</h1>
+ ${isAdmin()?'<button class="btn" onclick="editTournament()">Crear torneo</button>':""}</div>
+ <p class="mut">Lo especial de la comunidad. Formatos <b>1v1</b>, <b>3v3</b>, <b>5v5</b> y <b>6v6</b>, con cupo y lista de espera. Los crea el administrador; tú solo tienes que apuntarte.</p>
+ <div class="grid">${S.tournaments.length?S.tournaments.map(t=>tCard(t)).join("")
+  :`<div class="card"><p class="mut">Sin torneos anunciados. El primero saldrá aquí y en Inicio.</p></div>`}</div>`;
+ tickCountdowns();
+};
+function tCard(t){
+ const prizes=[t.p1,t.p2,t.p3].map((p,i)=>p?`<div>🏅 ${i+1}º · ${esc(p)}</div>`:"").join("");
+ const mine=S.profile&&t.signups.some(s=>s.name===S.profile.name||s.name===myTeam()?.name);
+ const wait=S.profile&&t.waitlist.some(s=>s.name===S.profile.name||s.name===myTeam()?.name);
+ const waitPos=wait?t.waitlist.findIndex(s=>s.name===S.profile.name||s.name===myTeam()?.name)+1:0;
+ return `<div class="card hoverable">
+  <div class="spread"><h3 style="margin:0">${esc(t.title)}</h3>
+   <span class="chiprow"><span class="tag org">${esc(t.format)}</span>
+   <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220">${esc(t.server)}</span></span></div>
+  ${t.desc?`<p class="mut">${esc(t.desc)}</p>`:""}
+  <p class="small">📅 ${new Date(t.when).toLocaleString("es-ES",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}<br>
+  👥 ${t.signups.length}${t.cap?"/"+t.cap:""} apuntados${t.cap?" · "+Math.max(0,t.cap-t.signups.length)+" cupos libres":""}${t.waitlist.length?" · "+t.waitlist.length+" en lista de espera":""}</p>
+  ${prizes?`<p style="margin:8px 0"><b class="cond" style="font-size:19px">Premios</b>${prizes}</p>`:""}
+  <p class="small">Apuntados: ${t.signups.map(s=>esc(s.name)+(s.rank?" "+rankImg(s.rank):"")).join(", ")||"nadie todavía"}
+  ${t.waitlist.length?`<br>En espera: ${t.waitlist.map((s,i)=>(i+1)+". "+esc(s.name)).join(", ")}`:""}
+  ${t.winner?`<br>🏆 Ganador: <b>${esc(t.winner)}</b>`:""}</p>
+  <div class="row">
+   ${mine?`<button class="btn ghost" onclick="leaveTournament('${t.id}')">Retirarme</button>`
+     :wait?`<span class="tag red">En lista de espera · puesto ${waitPos}</span>
+            <button class="btn ghost" onclick="leaveTournament('${t.id}')">Salir de la espera</button>`
+     :`<button class="btn" onclick="joinTournament('${t.id}')">Apuntarme</button>`}
+   ${isAdmin()?`<button class="btn ghost" onclick="editTournament('${t.id}')">Editar torneo</button>`:""}
+   ${isAdmin()&&!t.winner?`<button class="btn ghost" onclick="closeTournament('${t.id}')">Marcar ganador</button>`:""}
+  </div></div>`;
+}
+function editTournament(id){
+ if(!adminOnly())return;
+ const t=id?S.tournaments.find(x=>x.id===id):null;
+ const when=t?t.when:new Date(Date.now()+7*864e5).toISOString().slice(0,16);
+ modal(`<h2>${t?"Editar torneo":"Crear torneo"}</h2>
+ <label>Título</label><input id="to-title" value="${esc(t?.title||"")}" placeholder="Ej.: Torneo de Año Nuevo">
+ <label>Descripción</label><textarea id="to-desc" placeholder="Reglas, mapas, cómo se juega…">${esc(t?.desc||"")}</textarea>
+ <div class="grid2"><div><label>Fecha y hora</label>
+  <input type="datetime-local" id="to-when" value="${esc(when)}"></div>
+ <div><label>Servidor</label><select id="to-server">
+  ${SERVERS.map(s=>`<option ${s===(t?.server||"Europa")?"selected":""}>${s}</option>`).join("")}</select></div></div>
+ <div class="grid2"><div><label>Formato</label>
+  <select id="to-format" ${t&&t.signups.length?"disabled":""}>
+  ${["1v1","3v3","5v5","6v6"].map(f=>`<option ${f===(t?.format||"5v5")?"selected":""}>${f}</option>`).join("")}</select>
+  ${t&&t.signups.length?'<p class="small">El formato no se puede cambiar con gente apuntada, porque cada formato se apunta distinto.</p>':""}</div>
+ <div><label>Cupo máximo (vacío = sin límite)</label>
+  <input type="number" min="2" id="to-cap" value="${t?.cap||""}" placeholder="Ej.: 8">
+  <p class="small">Equipos en 5v5/6v6, tríos en 3v3, personas en 1v1. Al llenarse, lista de espera.</p></div></div>
+ <label>Premio 1º</label><input id="to-p1" value="${esc(t?.p1??"2 participaciones en el sorteo de suscriptores")}">
+ <label>Premio 2º</label><input id="to-p2" value="${esc(t?.p2??"1 participación en el sorteo de suscriptores")}">
+ <label>Premio 3º</label><input id="to-p3" value="${esc(t?.p3||"")}">
+ <p class="small">Solo salen los puestos con premio escrito; si los dejas vacíos, no aparece el apartado Premios.</p>
+ <div class="row"><button class="btn" onclick="saveTournament('${id||""}')">${t?"Guardar cambios":"Crear torneo"}</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button>
+ ${t?`<button class="btn red" onclick="deleteTournament('${t.id}')">Borrar torneo</button>`:""}</div>`);
+}
+function saveTournament(id){
+ if(!adminOnly())return;
+ const title=$("#to-title").value.trim();if(!title){alert("Pon un título");return}
+ const data={title,desc:$("#to-desc").value.trim(),when:$("#to-when").value,server:$("#to-server").value,
+  format:$("#to-format").value,cap:+$("#to-cap").value||0,
+  p1:$("#to-p1").value.trim(),p2:$("#to-p2").value.trim(),p3:$("#to-p3").value.trim()};
+ if(id){const t=S.tournaments.find(x=>x.id===id);const dateChanged=t.when!==data.when;
+  Object.assign(t,data);
+  while(t.cap&&t.signups.length<t.cap&&t.waitlist.length)t.signups.push(t.waitlist.shift());
+  if(dateChanged&&t.signups.length)
+   notify("Cambio de fecha: "+title,"El torneo se mueve al "+new Date(data.when).toLocaleString("es-ES")+". Avisa a tu equipo.");}
+ else{S.tournaments.unshift({id:uid(),signups:[],waitlist:[],invites:[],winner:"",...data});
+  notify("Nuevo torneo: "+title,data.format+" en "+data.server+", el "+new Date(data.when).toLocaleString("es-ES")+".","Comunidad");}
+ save();closeModal();VIEWS[tab]();
+}
+function deleteTournament(id){
+ if(!adminOnly())return;
+ if(confirm("¿Borrar este torneo?")){S.tournaments=S.tournaments.filter(t=>t.id!==id);save();closeModal();VIEWS[tab]()}}
+function joinTournament(id){
+ if(!needProfile())return;
+ const t=S.tournaments.find(x=>x.id===id),team=myTeam();
+ if((t.format==="5v5"||t.format==="6v6")&&!team){
+  alert("Este torneo es por equipos: crea tu equipo o únete a uno primero.");go("equipos");return}
+ const entry={name:t.format==="1v1"?S.profile.name:(team?.name||S.profile.name),rank:S.profile.rank};
+ if(t.signups.some(s=>s.name===entry.name)){alert("Ya estáis apuntados.");return}
+ if(t.cap&&t.signups.length>=t.cap){
+  t.waitlist.push(entry);
+  notify("Lista de espera: "+t.title,"Estás en el puesto "+t.waitlist.length+". Si alguien se retira, entras automáticamente.");}
+ else{t.signups.push(entry);S.stats.tournaments++;
+  notify("Apuntado a "+t.title,"Nos vemos el "+new Date(t.when).toLocaleString("es-ES")+".");}
+ save();VIEWS[tab]();
+}
+function leaveTournament(id){
+ const t=S.tournaments.find(x=>x.id===id);
+ t.signups=t.signups.filter(s=>s.name!==S.profile.name&&s.name!==myTeam()?.name);
+ t.waitlist=t.waitlist.filter(s=>s.name!==S.profile.name&&s.name!==myTeam()?.name);
+ while(t.cap&&t.signups.length<t.cap&&t.waitlist.length){
+  const up=t.waitlist.shift();t.signups.push(up);
+  notify("¡Has entrado en "+t.title+"!","Se liberó un cupo y «"+up.name+"» subió de la lista de espera.");}
+ save();VIEWS[tab]();
+}
+function closeTournament(id){
+ if(!adminOnly())return;
+ const t=S.tournaments.find(x=>x.id===id);
+ if(!t.signups.length){alert("Todavía no hay apuntados.");return}
+ modal(`<h2>🏆 Ganador de ${esc(t.title)}</h2>
+ <p class="mut">Marca quién ganó: la victoria suma en su perfil${t.format==="1v1"?"":" y en el de su equipo"}.</p>
+ ${t.signups.map(s=>`<div class="msgrow" onclick="setTournamentWinner('${t.id}','${esc(s.name).replace(/'/g,"\\'")}')">
+   <span style="font-size:22px">🏆</span><b>${esc(s.name)}</b> ${rankImg(s.rank)}</div>`).join("")}
+ <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function setTournamentWinner(id,name){
+ if(!adminOnly())return;
+ const t=S.tournaments.find(x=>x.id===id);t.winner=name;
+ if(t.format==="1v1"&&name===S.profile?.name)S.wins.solo++;
+ if(t.format!=="1v1"){const team=S.teams.find(x=>x.name===name);
+  if(team){team.wins++;if(team.members.some(m=>m&&m.name===S.profile?.name))S.wins.team++}}
+ notify("🏆 "+name+" gana "+t.title,"Enhorabuena. Los premios se entregan según lo anunciado.","Comunidad");
+ save();closeModal();VIEWS[tab]();
+}
+
+/* ---------------- TIER LIST ---------------- */
+let tierSel=null,tierNext=null,tierFilter="Todos",tierSearch="";
+let tierSaveState="idle",tierClearConfirm=false,tierVoteSel=null;
+const TIER_COLORS={S:"#ff7f7f",A:"#ffbf7f",B:"#ffdf7f",C:"#bfff7f",D:"#7fbfff"};
+VIEWS.tier=function(){
+ const lists=Object.values(S.tier).flat().length?1:0;
+ $("#main").innerHTML=`<h1 class="tier-title"><span class="ic">📋</span> Tier list del meta</h1>
+ <p class="mut" style="margin:0">Coloca a los 55 héroes según cómo está el meta. Se guarda sola y cuenta en la de la comunidad.</p>
+ <div class="tier-switch">
+  <button class="${sub.tier==="mia"?"on":""}" onclick="sub.tier='mia';VIEWS.tier()">Mi tier list</button>
+  <button class="${sub.tier==="comunidad"?"on":""}" onclick="sub.tier='comunidad';VIEWS.tier()">De la comunidad (${lists})</button>
+ </div><div id="tierbody"></div>`;
+ sub.tier==="mia"?renderMyTier():renderCommunityTier();
+};
+function fichaNameSize(name){const n=name.length;return n<=6?11:n<=9?10:n<=12?9:8}
+function heroFicha(id,opts={}){
+ const h=heroById(id);
+ return `<div class="hficha ${opts.sel?"sel":""}" ${opts.drag?'draggable="true"':""}
+   data-hero="${id}" title="${esc(h.name)} · ${h.role}"
+   ${opts.drag?`ondragstart="event.dataTransfer.setData('text/plain','${id}')"`:''}
+   onclick="${opts.onclick||""}">
+  <img src="assets/heroes/${id}.png" alt="${esc(h.name)}">
+  ${opts.votes?`<span class="votes">${opts.votes} voto${opts.votes>1?"s":""}</span>`:""}
+  <div class="nm" style="font-size:${fichaNameSize(h.name)}px">${esc(h.name)}</div></div>`;
+}
+function tierBoardHtml(mode){
+ return `<div class="tier-board">${["S","A","B","C","D"].map(L=>{
+  const ids=S.tier[L]||[];
+  return `<div class="tier-row">
+   <button class="tier-letter tier-${L}" ${mode==="mia"?`onclick="clickTier('${L}')" title="Colocar aquí el héroe elegido"`:""}>
+    <span class="L">${L}</span><span class="n">${ids.length} héroe${ids.length===1?"":"s"}</span></button>
+   <div class="tier-zone zone-${L}" data-tier="${L}"
+    ${mode==="mia"?`ondragover="event.preventDefault();this.classList.add('over')"
+     ondragleave="this.classList.remove('over')" ondrop="dropTier(event,'${L}')"
+     onclick="clickTier('${L}')"`:""}>
+    ${ids.map(id=>mode==="mia"
+      ?heroFicha(id,{drag:true,sel:tierSel===id,onclick:`event.stopPropagation();pickHero('${id}')`})
+      :heroFicha(id,{sel:tierVoteSel===id,votes:1,onclick:`selectTierVote('${id}')`})).join("")}
+   </div></div>`}).join("")}</div>`;
+}
+function tierSavedHtml(){
+ const st=tierSaveState;
+ const inner=st==="saving"?`<span class="spinner"></span> Guardando…`
+  :st==="saved"?"✓ Guardado automáticamente · ya cuenta en la de la comunidad"
+  :st==="error"?"⚠ No se pudo guardar, inténtalo otra vez"
+  :"Se guarda automáticamente al colocar héroes";
+ return `<div class="tier-saved"><span class="st ${st==="idle"?"":st}">${inner}</span></div>`;
+}
+function renderMyTier(){
+ const placed=new Set(Object.values(S.tier).flat());
+ const pool=HEROES.filter(h=>!placed.has(h.id));
+ const nextPool=tierFilter==="Todos"?pool:pool.filter(h=>h.role===tierFilter);
+ if(!tierNext||placed.has(tierNext)||!nextPool.some(h=>h.id===tierNext))
+  tierNext=nextPool.length?nextPool[Math.floor(Math.random()*nextPool.length)].id:null;
+ const shownPool=tierSearch?pool.filter(h=>h.name.toLowerCase().includes(tierSearch.toLowerCase())):pool;
+ const nx=tierNext?heroById(tierNext):null;
+ $("#tierbody").innerHTML=`
+ <div class="tier-layout">
+  <div>${tierBoardHtml("mia")}${tierSavedHtml()}</div>
+  <aside class="next-panel"><h3>Próximo héroe</h3>
+   <div class="next-filters">${["Todos","Tanque","DPS","Support"].map(r=>
+    `<button class="${tierFilter===r?"on":""}" onclick="tierFilter='${r}';tierNext=null;renderMyTier()">${r}</button>`).join("")}
+   </div>
+   ${nx?`<div class="next-card"><img src="assets/heroes/${nx.id}.png" alt="${esc(nx.name)}">
+     <div class="nm">${esc(nx.name)}</div>
+     <div class="role role-c-${nx.role}">${nx.role}</div></div>
+    <p class="next-help">Toca una fila S–D para colocarlo. También puedes arrastrar cualquier héroe o tocarlo y luego tocar su fila.</p>
+    <p class="next-help"><b>${pool.length}</b> sin colocar</p>
+    <button class="next-skip" onclick="skipNextHero()">Saltar</button>`
+    :`<p class="next-help">🎉 ¡Todos los héroes de este filtro están colocados!</p>`}
+  </aside>
+ </div>
+ <div class="spread" style="margin-top:20px"><h3 style="margin:0">Sin colocar (${pool.length})</h3>
+  <input style="max-width:260px" placeholder="Buscar héroe…" value="${esc(tierSearch)}"
+   oninput="tierSearch=this.value;renderMyTier();const i=document.querySelector('#tier-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)" id="tier-search"></div>
+ <div class="tier-pool" ondragover="event.preventDefault()" ondrop="dropTier(event,'')">
+  ${shownPool.map(h=>heroFicha(h.id,{drag:true,sel:tierSel===h.id,onclick:`pickHero('${h.id}')`})).join("")
+   ||'<span style="color:#9a9ab0;align-self:center">Ningún héroe así sin colocar.</span>'}
+ </div>
+ <div class="tier-foot">
+  <span class="mut"><b>${placed.size}</b> de ${HEROES.length} héroes colocados</span>
+  ${tierClearConfirm
+   ?`<span class="confirm-inline">¿Borrar tu tier list entera?
+      <button class="btn red" onclick="clearTier()">Sí, borrar</button>
+      <button class="btn ghost" onclick="tierClearConfirm=false;renderMyTier()">No</button></span>`
+   :`<button class="btn danger-ghost" onclick="tierClearConfirm=true;renderMyTier()">Borrar mi tier list</button>`}
+ </div>`;
+}
+function skipNextHero(){
+ const placed=new Set(Object.values(S.tier).flat());
+ let pool=HEROES.filter(h=>!placed.has(h.id)&&h.id!==tierNext);
+ if(tierFilter!=="Todos")pool=pool.filter(h=>h.role===tierFilter);
+ tierNext=pool.length?pool[Math.floor(Math.random()*pool.length)].id:tierNext;
+ renderMyTier();
+}
+function pickHero(id){tierSel=tierSel===id?null:id;renderMyTier()}
+function moveHero(id,to){
+ for(const L of["S","A","B","C","D"])S.tier[L]=(S.tier[L]||[]).filter(x=>x!==id);
+ if(to)(S.tier[to]=S.tier[to]||[]).push(id);
+ S.tierSaved=new Date().toLocaleTimeString("es-ES");
+ tierSel=null;if(id===tierNext)tierNext=null;
+ tierSaveState="saving";
+ try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){tierSaveState="error"}
+ renderChrome();renderMyTier();
+ if(tierSaveState==="saving")setTimeout(()=>{
+  tierSaveState="saved";
+  if(tab==="tier"&&sub.tier==="mia")renderMyTier();
+ },500);
+}
+function dropTier(e,to){e.preventDefault();const id=e.dataTransfer.getData("text/plain");if(id)moveHero(id,to)}
+function clickTier(L){const id=tierSel||tierNext;if(id)moveHero(id,L)}
+function clearTier(){
+ S.tier={};tierNext=null;tierSel=null;tierClearConfirm=false;tierVoteSel=null;
+ tierSaveState="saving";save();renderMyTier();
+ setTimeout(()=>{tierSaveState="saved";if(tab==="tier"&&sub.tier==="mia")renderMyTier()},500);
+}
+function tierVoteData(){
+ /* Una lista guardada por navegador; con cuentas sumará las de toda la comunidad.
+    Cada héroe queda en su tier más votado; empate, gana el más alto. */
+ const data={};
+ for(const L of["S","A","B","C","D"])for(const id of(S.tier[L]||[])){
+  data[id]=data[id]||{total:0,by:{S:0,A:0,B:0,C:0,D:0}};
+  data[id].by[L]++;data[id].total++;
+ }
+ return data;
+}
+function selectTierVote(id){tierVoteSel=id;renderCommunityTier()}
+function renderCommunityTier(){
+ const data=tierVoteData(),ids=Object.keys(data);
+ if(!ids.length){
+  $("#tierbody").innerHTML=`<div class="card" style="text-align:center;padding:34px 20px">
+   <div style="font-size:52px">📋</div><h2 style="margin:8px 0">Todavía no hay tier lists guardadas</h2>
+   <p class="mut">La de la comunidad sale de la media de todas las guardadas, cada héroe en su tier más votado.
+   Haz la tuya y estrena el tier S.</p>
+   <button class="btn" onclick="sub.tier='mia';VIEWS.tier()">Hacer mi tier list</button></div>`;
+  return;
+ }
+ if(!tierVoteSel||!data[tierVoteSel]){
+  tierVoteSel=[...ids].sort((a,b)=>{
+   const ta=["S","A","B","C","D"].find(L=>data[a].by[L]),tb=["S","A","B","C","D"].find(L=>data[b].by[L]);
+   return data[b].total-data[a].total||"SABCD".indexOf(ta)-"SABCD".indexOf(tb)})[0];
+ }
+ const h=heroById(tierVoteSel),d=data[tierVoteSel];
+ const major=["S","A","B","C","D"].reduce((best,L)=>d.by[L]>d.by[best]?L:best,"S");
+ const unplaced=HEROES.filter(x=>!data[x.id]);
+ $("#tierbody").innerHTML=`
+ <p class="mut">Media de las tier lists guardadas: cada héroe está en su tier más votado.
+ Toca un héroe y arriba verás el porcentaje de votos en cada tier.</p>
+ <div class="votes-box">
+  <div class="votes-head"><img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}">
+   <div><div class="nm">${esc(h.name)}</div>
+   <div class="sub"><span>${d.total} voto${d.total===1?"":"s"} · el mayor porcentaje ha votado</span>
+    <span class="tier-square" style="background:${TIER_COLORS[major]}">${major}</span>
+    <span>· ${h.role}</span></div></div></div>
+  ${["S","A","B","C","D"].map(L=>{
+   const pct=d.total?Math.round(d.by[L]/d.total*100):0,isMajor=L===major;
+   return `<div class="vote-row">
+    <span class="vote-lab" style="background:${TIER_COLORS[L]}">${L}</span>
+    <span class="vote-track"><span class="vote-fill" style="display:block;width:${pct}%;background:${TIER_COLORS[L]};opacity:${isMajor?1:.45}"></span></span>
+    <span class="vote-txt ${isMajor?"major":""}">${pct}% · ${d.by[L]} voto${d.by[L]===1?"":"s"}</span>
+    ${isMajor?'<span class="vote-major">Mayoritario</span>':""}
+   </div>`}).join("")}
+ </div>
+ ${tierBoardHtml("comunidad")}
+ ${unplaced.length?`<h3 style="margin-top:20px">Sin votos (${unplaced.length})</h3>
+  <div class="tier-pool">${unplaced.map(x=>heroFicha(x.id,{})).join("")}</div>`:""}`;
+}
+
+/* ---------------- JUEGO DIARIO, CARTAS, RETOS E INSIGNIAS ---------------- */
+function dailyChallenge(){
+ const day=madridDay(),rnd=seeded(day,100000);
+ const type=["pistas","ulti","mapa","mayor"][daySeed(day)%4];
+ if(type==="mayor"){
+  const rounds=[],used=new Set();
+  while(rounds.length<5){
+   const a=HEROES[rnd()%HEROES.length];let b=HEROES[rnd()%HEROES.length];
+   if(a.id===b.id||a.name.length===b.name.length)continue;
+   const key=[a.id,b.id].sort().join("|");if(used.has(key))continue;used.add(key);
+   rounds.push({a:a.id,b:b.id,answer:a.name.length>b.name.length?a.id:b.id});
+  }
+  return{day,type,title:"¿Quién es mayor?",rounds};
+ }
+ if(type==="ulti"){
+  const pool=HEROES.filter(h=>h.ulti),h=pool[rnd()%pool.length];
+  return{day,type,title:"¿De quién es esta ulti?",answer:h.name,hero:h,
+   quote:"«"+h.ulti+"»",
+   hints:[["Rol","Es "+h.role],["Inicial","Su nombre empieza por «"+h.name[0]+"»"],
+    ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
+    ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"]]};
+ }
+ if(type==="mapa"){
+  const m=MAPS[rnd()%MAPS.length];
+  return{day,type,title:"Adivina el mapa",answer:m,
+   quote:"Un mapa de Overwatch que empieza por «"+m[0]+"»…",
+   hints:[["Letras","Su nombre tiene "+m.replace(/[^a-záéíóú]/gi,"").length+" letras"],
+    ["Palabras","Son "+m.split(" ").length+" palabra(s)"],
+    ["Inicial","Empieza por «"+m[0]+"»"],["Final","Acaba en «"+m.slice(-1)+"»"]]};
+ }
+ const h=HEROES[rnd()%HEROES.length];
+ return{day,type,title:"Adivina el héroe por pistas",answer:h.name,hero:h,
+  quote:"Es "+h.role+" y su nombre empieza por «"+h.name[0]+"»…",
+  hints:[["Rol","Juega de "+h.role],["Inicial","Su nombre empieza por «"+h.name[0]+"»"],
+   ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
+   ["Ulti",h.ulti?"Su ulti es «"+h.ulti+"»":"Su nombre acaba en «"+h.name.slice(-1)+"»"]]};
+}
+let dailyState=null;
+function getDailyState(c){
+ if(!dailyState||dailyState.day!==c.day)
+  dailyState={day:c.day,attempts:[],feedback:null,mayorAnswers:[]};
+ return dailyState;
+}
+function gameTotals(){
+ const res=Object.values(S.game.results);
+ return{solved:res.filter(r=>r.ok).length,played:res.length};
+}
+VIEWS.juego=function(){
+ const pending=!S.game.results[madridDay()];
+ $("#main").innerHTML=`<h1 class="game-title">🎮 Juego diario</h1>
+ <p class="mut" style="margin:0">Un reto nuevo cada día, sobres de cartas según tu racha y retos semanales con insignias.</p>
+ <div class="game-subtabs">
+  <button class="${sub.juego==="reto"?"on":""}" onclick="sub.juego='reto';VIEWS.juego()"><span class="ic" style="color:#2fd6a3">🎮</span>Reto diario${pending?'<span class="badge">1</span>':""}</button>
+  <button class="${sub.juego==="coleccion"?"on":""}" onclick="sub.juego='coleccion';VIEWS.juego()"><span class="ic" style="color:#ffd23f">🃏</span>Colección${S.packs?`<span class="badge">${S.packs}</span>`:""}</button>
+  <button class="${sub.juego==="retos"?"on":""}" onclick="sub.juego='retos';VIEWS.juego()"><span class="ic" style="color:#ff7ab6">◎</span>Retos semanales</button>
+ </div><div id="gamebody"></div>`;
+ ({reto:renderDaily,coleccion:renderCollection,retos:renderChallenges})[sub.juego]();
+};
+function leaderboardHtml(){
+ const tot=gameTotals(),p=S.profile;
+ const row=p?`<div class="lb-row me"><span class="lb-pos p1">1</span>
+   <span style="min-width:0"><span class="lb-name">${esc(p.name)}</span>
+   <span class="lb-meta">${rankImg(p.rank)} ${esc(p.rank)} · ${tot.solved}/${tot.played} aciertos</span></span>
+   <span class="lb-pts"><span class="n">${S.game.points}</span> <span class="s">pts</span>
+   <div class="s">🔥 ${S.game.streak} de racha</div></span></div>`
+  :`<p class="mut">Crea tu perfil para guardar puntos, racha y sobres.</p>
+    <button class="btn" onclick="openProfile()">Iniciar sesión</button>`;
+ return `<aside class="card leaderboard"><h3><span class="ic">🏆</span> Clasificación</h3>
+  <p class="small" style="margin:4px 0 10px">Por puntos totales del juego diario. Con cuentas saldrá toda la comunidad.</p>
+  ${row}
+  <p class="small">Nuevo reto en <b data-cd="day">${countdown(nextMidnightMadrid())}</b> (00:00 hora española)</p>
+ </aside>`;
+}
+function renderDaily(){
+ const c=dailyChallenge(),res=S.game.results[c.day],st=getDailyState(c),tot=gameTotals();
+ const packsIfWin=(S.game.lastDay===madridDay(-1)?S.game.streak+1:1);
+ const packsReward=packsIfWin>=3?3:packsIfWin;
+ let body="";
+ if(res){
+  body=`<div class="game-done">${res.ok?"🎉 ¡Reto superado!":"💪 Hoy no ha podido ser"}
+   <div style="font-size:17px;font-weight:600" class="mut">${res.ok
+     ?"Has ganado "+res.points+" puntos"+(res.packs?" y "+res.packs+" sobre(s) de cartas":"")+"."
+     :"La respuesta era <b>"+esc(res.answer||c.answer||"")+"</b>. Has ganado "+res.points+" puntos."}</div>
+   <div style="font-size:17px;margin-top:8px">Vuelve en <span class="cd" data-cd="day">${countdown(nextMidnightMadrid())}</span></div></div>
+   ${res.packs?`<div class="packs-won">🎁 ¡Has ganado ${res.packs} sobre(s) de cartas!<br>
+     <button class="btn" style="margin-top:12px" onclick="sub.juego='coleccion';VIEWS.juego()">Abrir mis sobres</button></div>`
+    :S.packs?`<div class="packs-won">🎁 Tienes ${S.packs} sobre(s) por abrir.<br>
+     <button class="btn" style="margin-top:12px" onclick="sub.juego='coleccion';VIEWS.juego()">Abrir mis sobres</button></div>`:""}
+   ${isCreator()?'<div style="text-align:center"><button class="btn ghost" onclick="resetDaily()">Reiniciar juego diario de hoy · solo administrador</button></div>':""}`;
+ }else if(c.type==="mayor"){
+  const doneRounds=st.mayorAnswers.length;
+  body=`<div class="quote">En cada ronda, toca el héroe con el nombre más largo. Acierta al menos 3 de 5 para llevarte los sobres.</div>
+   ${st.feedback?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
+   ${c.rounds.map((r,i)=>{
+    const a=heroById(r.a),b=heroById(r.b),picked=st.mayorAnswers[i];
+    const btn=h=>{
+     let cls="";
+     if(picked)cls=h.id===r.answer?"right":(picked===h.id?"wrong":"");
+     return `<button class="${cls}" ${picked||i!==doneRounds?"disabled":""}
+       onclick="answerMayor('${h.id}')">${esc(h.name)}${picked?`<span class="age">${h.name.length} letras</span>`:""}</button>`};
+    return `<div class="mayor-round"><div class="rlab">Ronda ${i+1} de 5${i===doneRounds?" · tu turno":""}</div>
+     <div class="mayor-pair">${btn(a)}${btn(b)}</div></div>`}).join("")}`;
+ }else{
+  const shown=Math.min(c.hints.length,st.attempts.length+1);
+  body=`<div class="quote">${esc(c.quote)}</div>
+   ${c.hints.map((hint,i)=>i<shown
+     ?`<div class="hint-row"><span class="bulb">💡</span><span class="hlab">${hint[0]}</span><span>${esc(hint[1])}</span></div>`
+     :`<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">${hint[0]}</span><span>Pista bloqueada — falla un intento para verla</span></div>`).join("")}
+   <div class="attempts">${[0,1,2,3,4].map(i=>{
+     const a=st.attempts[i];
+     return `<span class="attempt ${a?(a.ok?"ok":"bad"):""}">${a?esc(a.text):"Intento "+(i+1)}</span>`}).join("")}</div>
+   ${st.feedback?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
+   <div class="answer-row">
+    <input id="daily-answer" list="daily-options" placeholder="${c.type==="mapa"?"Escribe el mapa…":"Escribe el héroe…"}"
+     autocomplete="off" onkeydown="if(event.key==='Enter')answerDaily()">
+    <datalist id="daily-options">${(c.type==="mapa"?MAPS:HEROES.map(h=>h.name)).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
+    <button class="btn" onclick="answerDaily()">Probar</button>
+   </div>
+   <p class="small">Tienes 5 intentos. Cada fallo desbloquea una pista.</p>`;
+ }
+ $("#gamebody").innerHTML=`
+ <div class="game-stats">
+  <div class="game-stat"><div class="val">${S.game.streak} 🔥</div><div class="lab">Racha</div></div>
+  <div class="game-stat"><div class="val">${tot.solved}/${tot.played}</div><div class="lab">Aciertos</div></div>
+  <div class="game-stat"><div class="val">${S.game.bestStreak||0}</div><div class="lab">Mejor racha</div></div>
+  <div class="game-stat"><div class="val">${S.game.points}</div><div class="lab">Puntos</div></div>
+ </div>
+ <div class="game-layout">
+  <div class="card challenge-card">
+   <span class="tag org">🎮 ${esc(c.title)}</span>
+   <h2>${esc(c.title)}</h2>
+   <div class="challenge-meta">${new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}
+    · ${res?"completado":c.type==="mayor"?st.mayorAnswers.length+"/5 rondas":st.attempts.length+"/5 intentos"}</div>
+   <div class="challenge-chips">
+    <span class="chip">⏰ Reinicio 00:00 · Vuelve en <span class="cd" data-cd="day">${countdown(nextMidnightMadrid())}</span></span>
+    ${res?"":`<span class="chip gold">🎁 Si lo superas: ${packsReward} sobre(s)</span>`}
+    ${S.packs?`<button class="chip packs" onclick="sub.juego='coleccion';VIEWS.juego()">🎴 ${S.packs} sobre(s) por abrir</button>`:""}
+   </div>
+   ${body}
+  </div>
+  ${leaderboardHtml()}
+ </div>`;
+ tickCountdowns();
+ const inp=$("#daily-answer");if(inp&&st.attempts.length)inp.focus();
+}
+function finishDaily(c,ok,points,attempts){
+ let packs=0;
+ if(ok){
+  S.game.streak=S.game.lastDay===madridDay(-1)?S.game.streak+1:1;
+  packs=S.game.streak>=3?3:S.game.streak;
+  S.packs+=packs;
+ }else S.game.streak=0;
+ S.game.bestStreak=Math.max(S.game.bestStreak||0,S.game.streak);
+ S.game.lastDay=c.day;S.game.points+=points;
+ S.game.results[c.day]={ok,points,attempts,packs,answer:c.answer||""};
+ notify(ok?"🎉 Reto diario superado":"Reto diario completado",
+  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s)":"")+". Racha: "+S.game.streak+" 🔥");
+ checkBadges();save();renderDaily();
+}
+function answerDaily(){
+ const c=dailyChallenge();if(S.game.results[c.day])return;
+ const inp=$("#daily-answer"),text=(inp?.value||"").trim();if(!text)return;
+ const st=getDailyState(c);
+ const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+ const ok=norm(text)===norm(c.answer);
+ st.attempts.push({text,ok});
+ if(ok){finishDaily(c,true,Math.max(60,110-st.attempts.length*10),st.attempts.length);return}
+ if(st.attempts.length>=5){finishDaily(c,false,10,5);return}
+ st.feedback={ok:false,text:"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos y una pista nueva."};
+ renderDaily();
+}
+function answerMayor(id){
+ const c=dailyChallenge();if(S.game.results[c.day])return;
+ const st=getDailyState(c),round=c.rounds[st.mayorAnswers.length];if(!round)return;
+ st.mayorAnswers.push(id);
+ const correct=st.mayorAnswers.filter((x,i)=>x===c.rounds[i].answer).length;
+ if(st.mayorAnswers.length>=5){
+  c.answer=correct+" de 5 rondas";
+  finishDaily(c,correct>=3,correct*20,5);return;
+ }
+ st.feedback={ok:id===round.answer,text:id===round.answer
+  ?"✅ ¡Ese era el de nombre más largo! Llevas "+correct+" aciertos."
+  :"❌ Era "+heroById(round.answer).name+". Llevas "+correct+" aciertos."};
+ renderDaily();
+}
+
+/* ---------- Cartas ---------- */
+const RARITIES=[["comun","Común",55,"#9fb3c8",5],["rara","Rara",27,"#3fa9f5",10],
+ ["epica","Épica",12,"#b98cff",20],["legendaria","Legendaria",5,"#ffd23f",40],
+ ["arte","Arte completo",1,"#ff7ab6",60]];
+const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
+function rollRarity(minIdx=0){let r=Math.random()*100;
+ for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
+function assignedRarity(id){
+ let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;
+ let r=h%100;
+ for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return RARITIES[i][0];r-=RARITIES[i][2]}
+ return "arte";
+}
+function cardHtml(h,rarity,count){
+ const meta=rarityMeta(rarity),idx=HEROES.indexOf(h)+1;
+ const roleIcon={"Tanque":"🛡️","DPS":"⚔️","Support":"✚"}[h.role];
+ return `<div class="pcard r-${rarity}" onmousemove="tiltCard(event,this)" onmouseleave="untiltCard(this)">
+  <div class="pcard-in">
+   <img class="blur-copy" src="assets/heroes/${h.id}.png" alt="">
+   <img class="portrait" src="assets/heroes/${h.id}.png" alt="${esc(h.name)}">
+   <div class="cname">${esc(h.name)}</div>
+   <div class="role-hex" title="${h.role}">${roleIcon}</div>
+   <div class="plate"><div class="rar">${rarity==="legendaria"||rarity==="arte"?"★ ":""}${meta[1]}</div>
+    <div class="meta"><span class="role-c-${h.role}">${roleIcon} ${h.role}</span>
+    <span>#${String(idx).padStart(2,"0")}/55</span>${count>1?`<span>×${count}</span>`:""}</div></div>
+   <div class="holo"></div><div class="glare"></div>
+  </div></div>`;
+}
+function backHtml(h,rarity){
+ return `<div class="card-back r-${rarity}" onmousemove="tiltCard(event,this,true)" onmouseleave="untiltCard(this)">
+  <div class="card-back-in">
+   <div class="brand">Maykzzzplay</div>
+   <img src="assets/logo.png" alt="">
+   <div><div class="lock">🔒</div><div class="undisc">Sin descubrir</div></div>
+  </div></div>`;
+}
+function tiltCard(e,el,soft=false){
+ const r=el.getBoundingClientRect();
+ const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+ const max=soft?9:22;
+ el.style.transform=`perspective(900px) rotateY(${(x-.5)*2*max}deg) rotateX(${(.5-y)*2*max}deg) scale(${soft?1.02:1.045})`;
+ el.style.setProperty("--gx",x*100+"%");el.style.setProperty("--gy",y*100+"%");
+ el.style.setProperty("--hx",x*100+"%");el.style.setProperty("--hy",y*100+"%");
+ el.classList.add("tilting");
+ const rc=getComputedStyle(el).getPropertyValue("--rc").trim();
+ if(rc&&!soft)el.style.boxShadow=`0 18px 38px rgba(0,0,0,.55),0 0 30px ${rc}88`;
+}
+function untiltCard(el){
+ el.style.transform="";el.style.boxShadow="";el.classList.remove("tilting");
+}
+function packHtml(withBadge=true){
+ return `<div class="pack-stage">
+  <div class="pack-ghost g1"></div><div class="pack-ghost g2"></div>
+  <div class="pack"><span class="shine"></span>
+   <div class="pt">Sobre de héroes</div>
+   <img src="assets/logo.png" alt="Sobre MaykzzzPlay">
+   <div class="pc">5 cartas</div>
+   <div class="pb">La última es la mejor</div>
+  </div>
+  ${withBadge&&S.packs?`<span class="pack-badge">${S.packs}</span>`:""}
+ </div>`;
+}
+function renderCollection(){
+ const owned=Object.keys(S.collection).length,filter=sub.cards;
+ const list=HEROES.filter(h=>{
+  if(filter==="todas")return true;
+  const c=S.collection[h.id];
+  return (c?c.rarity:assignedRarity(h.id))===filter;
+ });
+ const counts={};RARITIES.forEach(r=>counts[r[0]]=
+  HEROES.filter(h=>(S.collection[h.id]?.rarity||assignedRarity(h.id))===r[0]).length);
+ $("#gamebody").innerHTML=`
+ <div class="pack-panel">
+  <div class="pack-kicker">Sobres por abrir</div>
+  <div class="pack-title" style="font-size:40px">${S.packs} sobre(s)</div>
+  ${packHtml()}
+  <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
+  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre la mejor
+  y todos los héroes con la misma probabilidad. Las duplicadas dan créditos para crear la carta que te falte.</p>
+ </div>
+ <div class="collection-head" style="margin-top:22px">
+  <h2 style="margin:0">🃏 Mi colección</h2>
+  <span class="credits-chip">✦ ${S.credits} créditos</span>
+ </div>
+ <div class="collection-stats">
+  <div class="game-stat"><div class="val">${owned}/55</div><div class="lab">Cartas</div></div>
+  <div class="game-stat"><div class="val">${S.opened}</div><div class="lab">Sobres abiertos</div></div>
+  <div class="game-stat"><div class="val">${S.credits}</div><div class="lab">Créditos</div></div>
+  <div class="game-stat"><div class="val">${55-owned}</div><div class="lab">Por descubrir</div></div>
+ </div>
+ <div class="collection-progress"><div style="width:${owned/55*100}%"></div></div>
+ <div class="rarity-filters">
+  <button class="${filter==="todas"?"on":""}" onclick="sub.cards='todas';renderCollection()">Todas (${owned})</button>
+  ${RARITIES.map(r=>`<button class="${filter===r[0]?"on":""}" style="${filter===r[0]?"":"color:"+r[3]}"
+   onclick="sub.cards='${r[0]}';renderCollection()">${r[1]}s (${counts[r[0]]})</button>`).join("")}
+ </div>
+ <div class="album">
+ ${list.map(h=>{
+  const c=S.collection[h.id],rarity=c?c.rarity:assignedRarity(h.id),meta=rarityMeta(rarity);
+  const idx=HEROES.indexOf(h)+1;
+  return `<div class="album-item">${c?cardHtml(h,rarity,c.count):backHtml(h,rarity)}
+   <div class="aname">${esc(h.name)}</div>
+   <div class="ameta" style="color:${meta[3]}">${meta[1]} · #${String(idx).padStart(2,"0")}/55${c&&c.count>1?" · ×"+c.count:""}</div>
+   ${c?"":`<button class="craft" style="background:${meta[3]}" ${S.credits<meta[4]?"disabled":""}
+     onclick="craftCard('${h.id}')">Crear · ${meta[4]} créditos</button>`}
+  </div>`}).join("")||'<p class="mut">Ninguna carta de esta rareza.</p>'}
+ </div>`;
+}
+let packState=null,craftConfirm="";
+function startOpenPack(){
+ if(S.packs<1)return;
+ packState={phase:"sealed",cards:[],revealed:0};
+ modal(`<div class="pack-kicker">Sobre de héroes</div>
+  <div class="pack-title">¿Qué te tocará?</div>
+  <p class="pack-sub">Toca el sobre para abrirlo. 5 cartas, la última es la mejor.</p>
+  <button class="pack-tap" onclick="tearPack()" aria-label="Abrir el sobre">${packHtml(false)}</button>
+  <div class="row" style="justify-content:center;margin-top:18px">
+   <button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`,"pack-mbox");
+}
+function tearPack(){
+ if(!packState||packState.phase!=="sealed")return;
+ packState.phase="tearing";
+ const pack=document.querySelector(".pack-mbox .pack");
+ if(pack)pack.classList.add("tearing");
+ setTimeout(dealPack,640);
+}
+function dealPack(){
+ if(!$("#modal").classList.contains("on"))return;
+ if(S.packs<1){closeModal();return}
+ S.packs--;S.opened++;
+ const cards=[];
+ for(let i=0;i<5;i++){
+  const h=HEROES[Math.floor(Math.random()*HEROES.length)];
+  const ri=rollRarity(i===4?2:0),rarity=RARITIES[ri][0];
+  const dup=!!S.collection[h.id],credits=dup?ri+1:0;
+  if(dup){S.collection[h.id].count++;S.credits+=credits;
+   if(RARITIES.findIndex(r=>r[0]===S.collection[h.id].rarity)<ri)S.collection[h.id].rarity=rarity}
+  else S.collection[h.id]={rarity,count:1};
+  cards.push({h,rarity,dup,credits});
+ }
+ cards.sort((a,b)=>RARITIES.findIndex(r=>r[0]===a.rarity)-RARITIES.findIndex(r=>r[0]===b.rarity));
+ packState={phase:"reveal",cards,revealed:0};
+ checkBadges();save();renderPackReveal();
+}
+function renderPackReveal(){
+ const {cards,revealed}=packState,all=revealed>=5;
+ const last=cards[4],legendary=all&&(last.rarity==="legendaria"||last.rarity==="arte");
+ modal(`<div class="pack-kicker">Sobre de héroes</div>
+  <div class="pack-title">${all?"¡Esto te ha tocado!":"Carta "+Math.min(revealed+1,5)+" de 5"}</div>
+  <p class="pack-sub">${all?"Pasa el ratón por encima para ver el brillo de cada carta."
+   :"Toca la siguiente carta para darle la vuelta. La última es la mejor."}</p>
+  <div class="reveal-row">${cards.map((c,i)=>{
+   const flipped=i<revealed,isNext=i===revealed;
+   const foot=!flipped?(isNext?(i===4?"⭐ La mejor… ¡tócame!":"Tócame"):"···")
+    :c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} créditos</span>`
+    :`<span class="flip-foot new">¡Nueva en tu álbum!</span>`;
+   const sparks=legendary&&i===4?Array.from({length:22},(_,k)=>
+     `<span class="spark" style="left:${(k*41)%96}%;animation-delay:${(k%9)*.27}s"></span>`).join(""):"";
+   return `<div>
+    <div class="flip ${flipped?"flipped":""} ${isNext?"next":""}" style="animation-delay:${i*.14}s"
+     ${isNext?`onclick="revealNextCard()" role="button" aria-label="Revelar carta ${i+1}"`:""}>
+     ${legendary&&i===4?'<div class="legend-rays"></div>':""}${sparks}
+     <div class="flip-inner">
+      <div class="flip-face">${backHtml(c.h,c.rarity)}</div>
+      <div class="flip-face flip-back">${cardHtml(c.h,c.rarity,1)}
+       ${flipped&&!c.dup?'<span class="badge-new">¡Nueva!</span>':""}</div>
+     </div>
+    </div>
+    <div class="flip-foot">${typeof foot==="string"&&foot.startsWith("<")?foot:esc(foot)}</div>
+   </div>`}).join("")}
+  </div>
+  ${all?`<p class="pack-sub">${cards.filter(c=>!c.dup).length} nueva(s) · ${
+     cards.filter(c=>c.dup).length} duplicada(s) · te quedan ${S.packs} sobre(s)</p>
+   <div class="row" style="justify-content:center">
+    ${S.packs?`<button class="btn btn-open-pack" onclick="startOpenPack()">Abrir otro sobre</button>`:""}
+    <button class="btn ghost" onclick="closeModal();renderCollection()">Ver álbum</button>
+   </div>`
+  :`<div class="row" style="justify-content:center;margin-top:14px">
+     <button class="btn btn-open-pack" onclick="revealNextCard()">${revealed===4?"Revelar la última":"Revelar siguiente"}</button>
+     <button class="btn" style="background:rgba(255,255,255,.1);color:#fff" onclick="revealAllCards()">Revelar todas</button>
+    </div>`}`,"pack-mbox");
+}
+function revealNextCard(){
+ if(!packState||packState.revealed>=5)return;
+ packState.revealed++;renderPackReveal();
+}
+function revealAllCards(){
+ if(!packState)return;
+ packState.revealed=5;renderPackReveal();
+}
+function craftCard(id){
+ if(S.collection[id])return;
+ const rarity=assignedRarity(id),meta=rarityMeta(rarity),h=heroById(id);
+ if(S.credits<meta[4]){alert("Necesitas "+meta[4]+" créditos y tienes "+S.credits+". Abre sobres: las duplicadas dan créditos.");return}
+ if(craftConfirm!==id){
+  craftConfirm=id;
+  modal(`<h2>Crear carta</h2>
+   <div style="max-width:210px;margin:0 auto">${backHtml(h,rarity)}</div>
+   <p class="mut" style="text-align:center">¿Crear la carta <b>${meta[1]}</b> de <b>${esc(h.name)}</b>
+   por <b>${meta[4]} créditos</b>? Te quedarán ${S.credits-meta[4]}.</p>
+   <div class="row" style="justify-content:center">
+    <button class="btn" style="background:${meta[3]};color:#0b1220" onclick="craftCard('${id}')">Sí, crearla</button>
+    <button class="btn ghost" onclick="craftConfirm='';closeModal()">Cancelar</button></div>`);
+  return;
+ }
+ craftConfirm="";S.credits-=meta[4];S.collection[id]={rarity,count:1};
+ checkBadges();save();closeModal();renderCollection();
+  notify("🃏 Carta creada","Has creado la carta de "+h.name+" ("+meta[1]+").");
+}
+function renderChallenges(){
+ const linked=S.profile?.battletag;
+ $("#gamebody").innerHTML=`
+ <div class="card" style="border-color:var(--org)">
+  <p style="margin-top:0">⚠️ <b>Necesitas vincular tu cuenta de Battle.net y poner tu perfil en público para que se pueda verificar el reto.</b><br>
+  <span class="small">Opciones &gt; Social &gt; Perfil de carrera &gt; Público. Nunca te pediremos tu contraseña;
+  el inicio de sesión oficial de Blizzard llegará con las cuentas.</span></p>
+  ${linked?`<p><span class="tag grn">✅ Battle.net vinculado</span> <b>${esc(linked)}</b>
+    <a href="https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(linked.replace("#","-"))}/" target="_blank" rel="noopener">Ver perfil de carrera</a></p>
+    <div class="row"><button class="btn ghost" onclick="unlinkBattlenet()">Desvincular</button></div>`
+   :`<div class="row"><input id="bt-link" style="max-width:270px" placeholder="Tu BattleTag#1234">
+     <button class="btn blue" onclick="linkBattlenet()">Conectar con Battle.net</button></div>`}
+ </div>
+ <div class="spread"><h2>◎ Retos semanales</h2>
+ ${isCreator()?'<button class="btn pur" onclick="editChallenge()">Crear reto · solo administrador</button>':""}</div>
+ <div class="grid">${S.challenges.length?S.challenges.map(c=>`<div class="card hoverable">
+   <h3>${esc(c.title)}</h3>
+   <p class="mut">Progreso: <b>${c.progress}/${c.goal}</b> · Recompensa: +${c.reward} sobre(s)</p>
+   <div class="bar"><div style="width:${Math.min(100,c.progress/c.goal*100)}%"></div></div>
+   <div class="row" style="margin-top:12px">
+   ${c.done?'<span class="tag grn">Completado 🎉</span>'
+     :`<button class="btn pur" onclick="bumpChallenge('${c.id}')">Comprobar ahora</button>`}
+   ${isCreator()?`<button class="btn ghost" onclick="deleteChallenge('${c.id}')">Borrar</button>`:""}
+   </div></div>`).join("")
+  :'<div class="card"><p class="mut">Sin retos esta semana.</p></div>'}</div>
+ <h2>🏅 Insignias (${badges().filter(b=>b.got).length}/24)</h2>
+ <div class="ach">${badges().map(b=>`<div class="${b.got?"got":""}" title="${esc(b.desc)}">
+   <div class="ic">${b.icon}</div><div class="lvl lvl-${b.level.toLowerCase()}">${b.level}</div>
+   <b>${esc(b.name)}</b><div class="small">${esc(b.desc)}</div>
+   <div class="small">${Math.min(b.value,b.goal)}/${b.goal}</div></div>`).join("")}</div>`;
+}
+function linkBattlenet(){
+ if(!needProfile())return;
+ const bt=$("#bt-link").value.trim();
+ if(!bt.includes("#")){alert("Escribe tu BattleTag completo, con # y número.");return}
+ S.profile.battletag=bt;
+ notify("Battle.net vinculado","Cuenta "+bt+" vinculada. Pon tu perfil de carrera en público para verificar los retos.");
+ save();renderChallenges();
+}
+function unlinkBattlenet(){if(confirm("¿Desvincular tu Battle.net? Los retos de partidas quedarán bloqueados.")){
+ S.profile.battletag="";save();renderChallenges()}}
+function bumpChallenge(id){
+ const c=S.challenges.find(x=>x.id===id);
+ if(!S.profile?.battletag){alert("Primero vincula tu Battle.net y pon tu perfil en público.");return}
+ c.progress=Math.min(c.goal,c.progress+1);
+ if(c.progress>=c.goal&&!c.done){c.done=true;S.packs+=c.reward;S.stats.challengesDone++;
+  notify("Reto completado: "+c.title,"Has ganado "+c.reward+" sobre(s) extra. 🎴");}
+ checkBadges();save();renderChallenges();
+}
+function editChallenge(){
+ if(!adminOnly())return;
+ modal(`<h2>Crear reto semanal</h2>
+ <label>Reto</label><input id="ch-title" placeholder="Ej.: Gana 5 partidas esta semana">
+ <div class="grid2"><div><label>Objetivo</label><input type="number" id="ch-goal" value="5" min="1"></div>
+ <div><label>Sobres de recompensa</label><input type="number" id="ch-reward" value="1" min="1"></div></div>
+ <p class="small">Se verifica con el perfil público de Battle.net (victorias totales; Blizzard no publica rachas ni historial).</p>
+ <div class="row"><button class="btn pur" onclick="saveChallenge()">Crear reto</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function saveChallenge(){
+ if(!adminOnly())return;
+ const title=$("#ch-title").value.trim();if(!title){alert("Pon el reto");return}
+ S.challenges.unshift({id:uid(),title,goal:+$("#ch-goal").value||5,progress:0,reward:+$("#ch-reward").value||1,done:false});
+ notify("Nuevo reto semanal",title+" · Recompensa: sobres extra.","Comunidad");
+ save();closeModal();sub.juego="retos";go("juego");
+}
+function deleteChallenge(id){
+ if(!adminOnly())return;S.challenges=S.challenges.filter(c=>c.id!==id);save();renderChallenges()}
+function badges(){
+ const cards=Object.keys(S.collection).length;
+ const fams=[
+  ["◎","Retos",S.stats.challengesDone,[2,5,10],"retos semanales completados"],
+  ["💞","Dúo",S.duo.matches.length,[1,10,25],"matches en Buscar dúo"],
+  ["🔥","Racha",Math.max(S.game.streak,S.game.bestStreak||0),[3,7,30],"días seguidos de juego diario"],
+  ["🃏","Colección",cards,[10,25,55],"cartas distintas"],
+  ["🏆","Torneos",S.stats.tournaments,[1,3,5],"torneos en los que te has apuntado"],
+  ["🎴","Sobres",S.opened,[1,10,30],"sobres abiertos"],
+  ["⚔️","Victorias",S.wins.solo+S.wins.team,[1,10,50],"victorias registradas"],
+  ["💬","Comunidad",S.chat.length+S.messages.filter(m=>m.from===S.profile?.name).length+S.stats.community,[5,25,100],"mensajes en chat y privados"]];
+ const levels=["Bronce","Plata","Oro"],out=[];
+ fams.forEach(([icon,name,value,goals,desc])=>goals.forEach((goal,i)=>
+  out.push({icon,name:name+" "+goal,level:levels[i],value,goal,desc:goal+" "+desc,got:value>=goal})));
+ return out;
+}
+function checkBadges(){
+ const now=badges().filter(b=>b.got).map(b=>b.name);
+ now.filter(n=>!S.seenBadges.includes(n)).forEach(n=>
+  S.notices.unshift({id:uid(),title:"🏅 Insignia desbloqueada: "+n,body:"La tienes en Juego · Retos semanales y en tu perfil.",at:Date.now(),read:false,scope:"Para ti"}));
+ S.seenBadges=now;
+}
+
+/* ---------------- SORTEOS ---------------- */
+let giveawayClosing="",giveawayDeleting="",finishedOpen=false,giveawayImgDraft="";
+const TWITCH_ICON=`<svg class="tw-ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.3 2 2 6.6v13.2h5.4V22h3l2.2-2.2h4.1L22 14.5V2H4.3zm15.9 11.4-3 3h-5.1l-2.3 2.3v-2.3H4.6V3.8h15.6v9.6zM16.9 7.4h-2v5h2v-5zm-5.2 0h-2v5h2v-5z"/></svg>`;
+function giveawayAdmin(){return isAdmin()}
+VIEWS.sorteos=function(){
+ const active=S.giveaways.filter(g=>!g.winner),done=S.giveaways.filter(g=>g.winner);
+ $("#main").innerHTML=`<div class="giveaway-panel"><div class="giveaway-in">
+  <div class="giveaway-head">
+   <div><h1>🎁 Sorteos</h1>
+   <p>Visible para todo el mundo. Participan automáticamente todos los suscriptores de Twitch, sin meter nombre ni formulario.</p></div>
+   ${giveawayAdmin()?`<button class="pill-btn pill-twitch" onclick="editGiveaway()">+ Crear sorteo</button>`:""}
+  </div>
+  ${active.length?active.map(g=>{
+   const ended=new Date(g.ends)<=new Date();
+   return `<div class="giveaway-card">
+    ${g.img?`<img class="giveaway-img" src="${g.img}" alt="${esc(g.prize)}">`
+     :`<div class="giveaway-placeholder"><img src="assets/logo.png" alt=""><span class="gift">🎁</span></div>`}
+    <div class="giveaway-body">
+     <div class="giveaway-tags"><span class="chip-subs">Subs de Twitch</span>
+      <span class="giveaway-state ${ended?"ended":""}"><span class="dot"></span>${ended?"Plazo terminado":"Activo"}</span></div>
+     <div class="giveaway-prize">${esc(g.prize)}</div>
+     ${g.desc?`<p class="giveaway-desc">${esc(g.desc)}</p>`:""}
+     <div class="giveaway-count" data-cd="${new Date(g.ends).getTime()}">${countdown(new Date(g.ends))}</div>
+     <div class="giveaway-ends">Termina el ${new Date(g.ends).toLocaleString("es-ES",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}</div>
+     <p class="giveaway-who">Participan todos los suscriptores de Twitch.</p>
+     <p class="giveaway-how">No tienes que apuntarte a nada: si estás suscrito cuando termine el plazo, entras automáticamente en el sorteo.</p>
+     <a class="pill-btn pill-subscribe" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">${TWITCH_ICON} Suscribirme en Twitch</a>
+     ${giveawayAdmin()?`<div class="giveaway-admin">
+       <button class="pill-btn pill-close" onclick="giveawayClosing='${g.id}';VIEWS.sorteos()">🏆 Cerrar sorteo</button>
+       ${giveawayDeleting===g.id
+        ?`<span class="confirm-inline" style="color:#fff">¿Eliminar este sorteo?
+           <button class="btn red" onclick="deleteGiveaway('${g.id}')">Sí, seguro</button>
+           <button class="btn ghost" onclick="giveawayDeleting='';VIEWS.sorteos()">No</button></span>`
+        :`<button class="btn btn-delete-giveaway" onclick="giveawayDeleting='${g.id}';VIEWS.sorteos()">🗑 Eliminar sorteo</button>`}
+      </div>
+      ${giveawayClosing===g.id?`<div class="winner-form">
+        <label style="color:#fff;margin-top:0">Ganador (de tu lista de subs de Twitch)</label>
+        <input id="gv-winner" placeholder="El sub que ha ganado" autocomplete="off">
+        <div class="row" style="margin-top:12px">
+         <button class="pill-btn pill-winner" onclick="closeGiveaway('${g.id}')">🏆 Cerrar y publicar ganador</button>
+         <button class="pill-btn pill-notyet" onclick="giveawayClosing='';VIEWS.sorteos()">Todavía no</button>
+        </div></div>`:""}`:""}
+    </div></div>`}).join("")
+   :`<div class="giveaway-card"><div class="giveaway-placeholder"><img src="assets/logo.png" alt=""><span class="gift">🎁</span></div>
+     <div class="giveaway-body"><span class="chip-subs">Subs de Twitch</span>
+     <div class="giveaway-prize">Sin sorteo activo</div>
+     <p class="giveaway-how">El sorteo mensual para subs aparecerá aquí. Participan todos los suscriptores de Twitch automáticamente.</p>
+     <a class="pill-btn pill-subscribe" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">${TWITCH_ICON} Suscribirme en Twitch</a>
+     </div></div>`}
+  ${done.length?`<button class="pill-btn finished-toggle ${finishedOpen?"open":""}" onclick="finishedOpen=!finishedOpen;VIEWS.sorteos()">
+     <span>🏆 Sorteos finalizados <span class="n">(${done.length})</span></span><span class="chev">▾</span></button>
+   <div class="finished-list ${finishedOpen?"open":""}">${done.map(g=>`
+    <div class="finished-row">
+     ${g.img?`<img class="finished-thumb" src="${g.img}" alt="">`:'<span class="finished-ph">🎁</span>'}
+     <span><span class="finished-title">${esc(g.prize)}</span>
+      <span class="finished-winner" style="display:block">🏆 ${esc(g.winner)}</span>
+      <span class="finished-date" style="display:block">${new Date(g.winnerAt||g.ends).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})}</span></span>
+    </div>`).join("")}</div>`:""}
+ </div></div>`;
+ tickCountdowns();
+};
+function editGiveaway(){
+ if(!adminOnly())return;
+ giveawayImgDraft="";
+ modal(`<h2>Crear sorteo</h2>
+ <label>Premio</label><input id="gv-prize" placeholder="Ej.: Pase de batalla de la temporada">
+ <label>Descripción (opcional)</label><textarea id="gv-desc" placeholder="Qué se sortea, cuándo se anuncia el ganador…"></textarea>
+ <label>Imagen del premio (opcional)</label><input type="file" accept="image/*" onchange="loadGiveawayImg(event)">
+ <div id="gv-imgbox"></div>
+ <label>Termina</label><input type="datetime-local" id="gv-ends" value="${new Date(Date.now()+30*864e5).toISOString().slice(0,16)}">
+ <p class="small">Participan automáticamente todos tus suscriptores de Twitch. Al cerrar, escribes el ganador de tu lista de subs.</p>
+ <div class="row"><button class="btn pur" onclick="saveGiveaway()">Crear sorteo</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function loadGiveawayImg(ev){
+ const f=ev.target.files[0];if(!f)return;
+ const img=new Image();
+ img.onload=()=>{
+  const c=document.createElement("canvas"),max=720,sc=Math.min(1,max/Math.max(img.width,img.height));
+  c.width=img.width*sc;c.height=img.height*sc;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  giveawayImgDraft=c.toDataURL("image/jpeg",.85);
+  $("#gv-imgbox").innerHTML=`<img src="${giveawayImgDraft}" style="width:100%;height:128px;object-fit:cover;border-radius:6px;margin-top:10px" alt="">`;
+ };
+ img.src=URL.createObjectURL(f);
+}
+function saveGiveaway(){
+ if(!adminOnly())return;
+ const prize=$("#gv-prize").value.trim();if(!prize){alert("Pon el premio");return}
+ S.giveaways.unshift({id:uid(),prize,desc:$("#gv-desc").value.trim(),img:giveawayImgDraft,
+  ends:$("#gv-ends").value,winner:"",winnerAt:0});
+ notify("🎁 Nuevo sorteo para subs",prize+" · Participan todos los suscriptores de Twitch.","Comunidad");
+ save();closeModal();VIEWS.sorteos();
+}
+function closeGiveaway(id){
+ if(!adminOnly())return;
+ const g=S.giveaways.find(x=>x.id===id);
+ const w=($("#gv-winner")?.value||"").trim();
+ if(!w){alert("Escribe el nombre del ganador de tu lista de subs.");return}
+ g.winner=w;g.winnerAt=Date.now();giveawayClosing="";finishedOpen=true;
+ notify("🏆 Sorteo finalizado","Ganador de «"+g.prize+"»: "+w,"Comunidad");
+ save();VIEWS.sorteos();
+}
+function deleteGiveaway(id){
+ if(!adminOnly())return;
+ S.giveaways=S.giveaways.filter(g=>g.id!==id);giveawayDeleting="";
+ save();VIEWS.sorteos();
+}
+
+/* ---------------- AVISOS ---------------- */
+VIEWS.avisos=function(){
+ const news=S.notices.filter(n=>!n.read),read=S.notices.filter(n=>n.read);
+ const item=n=>`<div class="card ${n.read?"":"notice-new"}" style="margin-bottom:10px">
+  <div class="spread"><b>${esc(n.title)}</b>
+  <span class="chiprow"><span class="tag ${n.scope==="Comunidad"?"blue":"org"}">${esc(n.scope||"Para ti")}</span>
+  ${n.read?"":'<span class="tag red">Nuevo</span>'}</span></div>
+  <p class="mut" style="margin:6px 0">${esc(n.body)}</p>
+  <div class="small">${new Date(n.at).toLocaleString("es-ES")}</div></div>`;
+ $("#main").innerHTML=`<h1>🔔 Avisos</h1>
+ <h2>Nuevos (${news.length})</h2>${news.map(item).join("")||'<p class="mut">Nada nuevo.</p>'}
+ <h2>Ya leídos</h2>${read.map(item).join("")||'<p class="mut">Nada por aquí.</p>'}`;
+ setTimeout(()=>{if(tab==="avisos"){S.notices.forEach(n=>n.read=true);save()}},900);
+};
+
+/* ---------------- BUSCAR DÚO ---------------- */
+VIEWS.duo=function(){
+ $("#main").innerHTML=`<h1>💞 Buscar dúo</h1>
+ <div class="tabs">
+  <button class="${sub.duo==="buscar"?"on":""}" onclick="sub.duo='buscar';VIEWS.duo()">Buscar dúo</button>
+  <button class="${sub.duo==="flash"?"on":""}" onclick="sub.duo='flash';VIEWS.duo()">⚡ Flash</button>
+  <button class="${sub.duo==="matches"?"on":""}" onclick="sub.duo='matches';VIEWS.duo()">Matches (${S.duo.matches.length})</button>
+  <button class="${sub.duo==="ajustes"?"on":""}" onclick="sub.duo='ajustes';VIEWS.duo()">Ajustes</button>
+ </div><div id="duobody"></div>`;
+ ({buscar:renderDuoSearch,flash:renderDuoFlash,matches:renderDuoMatches,ajustes:renderDuoSettings})[sub.duo]();
+};
+function duoCardMe(){
+ const p=S.profile;
+ if(!p)return`<div class="card"><p class="mut">Crea tu perfil para que los demás te vean.</p>
+  <button class="btn" onclick="openProfile()">Iniciar sesión</button></div>`;
+ const main=HEROES.find(h=>h.name.toLowerCase()===(p.heroes[0]||"").toLowerCase());
+ const flash=S.duo.flashUntil>Date.now();
+ return`<div class="card duocard"><div class="small" style="letter-spacing:.14em;text-transform:uppercase;font-weight:800">Así te ven los demás</div>
+  <img class="av" src="assets/${main?"heroes/"+main.id:"logo"}.png" alt="" style="margin-top:10px">
+  <h3>${esc(p.name.split("#")[0])} ${rankImg(p.rank)}</h3>
+  <p class="mut">${esc(p.server)} · ${esc(S.duo.platform)} · ${esc(p.role)} · ${esc(p.rank)}<br>
+  Héroes: ${esc(p.heroes.join(", ")||"sin poner")}<br>
+  ${S.duo.schedule?"🕐 "+esc(S.duo.schedule)+"<br>":""}
+  ${S.duo.presentation?"«"+esc(S.duo.presentation)+"»<br>":""}
+  <span class="small">${S.duo.showNumber&&p.battletag?esc(p.battletag):"#número oculto hasta el match"}</span></p>
+  ${flash?'<span class="tag grn">🟢 Jugando ahora · Flash activo</span>':""}</div>`;
+}
+function renderDuoSearch(){
+ $("#duobody").innerHTML=`<div class="grid2"><div>${duoCardMe()}
+  <div class="card" style="margin-top:14px">
+   <label style="margin-top:0">Modo</label>
+   <select id="duo-mode">${["5v5","6v6","3v3","1v1"].map(m=>`<option ${m===S.duo.mode?"selected":""}>${m}</option>`).join("")}</select>
+   <label>Rol que juegas</label>
+   <select id="duo-myrole">${["Tanque","DPS","Support"].map(m=>`<option ${m===(S.duo.myRole||S.profile?.role)?"selected":""}>${m}</option>`).join("")}</select>
+   <label>Rol que buscas</label>
+   <select id="duo-want">${["Cualquiera","Tanque","DPS","Support"].map(m=>`<option ${m===S.duo.wantRole?"selected":""}>${m}</option>`).join("")}</select>
+   <button class="btn pink" style="margin-top:14px" onclick="saveDuoFilters()">Guardar filtros</button>
+  </div></div>
+  <div class="card" style="text-align:center;align-self:start">
+   <div style="font-size:52px">💞</div><h3>Sin compatibles todavía</h3>
+   <p class="mut">En cuanto la comunidad tenga cuentas, aquí saldrán tarjetas deslizables de jugadores de tu servidor,
+   rango cercano y rol buscado, con % de compatibilidad, héroes, combos y horas coincidentes.
+   Al daros sí los dos, se revelan el BattleTag completo y el Discord.</p>
+   <button class="btn green" onclick="flashDuo()">⚡ Flash · Busco ya</button>
+  </div></div>`;
+}
+function saveDuoFilters(){
+ S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value;S.duo.wantRole=$("#duo-want").value;
+ save();renderDuoSearch();
+}
+function renderDuoFlash(){
+ const on=S.duo.flashUntil>Date.now();
+ $("#duobody").innerHTML=`<div class="card" style="text-align:center">
+ <div style="font-size:52px">⚡</div><h2 style="margin-top:0">Flash «Busco ya»</h2>
+ <p class="mut">Te pone disponible dos horas y sales primero en Buscar dúo con distintivo verde «Jugando ahora».</p>
+ ${on?`<p class="count" data-cd="${S.duo.flashUntil}">${countdown(S.duo.flashUntil)}</p>
+      <button class="btn ghost" onclick="S.duo.flashUntil=0;save();VIEWS.duo()">Desactivar Flash</button>`
+    :`<button class="btn green" style="font-size:20px" onclick="flashDuo()">Activar Flash 2 horas</button>`}
+ </div>`;
+ tickCountdowns();
+}
+function flashDuo(){
+ if(!needProfile())return;
+ const wasOn=S.duo.flashUntil>Date.now();
+ if(!wasOn)S.duo.flashUntil=Date.now()+2*3600e3;
+ save();
+ modal(`<div style="text-align:center"><div style="font-size:52px">⚡</div>
+ <h2 style="margin:6px 0">Flash activo</h2>
+ <p>Estás visible como «Busco ya» durante <b>${hms(S.duo.flashUntil)}</b>.</p>
+ <p class="mut">No se ha encontrado a nadie conectado en este momento. En cuanto entre gente de la comunidad,
+ saldrán aquí para darles «Quiero jugar».</p>
+ <div class="row" style="justify-content:center">
+  <button class="btn pink" onclick="closeModal();sub.duo='buscar';go('duo')">Ir a Buscar dúo</button>
+  <button class="btn ghost" onclick="S.duo.flashUntil=0;save();closeModal();VIEWS[tab]()">Desactivar</button>
+ </div></div>`);
+ tickCountdowns();
+}
+function renderDuoMatches(){
+ $("#duobody").innerHTML=S.duo.matches.length
+  ?`<div class="grid">${S.duo.matches.map(m=>`<div class="card hoverable"><h3>💞 ${esc(m.name)}</h3>
+    <p class="mut">BattleTag: <b>${esc(m.battletag)}</b><br>Discord: ${esc(m.discord||"sin poner")}</p>
+    <button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}')">Escribirle</button></div>`).join("")}</div>`
+  :`<div class="card"><p class="mut">Aún no tienes matches. Cuando os deis sí los dos en Buscar dúo,
+     aparecerán aquí con su BattleTag completo y su Discord.</p></div>`;
+}
+function renderDuoSettings(){
+ const d=S.duo;
+ $("#duobody").innerHTML=`<div class="card"><h3 style="margin-top:0">Ajustes de Buscar dúo</h3>
+ <div class="grid2">
+  <div><label>Plataforma</label><select id="ds-platform">
+   ${["PC","PlayStation","Xbox","Switch"].map(x=>`<option ${x===d.platform?"selected":""}>${x}</option>`).join("")}</select></div>
+  <div><label>Horario habitual</label><input id="ds-schedule" value="${esc(d.schedule)}" placeholder="Ej.: tardes y noches"></div>
+ </div>
+ <label>Presentación (100 caracteres, sin enlaces)</label>
+ <input id="ds-pres" maxlength="100" value="${esc(d.presentation)}" placeholder="Ej.: DPS Master, busco support para subir">
+ <label class="row" style="font-weight:600"><input type="checkbox" id="ds-voice" ${d.voice?"checked":""} style="width:auto"> Juego con voz 🎙️</label>
+ <label class="row" style="font-weight:600"><input type="checkbox" id="ds-number" ${d.showNumber?"checked":""} style="width:auto"> Mostrar mi #número antes del match</label>
+ <p class="small">Tu servidor, rango, rol y héroes salen de tu perfil. El Discord solo se revela al hacer match.</p>
+ <div class="row"><button class="btn pink" onclick="saveDuoSettings()">Guardar ajustes</button>
+ <button class="btn ghost" onclick="openProfile()">Editar mi perfil</button></div></div>`;
+}
+function saveDuoSettings(){
+ S.duo.platform=$("#ds-platform").value;S.duo.schedule=$("#ds-schedule").value.trim();
+ S.duo.presentation=censor($("#ds-pres").value.trim());
+ S.duo.voice=$("#ds-voice").checked;S.duo.showNumber=$("#ds-number").checked;
+ save();sub.duo="buscar";VIEWS.duo();
+}
+
+/* ---------------- INFO ---------------- */
+VIEWS.info=function(){
+ $("#main").innerHTML=`<h1>ℹ️ Info</h1>
+ <div class="featcard feat-sorteo" style="min-height:0;text-align:center;align-items:center">
+  <div class="lab">💬 Discord</div><div class="tit">Entra al Discord</div>
+  <div class="dat">Ahí se organiza la comunidad entre torneo y torneo.</div>
+  <div class="foot"><a class="btn" style="background:#5865f2;color:#fff" href="https://discord.gg/5c9yYcn3Sb" target="_blank" rel="noopener">Entrar al Discord</a></div>
+ </div>
+ <h2>Cómo funciona</h2><div class="grid">
+  <div class="card hoverable"><h3>1 · Crea tu perfil</h3><p class="mut">Nombre, rango con su medalla, rol, héroes y servidor.</p></div>
+  <div class="card hoverable"><h3>2 · Entra cada día</h3><p class="mut">Juego diario, sobres de cartas, tu tier list y retos semanales con insignias.</p></div>
+  <div class="card hoverable"><h3>3 · Encuentra gente</h3><p class="mut">Buscar dúo con Flash y equipos 5v5 por rol y servidor.</p></div>
+  <div class="card hoverable"><h3>4 · Lo especial</h3><p class="mut">Torneos 1v1, 3v3, 5v5 y 6v6, y el sorteo mensual para subs de Twitch.</p></div>
+ </div>
+ <h2>Dudas frecuentes</h2><div class="card">
+  <p><b>¿El sorteo es solo para subs?</b><br><span class="mut">Se ve para todo el mundo, pero participan automáticamente los suscriptores de Twitch, sin meter nombre.</span></p>
+  <p><b>¿A qué hora se reinicia el juego diario?</b><br><span class="mut">A las 00:00 hora española, para todo el mundo. Sobres según racha: 1, 2 o 3.</span></p>
+  <p><b>¿Cómo se verifican los retos de partidas?</b><br><span class="mut">Con tu perfil de carrera de Battle.net en público. Nunca te pediremos tu contraseña.</span></p>
+  <p><b>¿Qué servidores hay?</b><br><span class="mut">Europa, Latinoamérica, Norteamérica y Asia, para separar Europa de Latinoamérica.</span></p>
+  <p><b>¿Cuándo salen las cuentas de verdad?</b><br><span class="mut">Esta primera versión guarda tus datos en tu navegador. Las cuentas con Battle.net y Twitch llegan en la siguiente fase.</span></p>
+ </div>
+ <div class="socials" style="margin-top:22px">${SOCIALS}</div>`;
+};
+
+/* ---------------- CHAT GENERAL ---------------- */
+function toggleChat(){$("#chatBox").classList.toggle("on");renderChat()}
+function renderChat(){
+ const me=S.profile?.name;
+ $("#chatMsgs").innerHTML=S.chat.length?S.chat.map(m=>{
+  const creator=m.name===me&&isAdmin();
+  return `<div class="chat-msg">
+   <span class="chat-av ${m.name===me?"me":""}">${esc((m.name||"?").trim()[0].toUpperCase())}</span>
+   <span style="min-width:0">
+    <span class="chat-meta"><span class="chat-name">${esc(m.name)}</span>
+     ${creator?'<span class="badge-creator">Creador</span>':""}
+     ${rankImg(m.rank)}
+     ${m.role?`<span class="chat-role role-c-${esc(m.role)}">${esc(m.role)}</span>`:""}
+     <span class="chat-time">${new Date(m.at).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span>
+     ${isCreator()||m.name===me?`<a href="#" class="small" onclick="deleteChat('${m.id}');return false">borrar</a>`:""}
+    </span>
+    <div class="chat-body">${esc(m.text)}</div>
+   </span></div>`}).join("")
+  :'<p class="mut">Chat vacío. Sé el primero en escribir. 👋</p>';
+ const banned=S.profile?.bannedUntil&&S.profile.bannedUntil>Date.now();
+ $("#chatFoot").innerHTML=!S.profile
+  ?`<div class="chat-state">Crea tu perfil para escribir en el chat general.
+     <div style="margin-top:9px"><button class="btn" onclick="openProfile()">Iniciar sesión</button></div></div>`
+  :banned
+  ?`<div class="chat-state">⛔ Estás baneado del chat hasta el ${new Date(S.profile.bannedUntil).toLocaleString("es-ES")}.
+     ${S.profile.banReason?"Motivo: "+esc(S.profile.banReason):""}</div>`
+  :`<div class="chat-send">
+     <textarea id="chatIn" placeholder="Escribe en General…" rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
+     <button class="btn" onclick="sendChat()">Enviar</button></div>`;
+ const el=$("#chatMsgs");el.scrollTop=el.scrollHeight;
+}
+function sendChat(){
+ if(!needProfile())return;
+ if(S.profile.bannedUntil&&S.profile.bannedUntil>Date.now()){renderChat();return}
+ const inp=$("#chatIn"),text=(inp?.value||"").trim();if(!text)return;
+ S.chat.push({id:uid(),name:S.profile.name,rank:S.profile.rank,role:S.profile.role,
+  text:censor(text),at:Date.now()});
+ S.stats.community++;checkBadges();save();renderChat();
+ const next=$("#chatIn");if(next)next.focus();
+}
+function deleteChat(id){
+ const m=S.chat.find(x=>x.id===id);if(!m)return;
+ if(m.name!==S.profile?.name&&!adminOnly())return;
+ S.chat=S.chat.filter(x=>x.id!==id);save();renderChat()}
+
+/* ---------------- ARRANQUE ---------------- */
+renderChrome();
+VIEWS.inicio();
+loadAuth();
+tickCountdowns();
+addEventListener("resize",()=>renderChrome());

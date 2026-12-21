@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaykzzzPlay · Comunidad de Overwatch</title>
+<meta name="description" content="Comunidad de MaykzzzPlay: juego diario, cartas, tier list, buscar dúo, equipos, torneos y sorteos de Overwatch.">
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hero"></header>
+<nav id="nav" aria-label="Secciones"></nav>
+<main id="main"></main>
+<footer id="foot"></footer>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="chatBox" aria-label="Chat general">
+  <div class="chathead">
+    <span class="ic">💬</span>
+    <span><span class="ct">Chat</span><div class="cs">General · toda la comunidad</div></span>
+    <span class="chat-live"><span class="dot"></span>En directo</span>
+    <button class="x" onclick="toggleChat()" aria-label="Cerrar chat">✕</button>
+  </div>
+  <div class="chat-rules">Sé majo: nada de enlaces ni insultos, salen con asteriscos. Maykzzz modera el chat.</div>
+  <div id="chatMsgs"></div>
+  <div id="chatFoot"></div>
+</div>
+<button class="btn chatfab" onclick="toggleChat()">💬 Chat</button>
+<script src="app.js"></script>
+</body>
+</html>

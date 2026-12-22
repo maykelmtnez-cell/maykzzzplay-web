@@ -1504,7 +1504,10 @@ function renderDaily(){
  const packsReward=packsIfWin>=3?3:packsIfWin;
  let body="";
  if(res){
-  body=`<div class="game-done">${res.ok?"🎉 ¡Reto superado!":"💪 Hoy no ha podido ser"}
+  const abilityAnswer=c.type==="habilidades"&&c.hero
+   ?`<div class="ability-answer"><img src="assets/abilities/${c.hero.id}.png" alt="Icono completo de la habilidad de ${esc(c.hero.name)}" onerror="this.src='assets/heroes/${c.hero.id}.png'">
+     <div><b>${esc(c.hero.name)}</b><span>${c.hero.ulti?"Ulti: "+esc(c.hero.ulti):"Ulti de "+esc(c.hero.name)}</span></div></div>`:"";
+  body=`<div class="game-done">${res.ok?"🎉 ¡Reto superado!":"💪 Hoy no ha podido ser"}${abilityAnswer}
    <div style="font-size:17px;font-weight:600" class="mut">${res.ok
      ?"Has ganado "+res.points+" puntos"+(res.packs?" y "+res.packs+" sobre(s) de cartas":"")+"."
      :"La respuesta era <b>"+esc(res.answer||c.answer||"")+"</b>. Has ganado "+res.points+" puntos."}</div>
@@ -1529,10 +1532,12 @@ function renderDaily(){
      <div class="mayor-pair">${btn(a)}${btn(b)}</div></div>`}).join("")}`;
  }else{
   const shown=Math.min(c.hints.length,st.attempts.length+1);
+  const abilityRevealed=new Set([12,6,8,16,18,2,10,14,22,0,4,20,24,7,17,11,13,1,23,3,21,5,19,9,15]
+   .slice(0,Math.min(25,(st.attempts.length+1)*5)));
   const visual=c.type==="habilidades"
    ?`<div class="ability-box"><img src="assets/abilities/${c.hero.id}.png" alt="Icono de habilidad" onerror="this.src='assets/heroes/${c.hero.id}.png'">
-     <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${i<st.attempts.length*5?"off":""}"></span>`).join("")}</div></div>
-     <p class="small">Cada fallo retira recuadros del icono.</p>`
+     <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${abilityRevealed.has(i)?"off":""}"></span>`).join("")}</div></div>
+     <p class="small">Ya se ve una parte del icono. Cada fallo retira más recuadros.</p>`
    :c.type==="siluetas"
    ?`<div class="silhouette-box"><img src="assets/heroes/${c.hero.id}.png" alt="Silueta" style="filter:blur(${Math.max(0,18-st.attempts.length*4)}px) brightness(${.15+st.attempts.length*.18})"></div>
      <p class="small">Cada fallo aclara la silueta.</p>`

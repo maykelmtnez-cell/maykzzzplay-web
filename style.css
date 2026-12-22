@@ -879,3 +879,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .cat-head span{font-weight:700;background:transparent}
 .cat-row .cat-ok{background:#1d7a4d;color:#fff}
 .cat-row .cat-bad{background:#8c2b34;color:#fff}
+.ability-answer{display:flex;align-items:center;justify-content:center;gap:16px;margin:14px auto 4px;text-align:left}
+.ability-answer img{width:120px;height:120px;object-fit:contain;background:#10182e;border-radius:10px}
+.ability-answer b{display:block;font-size:26px}
+.ability-answer span{display:block;font-size:17px;color:var(--dim,#9fb3c8)}

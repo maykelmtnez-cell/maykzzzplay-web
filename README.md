@@ -446,3 +446,7 @@ solo entre amigos (en Miembros no se ve). Dos juegos diarios alternando
 pistas/ulti/mapa/mayor/Habilidades (recuadros sobre icono en
 `assets/abilities/`)/Siluetas/Categorías verde-rojo; sobres solo al
 completar los dos. Extensión de Chrome: más adelante.
+
+## Habilidades (22 dic 2026, noche)
+
+Primer intento ya destapa 5 de 25 recuadros repartidos por el icono; cada fallo destapa 5 más. Al completar, «¡Reto superado!» muestra icono completo, héroe y nombre de la ulti. Sin reinicio ni borrado de cuentas.

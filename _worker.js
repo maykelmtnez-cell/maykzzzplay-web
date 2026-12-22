@@ -1,7 +1,7 @@
-/* MaykzzzPlay · Pages Advanced Mode (_worker.js): login OAuth Twitch /
-   Battle.net + assets estáticos (env.ASSETS lo pone Pages automáticamente).
-   Secretos SOLO por variables del proyecto Pages (Settings → Variables
-   and secrets → Production):
+/* MaykzzzPlay · Cloudflare Workers (_worker.js): login OAuth Twitch /
+   Battle.net + assets estáticos (binding ASSETS en wrangler.jsonc).
+   Secretos SOLO por variables del Worker (Settings → Variables
+   and secrets):
    TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, BATTLENET_CLIENT_ID,
    BATTLENET_CLIENT_SECRET, SESSION_SECRET. Nunca en este código.
    Administrador SOLO por lista blanca en variables secretas:
@@ -103,6 +103,8 @@ function configured(env) {
   return {
     twitch: missingVars(env, "twitch").length === 0,
     battlenet: missingVars(env, "battlenet").length === 0,
+    adminTwitch: allowlist(env.ADMIN_TWITCH_LOGINS).length > 0,
+    adminBattlenet: allowlist(env.ADMIN_BATTLETAGS).length > 0,
   };
 }
 function configPage(provider, missing) {
@@ -115,7 +117,7 @@ function configPage(provider, missing) {
 h1{margin:0 0 12px;font-size:28px}code{background:#0b1220;padding:2px 7px;border-radius:4px;color:#ffd23f}
 a{display:inline-block;margin-top:18px;background:#f99e1a;color:#1a1206;font-weight:800;text-decoration:none;padding:12px 22px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}</style></head>
 <body><div class="box"><h1>⚠️ Falta configurar el inicio de sesión con ${label}</h1>
-<p>Maykzzz aún tiene que poner estas claves en Cloudflare (proyecto Pages de MaykzzzPlay → Settings → Variables and secrets → Production):</p>
+<p>Maykzzz aún tiene que poner estas claves en Cloudflare (Worker maykzzzplay → Settings → Variables and secrets):</p>
 <p>${missing.map((m) => `<code>${m}</code>`).join(" ")}</p>
 <p>En cuanto estén puestas y se vuelva a subir la web, este botón funcionará. El resto de la página sigue funcionando.</p>
 <a href="/">Volver a MaykzzzPlay</a></div></body></html>`;

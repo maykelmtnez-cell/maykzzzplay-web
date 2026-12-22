@@ -817,3 +817,12 @@ footer .socials{margin:0 0 0 auto}
 .duo-day{font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase}
 .duo-save{background:#f99e1a;color:#1a1206;font-size:24px;padding:13px}
 @media(max-width:640px){.duo-filters{grid-template-columns:1fr}.duo-hour-row{grid-template-columns:36px repeat(4,1fr)}.duo-hour-row .duo-chip{font-size:13px}}
+
+/* Cambios 22 dic 04:00 */
+.hact.blueish.active{background:#5db9f7;color:#fff}
+.hact.blueish.active .hex.blue{background:#1f7fc4;color:#fff}
+.hact.blueish .hex.blue{background:#1f7fc4}
+.duo-me .duocard{max-width:430px;margin:0 auto;padding:22px 18px}
+.rank-dash{display:inline-grid;place-items:center;min-width:22px;font-weight:800;color:#b9c8dc}
+.rank-dash.big{font-size:30px;height:46px}
+.tag .soc-ic{width:16px;height:16px}

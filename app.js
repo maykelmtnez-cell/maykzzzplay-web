@@ -91,17 +91,23 @@ S.game=Object.assign(structuredClone(DEF.game),S.game);S.duo=Object.assign(struc
 if(!["PC","Consola"].includes(S.duo.platform))S.duo.platform="Consola";
 if(S.duo.wantRole==="Cualquiera")S.duo.wantRole="Me da igual";
 S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
+function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set(),out={S:[],A:[],B:[],C:[],D:[]};
+ const src=(S.tier&&typeof S.tier==="object"&&!Array.isArray(S.tier))?S.tier:{};
+ for(const L of["S","A","B","C","D"]){const arr=Array.isArray(src[L])?src[L]:(typeof src[L]==="string"?[src[L]]:[]);
+  for(const id of arr)if(valid.has(id)&&!seen.has(id)){seen.add(id);out[L].push(id)}}
+ S.tier=out;return out}
+normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
 function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome()}
 function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save()}
-function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:""}
+function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
 function closeModal(){$("#modal").classList.remove("on");$("#mbox").className="mbox"}
 let modalDownOnBackdrop=false;
 $("#modal").addEventListener("mousedown",e=>{modalDownOnBackdrop=e.target.id==="modal"});
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal"&&modalDownOnBackdrop)closeModal();modalDownOnBackdrop=false});
-let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false}};
+let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false},checked:false};let authLoading=null;
 function needProfile(){if(S.profile)return true;openLogin();return false}
 function isConnected(){return !!(AUTH.user||S.profile?.provider)}
 function needConnected(what="hacer esto"){if(isConnected()&&S.profile)return true;
@@ -124,8 +130,10 @@ function openLogin(){
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`);
 }
 async function loadAuth(){
- try{const r=await fetch("/auth/me",{headers:{accept:"application/json"}});
-  if(r.ok){AUTH=await r.json();AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){}
+ if(authLoading)return authLoading;
+ authLoading=(async()=>{
+ try{const r=await fetch("/auth/me",{headers:{accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+  if(r.ok){AUTH=await r.json();AUTH.checked=true;AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){AUTH.checked=true}
  const u=AUTH.user;
  if(!u){AUTH.isAdmin=false;renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
  const isNew=!S.profile;
@@ -142,11 +150,13 @@ async function loadAuth(){
   notify("✅ Sesión iniciada","Has entrado con "+(u.provider==="twitch"?"Twitch":"Battle.net")+". Completa tu perfil: rango, rol y héroes.");
   renderChrome();(VIEWS[tab]||VIEWS.inicio)();openProfile();
  }else{renderChrome();(VIEWS[tab]||VIEWS.inicio)()}
+ })();
+ try{return await authLoading}finally{authLoading=null}
 }
 async function logoutAuth(){
  try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
  AUTH.user=null;AUTH.isAdmin=false;if(S.profile){delete S.profile.provider;delete S.profile.providerId;delete S.profile.isAdmin}
- save();closeModal();VIEWS[tab]();
+ save();closeModal();renderChrome();VIEWS[tab]();
 }
 function myTeam(){return S.profile?S.teams.find(t=>t.members.some(m=>m&&m.name===S.profile.name)):null}
 function teamCount(t){return t.members.filter(Boolean).length}
@@ -709,7 +719,10 @@ function openProfile(){
  const bt=p.battletag&&p.battletag.includes("#")
    ?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(p.battletag.replace("#","-"))}/`:null;
  modal(`<h2>${S.profile?"Mi perfil":"Crea tu perfil"}</h2>
- ${S.profile&&S.profile.provider?`<p class="mut">${S.profile.avatar?`<img src="${esc(S.profile.avatar)}" alt="" style="width:34px;height:34px;border-radius:50%;vertical-align:middle"> `:""}<span class="tag ${S.profile.provider==="twitch"?"pur":"blue"}">${S.profile.provider==="twitch"?"🟣 Conectado con Twitch":"🔵 Conectado con Battle.net"}</span></p>`:""}
+ ${S.profile&&S.profile.provider?`<p class="mut">${S.profile.avatar?`<img src="${esc(S.profile.avatar)}" alt="" style="width:34px;height:34px;border-radius:50%;vertical-align:middle"> `:""}<span class="tag ${S.profile.provider==="twitch"?"pur":"blue"}">${S.profile.provider==="twitch"?SOC_TW+" Conectado con Twitch":"🔵 Conectado con Battle.net"}</span></p>`:""}
+ ${S.profile?`<div class="card" style="margin:12px 0"><b>Estado de tu cuenta:</b> ${AUTH.user?`sesión activa con ${AUTH.user.provider==="twitch"?"Twitch ("+esc(AUTH.user.login||"")+")":"Battle.net ("+esc(AUTH.user.battletag||"")+")"} · Administrador: <b>${isAdmin()?"SÍ 👑":"NO"}</b>`:"sin sesión activa en este dominio, aunque tu perfil local diga conectado. Vuelve a iniciar sesión aquí para recuperar permisos."}
+ ${AUTH.checked&&!AUTH.configured.twitch&&!AUTH.configured.battlenet?'<br><span style="color:#ff8a94">⚠️ Faltan las claves de inicio de sesión en Cloudflare (se borraron al publicar). Hay que volver a ponerlas una vez; con esta versión ya no se borrarán al subir cambios.</span>':""}
+ ${AUTH.user&&!isAdmin()?'<br><span class="small">Si eres Maykzzz, revisa en Cloudflare que ADMIN_TWITCH_LOGINS sea exactamente tu login de Twitch en minúsculas, sin @.</span>':""}</div>`:""}
  ${S.profile&&!S.profile.provider?`<p class="mut">Tu cuenta aún no está conectada. Conéctala para entrar siempre con Twitch o Battle.net:</p>
  <div class="authbtns"><a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
  <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a></div>`:""}
@@ -744,7 +757,7 @@ function openProfile(){
   <button class="btn ghost" onclick="resetDaily()">Reiniciar juego diario de hoy</button>
   <button class="btn pur" onclick="editChallenge()">Crear reto semanal</button></div>`:""}
  <div class="row" style="margin-top:18px"><button class="btn" onclick="saveProfile()">Guardar perfil</button>
- ${AUTH.user?'<button class="btn ghost" onclick="logoutAuth()">Cerrar sesión</button>':""}
+ ${(AUTH.user||S.profile)?'<button class="btn red" onclick="logoutAuth()">Cerrar sesión</button>':""}
  <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
 }
 function pickRank(r){profileDraft.rank=r;
@@ -812,7 +825,7 @@ VIEWS.tabla=function(){
 
 /* ---------------- TORNEOS ---------------- */
 VIEWS.torneos=function(){
- if(!AUTH.user&&S.profile?.provider&&!window._authRefreshed){window._authRefreshed=true;loadAuth()}
+ if(!isAdmin())loadAuth();
  $("#main").innerHTML=`<div class="spread"><h1>🏆 Torneos</h1>
  ${isAdmin()?'<button class="btn" style="font-size:20px" onclick="editTournament()">+ Crear torneo</button>':""}</div>
  <p class="mut">Lo especial de la comunidad. Formatos <b>1v1</b>, <b>3v3</b>, <b>5v5</b> y <b>6v6</b>, con cupo y lista de espera. Los crea el administrador; tú solo tienes que apuntarte.</p>
@@ -937,6 +950,7 @@ let tierSel=null,tierNext=null,tierFilter="Todos",tierSearch="";
 let tierSaveState="idle",tierClearConfirm=false,tierVoteSel=null;
 const TIER_COLORS={S:"#ff7f7f",A:"#ffbf7f",B:"#ffdf7f",C:"#bfff7f",D:"#7fbfff"};
 VIEWS.tier=function(){
+ normalizeTier();
  const lists=Object.values(S.tier).flat().length?1:0;
  $("#main").innerHTML=`<h1 class="tier-title"><span class="ic">📋</span> Tier list del meta</h1>
  <p class="mut" style="margin:0">Coloca a los 55 héroes según cómo está el meta. Se guarda sola y cuenta en la de la comunidad.</p>
@@ -948,7 +962,7 @@ VIEWS.tier=function(){
 };
 function fichaNameSize(name){const n=name.length;return n<=6?11:n<=9?10:n<=12?9:8}
 function heroFicha(id,opts={}){
- const h=heroById(id);
+ const h=heroById(id);if(!h)return"";
  return `<div class="hficha ${opts.sel?"sel":""}" ${opts.drag?'draggable="true"':""}
    data-hero="${id}" title="${esc(h.name)} · ${h.role}"
    ${opts.drag?`ondragstart="event.dataTransfer.setData('text/plain','${id}')"`:''}
@@ -981,6 +995,7 @@ function tierSavedHtml(){
  return `<div class="tier-saved"><span class="st ${st==="idle"?"":st}">${inner}</span></div>`;
 }
 function renderMyTier(){
+ normalizeTier();
  if(!$("#tierbody")){VIEWS.tier();return}
  const placed=new Set(Object.values(S.tier).flat());
  const pool=HEROES.filter(h=>!placed.has(h.id));
@@ -1065,6 +1080,7 @@ function tierVoteData(){
 }
 function selectTierVote(id){tierVoteSel=id;renderCommunityTier()}
 function renderCommunityTier(){
+ normalizeTier();
  const data=tierVoteData(),ids=Object.keys(data);
  if(!ids.length){
   $("#tierbody").innerHTML=`<div class="card" style="text-align:center;padding:34px 20px">
@@ -1617,6 +1633,7 @@ let giveawayClosing="",giveawayDeleting="",finishedOpen=false,giveawayImgDraft="
 const TWITCH_ICON=`<svg class="tw-ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.3 2 2 6.6v13.2h5.4V22h3l2.2-2.2h4.1L22 14.5V2H4.3zm15.9 11.4-3 3h-5.1l-2.3 2.3v-2.3H4.6V3.8h15.6v9.6zM16.9 7.4h-2v5h2v-5zm-5.2 0h-2v5h2v-5z"/></svg>`;
 function giveawayAdmin(){return isAdmin()}
 VIEWS.sorteos=function(){
+ if(!isAdmin())loadAuth();
  const active=S.giveaways.filter(g=>!g.winner),done=S.giveaways.filter(g=>g.winner);
  $("#main").innerHTML=`<div class="giveaway-panel"><div class="giveaway-in">
   <div class="giveaway-head">
@@ -1911,7 +1928,7 @@ function renderDuoSettings(keep){
  </div>
  <h4>Tu rango</h4><p class="mut">Te emparejamos con rangos cercanos al tuyo.</p>
  <div class="duo-ranks">${RANKS.map(r=>`<button type="button" class="${d.rank===r?"on":""}" onclick="setDuoField('rank','${r}')">
-   ${RANKIMG[r]?`<img src="assets/rangos/${RANKIMG[r]}.png" alt="">`:'<span style="font-size:24px">🛡️</span>'}<span>${r.toUpperCase()}</span></button>`).join("")}</div>
+   ${RANKIMG[r]?`<img src="assets/rangos/${RANKIMG[r]}.png" alt="">`:'<span class="rank-dash big">—</span>'}<span>${r.toUpperCase()}</span></button>`).join("")}</div>
  <h4>Tus horarios</h4><p class="mut">Marca cuándo sueles jugar. Con eso decimos cuántas horas coincidís a la semana.</p>
  <div class="duo-chiprow">
   <button type="button" class="duo-chip" onclick="duoHoursPreset('noches')">TODAS LAS NOCHES</button>

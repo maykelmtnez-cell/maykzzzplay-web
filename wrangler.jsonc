@@ -1,11 +1,17 @@
 {
-  "name": "maykzzzplay-web",
-  "main": "_worker.js",
-  "compatibility_date": "2026-12-21",
+  "$schema": "node_modules/wrangler/config-schema.json",
   "assets": {
-    "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/auth/*"]
+    "directory": ".",
+    "run_worker_first": [
+      "/auth/*"
+    ]
   },
-  "observability": { "enabled": true }
+  "compatibility_date": "2026-12-21",
+  "main": "_worker.js",
+  "name": "maykzzzplay-web",
+  "observability": {
+    "enabled": true
+  },
+  "keep_vars": true
 }

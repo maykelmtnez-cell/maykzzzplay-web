@@ -278,3 +278,16 @@ multiusuario real con base de datos (fase siguiente) aplicará el mismo
 ## Cambios 22 dic 2026
 Buscar dúo completo como el prototipo (tarjeta, PC/Consola, Top 500, horarios), cartas que giran sin recargar, crear torneo visible para admin, tier list arrastrable, crear equipo solo con Twitch/Battle.net, pistas sin inicial, insignias sin sobres (comunidad 5/150/400, victorias 5/100/250), Flash que se activa/desactiva pulsando, Mi equipo azul y logos oficiales de redes.
 Para publicar: subir a GitHub `app.js`, `style.css`, `README.md` y `assets/rangos/top-500.png` (nuevo), sustituyendo los existentes.
+
+
+## ⚠️ Claves de Cloudflare y publicaciones desde GitHub (22 dic 2026)
+
+Las variables/secretos puestos en el panel de Cloudflare se borraban en cada
+publicación desde GitHub porque `wrangler.jsonc` no tenía `keep_vars`.
+Ya está añadido `"keep_vars": true`: a partir de subir esta versión, las
+claves se conservan. Pero las que ya se borraron hay que ponerlas UNA vez más
+después de subir esta versión: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET,
+BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET, SESSION_SECRET,
+ADMIN_TWITCH_LOGINS (=maykzzzplay) y ADMIN_BATTLETAGS. Luego cerrar sesión
+y volver a entrar con Twitch en maykzzzplay.com. En Mi perfil se ve el
+diagnóstico: sesión activa sí/no y Administrador SÍ/NO.

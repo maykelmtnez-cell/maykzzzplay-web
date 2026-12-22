@@ -910,9 +910,14 @@ async function loadThread(){
   }
   const list=data.messages||[];
   const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
-  box.innerHTML=list.length?list.map(m=>`<div class="bubble ${m.fromMe?"me":""}">${esc(m.text)}
-   <div class="small" style="${m.fromMe?"color:#5a3c05":""}">${new Date(m.at).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
-   ${m.fromMe||isAdmin()?` · <a href="#" onclick="deleteMessage(${m.id});return false">borrar</a>`:""}</div></div>`).join("")
+  const me=data.me||{name:S.profile?.name||"Tú",avatar:"",rank:S.profile?.rank,role:S.profile?.role};
+  const other=data.other||{name:threadState.name,avatar:""};
+  box.innerHTML=list.length?list.map(m=>{
+   const who=m.fromMe?me:other;
+   return chatMsgHtml({name:who.name,avatar:who.avatar,rank:who.rank,
+    role:who.role,isAdmin:m.fromMe&&isAdmin(),mine:m.fromMe,text:m.text,
+    timeLabel:msgTimeLabel(m.at)},
+    m.fromMe||isAdmin()?`deleteMessage(${m.id})`:"")}).join("")
    :'<p class="mut">Sin mensajes con esta persona todavía. Escríbele el primero.</p>';
   if(nearBottom||!box.dataset.loaded)box.scrollTop=box.scrollHeight;
   box.dataset.loaded="1";
@@ -2472,6 +2477,29 @@ VIEWS.info=function(){
 /* ---------------- CHAT GENERAL (real, en D1) ----------------
    Se lee sin cuenta; para escribir hace falta sesión Twitch o
    Battle.net. Se refresca solo cada pocos segundos estando abierto. */
+/* Mensaje compacto tipo prototipo (chat general y privados): sin
+   burbuja, avatar hexagonal, nombre, medalla, rol y hora. */
+function chatMsgHtml(m,deleteFn){
+ const av=m.avatar?`<img class="chat-av-img" src="${esc(m.avatar)}" alt="">`
+  :`<span class="chat-av ${m.mine?"me":""}">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+ return `<div class="chat-msg">${av}
+  <span style="min-width:0">
+   <span class="chat-meta"><span class="chat-name">${esc(m.name||"Jugador")}</span>
+    ${m.isAdmin?'<span class="badge-creator">Creador</span>':""}
+    ${rankImg(m.rank)}
+    ${m.role?`<span class="chat-role role-c-${esc(m.role)}">${esc(m.role)}</span>`:""}
+    <span class="chat-time">${esc(m.timeLabel||"")}</span>
+    ${deleteFn?`<a href="#" class="chat-del" onclick="${deleteFn};return false">borrar</a>`:""}
+   </span>
+   <div class="chat-body">${esc(m.text)}</div>
+  </span></div>`;
+}
+function msgTimeLabel(at){
+ const d=new Date(at),hoy=new Date();
+ const hora=d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+ return d.toDateString()===hoy.toDateString()?hora
+  :d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+", "+hora;
+}
 let chatMessages=[],chatLoaded=false,chatTimer=null;
 function toggleChat(){
  const box=$("#chatBox");box.classList.toggle("on");
@@ -2487,20 +2515,9 @@ function toggleChat(){
 function renderChatMessages(){
  const el=$("#chatMsgs");if(!el)return;
  const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<90;
- el.innerHTML=chatMessages.length?chatMessages.map(m=>{
-  return `<div class="chat-msg">
-   ${m.avatar?`<img class="chat-av-img" src="${esc(m.avatar)}" alt="">`
-    :`<span class="chat-av ${m.mine?"me":""}">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`}
-   <span style="min-width:0">
-    <span class="chat-meta"><span class="chat-name">${esc(m.name)}</span>
-     ${m.isAdmin?'<span class="badge-creator">Creador</span>':""}
-     ${rankImg(m.rank)}
-     ${m.role?`<span class="chat-role role-c-${esc(m.role)}">${esc(m.role)}</span>`:""}
-     <span class="chat-time">${new Date(m.at).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span>
-     ${m.mine||isAdmin()?`<a href="#" class="small" onclick="deleteChat(${m.id});return false">borrar</a>`:""}
-    </span>
-    <div class="chat-body">${esc(m.text)}</div>
-   </span></div>`}).join("")
+ el.innerHTML=chatMessages.length?chatMessages.map(m=>chatMsgHtml(
+   {...m,timeLabel:msgTimeLabel(m.at)},
+   m.mine||isAdmin()?`deleteChat(${m.id})`:"")).join("")
   :chatLoaded?'<p class="mut">Chat vacío. Sé el primero en escribir. 👋</p>'
   :'<p class="mut">Cargando chat…</p>';
  if(nearBottom||!el.dataset.loaded)el.scrollTop=el.scrollHeight;

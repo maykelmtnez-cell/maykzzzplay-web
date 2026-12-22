@@ -984,7 +984,7 @@ async function getThread(env, request) {
     text: m.body, at: m.created_at, read: !!m.read_at,
   }));
   return json({ ok: true, other: await otherInfo(env, db, other),
-    messages, now });
+    me: await otherInfo(env, db, account), messages, now });
 }
 
 async function sendPrivateMessage(env, request) {

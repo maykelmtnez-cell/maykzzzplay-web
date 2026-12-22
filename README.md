@@ -424,3 +424,12 @@ Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
 `style.css`, `index.html` y `README.md`, sustituyendo. No hay que
 crear nada nuevo en Cloudflare ni tocar claves; las tablas nuevas
 se crean solas en la D1 que ya existe.
+
+### Arreglo visual de mensajes (22 dic 2026)
+
+Los privados ya no salen en burbujas naranjas enormes con un punto
+suelto (era el separador «· borrar», con «borrar» naranja sobre
+naranja e invisible). Privados y chat general comparten el aspecto
+del prototipo: sin burbuja, avatar hexagonal, nombre, medalla de
+rango, rol, hora (con día si no es hoy) y texto. El hilo privado
+recibe del servidor los datos de ambas personas (`me` y `other`).

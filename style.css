@@ -687,7 +687,7 @@ details.team summary::-webkit-details-marker{display:none}
  width:30px;height:30px;border-radius:6px;flex:none}
 .chat-rules{background:var(--surface2);color:var(--dim);font-size:12px;padding:8px 12px;line-height:1.45}
 #chatMsgs{flex:1;overflow:auto;padding:12px}
-.chat-msg{display:flex;gap:10px;margin-bottom:14px;align-items:flex-start}
+.chat-msg{display:flex;gap:9px;margin-bottom:11px;align-items:flex-start}
 .chat-av{width:32px;height:32px;flex:none;display:grid;place-items:center;
  font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:16px;
  background:var(--surface2);color:var(--accent);
@@ -740,12 +740,12 @@ details.team summary::-webkit-details-marker{display:none}
 .pickchip.sel img{border-color:var(--accent);box-shadow:0 0 12px rgba(249,158,26,.7)}
 .msgrow{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer}
 .msgrow:hover{background:var(--surface2)}
-.bubble{max-width:78%;padding:9px 13px;border-radius:6px;margin:6px 0;background:var(--surface2);overflow-wrap:anywhere;white-space:pre-wrap}
 .msg-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
-.thread-msgs{max-height:46vh;overflow:auto;padding:4px}
-.chat-av-img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}
+.thread-msgs{max-height:46vh;overflow:auto;padding:6px 2px}
+.chat-av-img{width:32px;height:32px;object-fit:cover;flex:none;
+ clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.chat-del{font-size:11px;color:var(--dim);text-decoration:underline}
 .chat-body{overflow-wrap:anywhere;white-space:pre-wrap}
-.bubble.me{margin-left:auto;background:var(--accent);color:var(--on-accent)}
 footer{color:#b9c8dc;margin-top:40px;
  background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(249,158,26,.14) 46px 50px),
  linear-gradient(160deg,#16263f,#0b1220 65%)}

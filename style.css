@@ -850,4 +850,13 @@ footer .socials{margin:0 0 0 auto}
 .member-profile h3{margin:18px 0 8px}
 .member-socials{justify-content:flex-start}
 .member-discord{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;color:#fff;font-weight:800}
+button.member-discord{border:0;cursor:pointer;font:inherit}
+button.member-discord:hover{transform:scale(1.07);filter:brightness(1.12) drop-shadow(0 0 14px rgba(88,101,242,.95))}
+button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
+.member-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.member-stats>div{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px;text-align:center}
+.member-stats b{display:block;font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800;font-size:28px;line-height:1.05}
+.member-stats span{font-size:12px;color:var(--dim)}
+.linked-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
+.linked-row .soc-ic{width:20px;height:20px;vertical-align:-4px}
 @media(max-width:640px){.members-grid{grid-template-columns:1fr}}

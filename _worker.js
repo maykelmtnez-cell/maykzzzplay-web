@@ -20,13 +20,20 @@
    completa, sin última conexión y sin datos de cuenta.
    Miembros (22 dic 2026): el perfil público (nombre, rango, rol,
    servidor, equipo, héroes, redes, Discord, BattleTag, victorias,
-   insignias y Flash de Buscar dúo) se sincroniza a D1 con
-   POST /api/profile (solo con sesión, cada uno el suyo) y se lista
-   con GET /api/members. Ese listado NO lleva última conexión ni
-   estado en línea: eso sigue siendo solo del panel de administrador
-   y del punto de Mensajes. */
+   insignias, puntos/racha del juego diario, cartas de la colección
+   y Flash de Buscar dúo) se sincroniza a D1 con POST /api/profile
+   (solo con sesión, cada uno el suyo) y se lista con GET /api/members.
+   Ese listado NO lleva última conexión ni estado en línea: eso sigue
+   siendo solo del panel de administrador y del punto de Mensajes.
+   Cuentas vinculadas (22 dic 2026): tabla identities mapea cada
+   identidad Twitch/Battle.net a una única cuenta canónica (fila de
+   users). Desde Mi perfil, /auth/link/twitch o /auth/link/battlenet
+   vincula la otra cuenta a la sesión actual; si ya existía como
+   miembro duplicado, sus datos se fusionan y el duplicado se borra.
+   Entrar después con cualquiera de las dos va a la misma cuenta. */
 const SESSION_COOKIE = "mp_session";
 const STATE_COOKIE = "mp_oauth_state";
+const LINK_COOKIE = "mp_link";
 const SESSION_DAYS = 30;
 
 const PROVIDERS = {
@@ -103,6 +110,31 @@ function cookie(request, name) {
 function setCookie(name, value, maxAge) {
   return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 }
+/* Intención de vincular, firmada: qué cuenta de la sesión quiere
+   vincular qué proveedor. Sin firma válida no se vincula nada. */
+async function signLink(env, account, target) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({
+    ap: account.provider, ai: String(account.id), target,
+    exp: Math.floor(Date.now() / 1000) + 600,
+  })));
+  const sig = b64url(await hmac(env.SESSION_SECRET, "link:" + payload));
+  return payload + "." + sig;
+}
+async function readLink(env, request) {
+  if (!env.SESSION_SECRET) return null;
+  const raw = cookie(request, LINK_COOKIE);
+  if (!raw) return null;
+  const [payload, sig] = raw.split(".");
+  if (!payload || !sig) return null;
+  const expected = b64url(await hmac(env.SESSION_SECRET, "link:" + payload));
+  if (!timingSafeEqual(sig, expected)) return null;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(payload)));
+    if (!data.exp || data.exp < Date.now() / 1000) return null;
+    if (!PROVIDERS[data.target] || !PROVIDERS[data.ap] || !data.ai) return null;
+    return { account: { provider: data.ap, id: String(data.ai) }, target: data.target };
+  } catch { return null; }
+}
 function redirect(url, cookies = []) {
   const headers = new Headers({ location: url });
   for (const c of cookies) headers.append("set-cookie", c);
@@ -154,14 +186,22 @@ a{display:inline-block;margin-top:18px;background:#f99e1a;color:#1a1206;font-wei
 function allowlist(value) {
   return String(value || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 }
-function isAdmin(env, user) {
-  if (!user) return false;
-  if (user.provider === "twitch")
-    return !!user.login && allowlist(env.ADMIN_TWITCH_LOGINS).includes(String(user.login).toLowerCase());
-  if (user.provider === "battlenet") {
-    const tag = String(user.battletag || user.login || "").toLowerCase();
+function identityIsAdmin(env, provider, login, battletag) {
+  if (provider === "twitch")
+    return !!login && allowlist(env.ADMIN_TWITCH_LOGINS).includes(String(login).toLowerCase());
+  if (provider === "battlenet") {
+    const tag = String(battletag || login || "").toLowerCase();
     return !!tag && allowlist(env.ADMIN_BATTLETAGS).includes(tag);
   }
+  return false;
+}
+function isAdmin(env, user) {
+  if (!user) return false;
+  if (identityIsAdmin(env, user.provider, user.login, user.battletag)) return true;
+  // Con las cuentas vinculadas, manda cualquiera de las dos identidades.
+  const linked = user.linked || {};
+  if (linked.twitch && identityIsAdmin(env, "twitch", linked.twitch.login, "")) return true;
+  if (linked.battlenet && identityIsAdmin(env, "battlenet", "", linked.battlenet.battletag)) return true;
   return false;
 }
 
@@ -187,6 +227,13 @@ const PROFILE_COLUMNS = {
   badges: "TEXT NOT NULL DEFAULT '[]'",
   flash_until: "INTEGER NOT NULL DEFAULT 0",
   profile_updated: "INTEGER NOT NULL DEFAULT 0",
+  game_points: "INTEGER NOT NULL DEFAULT 0",
+  game_streak: "INTEGER NOT NULL DEFAULT 0",
+  best_streak: "INTEGER NOT NULL DEFAULT 0",
+  cards_owned: "INTEGER NOT NULL DEFAULT 0",
+  packs_opened: "INTEGER NOT NULL DEFAULT 0",
+  platform: "TEXT NOT NULL DEFAULT ''",
+  presentation: "TEXT NOT NULL DEFAULT ''",
 };
 async function getDb(env) {
   if (!env.DB) return null;
@@ -210,35 +257,272 @@ async function getDb(env) {
         if (!have.has(col))
           await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();
       }
+      /* Identidades vinculadas: cada Twitch/Battle.net apunta a la
+         cuenta canónica (provider, provider_id de users) de esa
+         persona. Los registrados de antes se apuntan a sí mismos. */
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS identities (
+           provider TEXT NOT NULL,
+           provider_id TEXT NOT NULL,
+           account_provider TEXT NOT NULL,
+           account_provider_id TEXT NOT NULL,
+           login TEXT NOT NULL DEFAULT '',
+           battletag TEXT NOT NULL DEFAULT '',
+           display_name TEXT NOT NULL DEFAULT '',
+           avatar TEXT NOT NULL DEFAULT '',
+           PRIMARY KEY (provider, provider_id)
+         )`).run();
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO identities
+           (provider, provider_id, account_provider, account_provider_id,
+            login, battletag, display_name, avatar)
+         SELECT provider, provider_id, provider, provider_id,
+                login, battletag, display_name, avatar FROM users`).run();
       return true;
     })().catch(() => { dbReady = null; return false; });
   }
   return (await dbReady) ? env.DB : null;
 }
+/* Cuenta canónica de una identidad: si Twitch y Battle.net están
+   vinculados, las dos resuelven a la misma fila de users. */
+async function identityRow(db, provider, id) {
+  return db.prepare(
+    "SELECT * FROM identities WHERE provider = ? AND provider_id = ?")
+    .bind(provider, String(id)).first();
+}
+async function accountIdentities(db, account) {
+  const { results } = await db.prepare(
+    `SELECT * FROM identities
+     WHERE account_provider = ? AND account_provider_id = ?`)
+    .bind(account.provider, String(account.id)).all();
+  return results || [];
+}
+function linkedFromIdentities(rows) {
+  const linked = { twitch: null, battlenet: null };
+  for (const r of rows || []) {
+    if (r.provider === "twitch")
+      linked.twitch = { id: r.provider_id, login: r.login || "",
+        displayName: r.display_name || r.login || "", avatar: r.avatar || "" };
+    if (r.provider === "battlenet")
+      linked.battlenet = { id: r.provider_id, login: r.login || "",
+        battletag: r.battletag || r.login || "",
+        displayName: r.display_name || "", avatar: r.avatar || "" };
+  }
+  return linked;
+}
+/* Registra la identidad y devuelve su cuenta canónica
+   {provider, id}. Sin D1 devuelve la propia identidad. */
 async function registerUser(env, user) {
+  if (!user) return null;
+  const self = { provider: user.provider, id: String(user.id) };
   const db = await getDb(env);
-  if (!db || !user) return false;
+  if (!db) return self;
   const now = Date.now();
+  let ident = await identityRow(db, user.provider, user.id);
+  if (!ident) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO identities
+         (provider, provider_id, account_provider, account_provider_id,
+          login, battletag, display_name, avatar)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(user.provider, String(user.id), user.provider, String(user.id),
+        user.login || "", user.battletag || "",
+        user.displayName || user.login || "", user.avatar || "").run();
+    ident = await identityRow(db, user.provider, user.id);
+  } else {
+    await db.prepare(
+      `UPDATE identities SET login = ?, battletag = ?, display_name = ?,
+         avatar = CASE WHEN ? != '' THEN ? ELSE avatar END
+       WHERE provider = ? AND provider_id = ?`)
+      .bind(user.login || ident.login || "", user.battletag || ident.battletag || "",
+        user.displayName || ident.display_name || "",
+        user.avatar || "", user.avatar || "",
+        user.provider, String(user.id)).run();
+  }
+  const account = ident
+    ? { provider: ident.account_provider, id: String(ident.account_provider_id) }
+    : self;
   await db.prepare(
     `INSERT INTO users (provider, provider_id, login, display_name, battletag, avatar, created_at, last_seen)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(provider, provider_id) DO UPDATE SET
-       login = excluded.login,
-       display_name = excluded.display_name,
-       battletag = excluded.battletag,
-       avatar = excluded.avatar,
-       last_seen = excluded.last_seen`)
-    .bind(user.provider, String(user.id), user.login || "",
-      user.displayName || user.login || "", user.battletag || "",
+     ON CONFLICT(provider, provider_id) DO UPDATE SET last_seen = excluded.last_seen`)
+    .bind(account.provider, account.id,
+      account.provider === user.provider ? (user.login || "") : "",
+      user.displayName || user.login || "",
+      account.provider === user.provider ? (user.battletag || "") : "",
       user.avatar || "", now, now).run();
-  return true;
+  // La fila canónica conserva los datos de su identidad principal y
+  // gana el avatar (Twitch) si la otra cuenta lo trae.
+  if (account.provider === user.provider) {
+    await db.prepare(
+      `UPDATE users SET login = ?, display_name = ?, battletag = ?,
+         avatar = CASE WHEN ? != '' THEN ? ELSE avatar END
+       WHERE provider = ? AND provider_id = ?`)
+      .bind(user.login || "", user.displayName || user.login || "",
+        user.battletag || "", user.avatar || "", user.avatar || "",
+        account.provider, account.id).run();
+  } else if (user.avatar) {
+    await db.prepare(
+      "UPDATE users SET avatar = ? WHERE provider = ? AND provider_id = ?")
+      .bind(user.avatar, account.provider, account.id).run();
+  }
+  return account;
+}
+/* Usuario de sesión enriquecido: cuenta canónica + cuentas
+   vinculadas + admin por cualquiera de las dos identidades. */
+async function resolveUser(env, user) {
+  if (!user) return null;
+  let account = { provider: user.provider, id: String(user.id) };
+  let linked = { twitch: null, battlenet: null };
+  linked[user.provider] = user.provider === "twitch"
+    ? { id: String(user.id), login: user.login || "",
+        displayName: user.displayName || user.login || "", avatar: user.avatar || "" }
+    : { id: String(user.id), login: user.login || "",
+        battletag: user.battletag || user.login || "",
+        displayName: user.displayName || "", avatar: user.avatar || "" };
+  try {
+    const db = await getDb(env);
+    if (db) {
+      const ident = await identityRow(db, user.provider, user.id);
+      if (ident) {
+        account = { provider: ident.account_provider, id: String(ident.account_provider_id) };
+        linked = linkedFromIdentities(await accountIdentities(db, account));
+        if (!linked[user.provider]) linked[user.provider] = {
+          id: String(user.id), login: user.login || "",
+          battletag: user.battletag || "", displayName: user.displayName || "",
+          avatar: user.avatar || "" };
+      }
+    }
+  } catch { /* sin D1: se comporta como antes de vincular */ }
+  const enriched = { ...user, account, linked };
+  enriched.isAdmin = isAdmin(env, enriched);
+  return enriched;
 }
 async function markOffline(env, user) {
   const db = await getDb(env);
   if (!db || !user) return;
+  let account = { provider: user.provider, id: String(user.id) };
+  try {
+    const ident = await identityRow(db, user.provider, user.id);
+    if (ident) account = { provider: ident.account_provider, id: String(ident.account_provider_id) };
+  } catch { /* se marca la identidad tal cual */ }
   await db.prepare(
     "UPDATE users SET last_seen = ? WHERE provider = ? AND provider_id = ?")
-    .bind(Date.now() - ONLINE_MS - 1000, user.provider, String(user.id)).run();
+    .bind(Date.now() - ONLINE_MS - 1000, account.provider, account.id).run();
+}
+/* Fusión del miembro duplicado B dentro de la cuenta A al vincular:
+   texto del perfil más reciente, números al máximo, héroes e
+   insignias unidos. Después B desaparece de Miembros y del Panel. */
+function parseJsonArraySafe(v) {
+  try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; }
+  catch { return []; }
+}
+async function mergeAccounts(db, a, b) {
+  const rowA = await db.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_id = ?")
+    .bind(a.provider, String(a.id)).first();
+  const rowB = await db.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_id = ?")
+    .bind(b.provider, String(b.id)).first();
+  if (!rowA || !rowB) return;
+  const newerA = (rowA.profile_updated || 0) >= (rowB.profile_updated || 0);
+  const pick = (col) => {
+    const va = rowA[col] || "", vb = rowB[col] || "";
+    if (va && vb) return newerA ? va : vb;
+    return va || vb;
+  };
+  const pickRank = () => {
+    const ra = rowA.rank || "", rb = rowB.rank || "";
+    if (ra && ra !== "Sin rango" && rb && rb !== "Sin rango") return newerA ? ra : rb;
+    return (ra && ra !== "Sin rango") ? ra : (rb || ra || "Sin rango");
+  };
+  const heroes = [...new Set([...parseJsonArraySafe(rowA.heroes),
+    ...parseJsonArraySafe(rowB.heroes)])].slice(0, 55);
+  const badgeMap = new Map();
+  for (const badge of [...parseJsonArraySafe(rowB.badges),
+                       ...parseJsonArraySafe(rowA.badges)])
+    if (badge?.name) badgeMap.set(badge.name, badge);
+  const max = (col) => Math.max(rowA[col] || 0, rowB[col] || 0);
+  await db.prepare(
+    `UPDATE users SET
+       profile_name = ?, rank = ?, role = ?, server = ?, team = ?,
+       heroes = ?, instagram = ?, twitch_social = ?, discord = ?,
+       profile_battletag = ?, wins_solo = ?, wins_team = ?, badges = ?,
+       flash_until = ?, profile_updated = ?, game_points = ?,
+       game_streak = ?, best_streak = ?, cards_owned = ?,
+       packs_opened = ?, platform = ?, presentation = ?,
+       avatar = CASE WHEN avatar != '' THEN avatar ELSE ? END,
+       battletag = CASE WHEN battletag != '' THEN battletag ELSE ? END,
+       created_at = ?, last_seen = ?
+     WHERE provider = ? AND provider_id = ?`)
+    .bind(pick("profile_name"), pickRank(), pick("role"), pick("server"),
+      pick("team"), JSON.stringify(heroes), pick("instagram"),
+      pick("twitch_social"), pick("discord"), pick("profile_battletag"),
+      max("wins_solo"), max("wins_team"),
+      JSON.stringify([...badgeMap.values()].slice(0, 21)),
+      max("flash_until"), max("profile_updated"), max("game_points"),
+      max("game_streak"), max("best_streak"), max("cards_owned"),
+      max("packs_opened"), pick("platform"), pick("presentation"),
+      rowB.avatar || "", rowB.battletag || "",
+      Math.min(rowA.created_at || Date.now(), rowB.created_at || Date.now()),
+      Math.max(rowA.last_seen || 0, rowB.last_seen || 0, Date.now()),
+      a.provider, String(a.id)).run();
+  await db.prepare(
+    `UPDATE identities SET account_provider = ?, account_provider_id = ?
+     WHERE account_provider = ? AND account_provider_id = ?`)
+    .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
+  await db.prepare(
+    "DELETE FROM users WHERE provider = ? AND provider_id = ?")
+    .bind(b.provider, String(b.id)).run();
+}
+/* Vincula la identidad recién autorizada (user) a la cuenta
+   canónica de la sesión. Devuelve {ok} o {error}. */
+async function linkIdentity(env, account, user) {
+  const db = await getDb(env);
+  if (!db) return { error: "db_no_conectada" };
+  const mine = await accountIdentities(db, account);
+  const sameProvider = mine.find((r) => r.provider === user.provider);
+  if (sameProvider && String(sameProvider.provider_id) !== String(user.id))
+    return { error: "ya_vinculada" };
+  const existing = await identityRow(db, user.provider, user.id);
+  if (existing &&
+      (existing.account_provider !== account.provider ||
+       String(existing.account_provider_id) !== String(account.id))) {
+    const other = { provider: existing.account_provider,
+      id: String(existing.account_provider_id) };
+    const otherIdentities = await accountIdentities(db, other);
+    // Solo se fusiona un duplicado de una sola cuenta. Si esa
+    // identidad ya forma parte de una cuenta con Twitch y Battle.net
+    // vinculados, no se fusionan dos cuentas completas.
+    if (otherIdentities.some((r) => r.provider !== user.provider))
+      return { error: "otra_cuenta" };
+    // Ya existía como miembro duplicado: se fusiona y desaparece.
+    await mergeAccounts(db, account, other);
+  }
+  await db.prepare(
+    `INSERT INTO identities
+       (provider, provider_id, account_provider, account_provider_id,
+        login, battletag, display_name, avatar)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(provider, provider_id) DO UPDATE SET
+       account_provider = excluded.account_provider,
+       account_provider_id = excluded.account_provider_id,
+       login = excluded.login, battletag = excluded.battletag,
+       display_name = excluded.display_name,
+       avatar = CASE WHEN excluded.avatar != '' THEN excluded.avatar ELSE identities.avatar END`)
+    .bind(user.provider, String(user.id), account.provider, String(account.id),
+      user.login || "", user.battletag || "",
+      user.displayName || user.login || "", user.avatar || "").run();
+  if (user.avatar)
+    await db.prepare(
+      `UPDATE users SET avatar = CASE WHEN avatar = '' THEN ? ELSE avatar END,
+         last_seen = ? WHERE provider = ? AND provider_id = ?`)
+      .bind(user.avatar, Date.now(), account.provider, String(account.id)).run();
+  else
+    await db.prepare(
+      "UPDATE users SET last_seen = ? WHERE provider = ? AND provider_id = ?")
+      .bind(Date.now(), account.provider, String(account.id)).run();
+  return { ok: true };
 }
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
@@ -272,19 +556,35 @@ async function presenceStatus(env, request) {
   const ph = keys.map(() => "?").join(",");
   try {
     const { results } = await db.prepare(
-      `SELECT login, display_name, battletag, last_seen FROM users
-       WHERE lower(display_name) IN (${ph})
-          OR lower(login) IN (${ph})
-          OR lower(battletag) IN (${ph})
-          OR lower(CASE WHEN instr(battletag, '#') > 0
-                        THEN substr(battletag, 1, instr(battletag, '#') - 1)
-                        ELSE battletag END) IN (${ph})`)
-      .bind(...keys, ...keys, ...keys, ...keys).all();
+      `SELECT u.login, u.display_name, u.profile_name, u.battletag, u.last_seen,
+              i.login AS i_login, i.display_name AS i_display,
+              i.battletag AS i_battletag
+       FROM users u
+       LEFT JOIN identities i
+         ON i.account_provider = u.provider
+        AND i.account_provider_id = u.provider_id
+       WHERE lower(u.display_name) IN (${ph})
+          OR lower(u.profile_name) IN (${ph})
+          OR lower(u.login) IN (${ph})
+          OR lower(u.battletag) IN (${ph})
+          OR lower(CASE WHEN instr(u.battletag, '#') > 0
+                        THEN substr(u.battletag, 1, instr(u.battletag, '#') - 1)
+                        ELSE u.battletag END) IN (${ph})
+          OR lower(i.login) IN (${ph})
+          OR lower(i.display_name) IN (${ph})
+          OR lower(i.battletag) IN (${ph})
+          OR lower(CASE WHEN instr(i.battletag, '#') > 0
+                        THEN substr(i.battletag, 1, instr(i.battletag, '#') - 1)
+                        ELSE i.battletag END) IN (${ph})`)
+      .bind(...keys, ...keys, ...keys, ...keys, ...keys,
+            ...keys, ...keys, ...keys, ...keys).all();
     const now = Date.now();
     for (const r of results || []) {
       if (now - r.last_seen > ONLINE_MS) continue;
-      const aliases = [r.display_name, r.login, r.battletag,
-        String(r.battletag || "").split("#")[0]];
+      const aliases = [r.display_name, r.profile_name, r.login, r.battletag,
+        String(r.battletag || "").split("#")[0],
+        r.i_display, r.i_login, r.i_battletag,
+        String(r.i_battletag || "").split("#")[0]];
       for (const a of aliases) {
         const hit = wanted.find((n) => n.toLowerCase() === String(a || "").toLowerCase());
         if (hit) online[hit] = true;
@@ -337,20 +637,24 @@ async function syncProfile(env, request) {
   catch { return json({ ok: false, error: "json_invalido" }, 400); }
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
-  try { await registerUser(env, user); } catch { /* la fila puede existir ya */ }
+  let account = { provider: user.provider, id: String(user.id) };
+  try { account = await registerUser(env, user) || account; }
+  catch { /* la fila puede existir ya */ }
+  const resolved = await resolveUser(env, user);
   const now = Date.now();
-  // El BattleTag de quien entra con Battle.net manda el de su cuenta;
-  // el de Twitch es el que escribe en su perfil.
-  const battletag = user.provider === "battlenet"
-    ? cleanBattletag(user.battletag)
-    : cleanBattletag(body?.battletag);
+  // El BattleTag de la cuenta de Battle.net vinculada manda; si no
+  // hay, el que la persona escribe en su perfil.
+  const battletag = cleanBattletag(resolved?.linked?.battlenet?.battletag) ||
+    cleanBattletag(body?.battletag);
   const flashUntil = Math.min(now + 2 * 3600e3 + 60000,
     Math.max(0, Math.floor(Number(body?.flashUntil) || 0)));
   await db.prepare(
     `UPDATE users SET profile_name = ?, rank = ?, role = ?, server = ?,
        team = ?, heroes = ?, instagram = ?, twitch_social = ?, discord = ?,
        profile_battletag = ?, wins_solo = ?, wins_team = ?, badges = ?,
-       flash_until = ?, profile_updated = ?, last_seen = ?
+       flash_until = ?, profile_updated = ?, last_seen = ?,
+       game_points = ?, game_streak = ?, best_streak = ?,
+       cards_owned = ?, packs_opened = ?, platform = ?, presentation = ?
      WHERE provider = ? AND provider_id = ?`)
     .bind(
       cleanText(body?.name, 60) || user.displayName || user.login || "",
@@ -361,7 +665,7 @@ async function syncProfile(env, request) {
       JSON.stringify(cleanHeroes(body?.heroes)),
       cleanHandle(body?.instagram),
       cleanHandle(body?.twitch) ||
-        (user.provider === "twitch" ? cleanHandle(user.login) : ""),
+        cleanHandle(resolved?.linked?.twitch?.login),
       cleanText(body?.discord, 60).replace(/^@+/, ""),
       battletag,
       cleanCount(body?.winsSolo),
@@ -369,7 +673,14 @@ async function syncProfile(env, request) {
       JSON.stringify(cleanBadges(body?.badges)),
       flashUntil > now ? flashUntil : 0,
       now, now,
-      user.provider, String(user.id)).run();
+      cleanCount(body?.gamePoints),
+      Math.min(10000, cleanCount(body?.gameStreak)),
+      Math.min(10000, cleanCount(body?.bestStreak)),
+      Math.min(55, cleanCount(body?.cardsOwned)),
+      cleanCount(body?.packsOpened),
+      ["PC", "Consola"].includes(body?.platform) ? body.platform : "",
+      cleanText(body?.presentation, 100),
+      account.provider, String(account.id)).run();
   return json({ ok: true });
 }
 function parseJsonArray(v) {
@@ -380,59 +691,116 @@ async function members(env) {
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
   const now = Date.now();
-  // Sin last_seen ni created_at: en Miembros no se ve quién está conectado.
+  // Sin last_seen: en Miembros no se ve quién está conectado. Sí va
+  // la fecha de registro (miembro desde) y las cuentas vinculadas,
+  // para que Twitch+Battle.net salgan como un solo miembro.
   const { results } = await db.prepare(
-    `SELECT provider, login, display_name, battletag, avatar, profile_name,
-            rank, role, server, team, heroes, instagram, twitch_social,
-            discord, profile_battletag, wins_solo, wins_team, badges,
-            flash_until
-     FROM users ORDER BY lower(COALESCE(NULLIF(profile_name, ''), display_name)) ASC
-     LIMIT 1000`).all();
-  const list = (results || []).map((r) => ({
-    name: r.profile_name || r.display_name || r.login ||
-      String(r.battletag || "").split("#")[0] || "Jugador",
-    login: r.provider === "twitch" ? r.login : "",
-    avatar: r.avatar || "",
-    rank: r.rank || "Sin rango",
-    role: r.role || "",
-    server: r.server || "",
-    team: r.team || "",
-    heroes: parseJsonArray(r.heroes),
-    instagram: r.instagram || "",
-    twitch: r.twitch_social || (r.provider === "twitch" ? r.login : ""),
-    discord: r.discord || "",
-    battletag: r.profile_battletag || r.battletag || "",
-    winsSolo: r.wins_solo || 0,
-    winsTeam: r.wins_team || 0,
-    badges: parseJsonArray(r.badges),
-    flashUntil: r.flash_until > now ? r.flash_until : 0,
-    isAdmin: isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
-  }));
+    `SELECT u.provider, u.provider_id, u.login, u.display_name, u.battletag,
+            u.avatar, u.profile_name, u.rank, u.role, u.server, u.team,
+            u.heroes, u.instagram, u.twitch_social, u.discord,
+            u.profile_battletag, u.wins_solo, u.wins_team, u.badges,
+            u.flash_until, u.created_at, u.game_points, u.game_streak,
+            u.best_streak, u.cards_owned, u.packs_opened, u.platform,
+            u.presentation,
+            i.provider AS i_provider, i.login AS i_login,
+            i.battletag AS i_battletag, i.avatar AS i_avatar
+     FROM users u
+     LEFT JOIN identities i
+       ON i.account_provider = u.provider
+      AND i.account_provider_id = u.provider_id
+     ORDER BY lower(COALESCE(NULLIF(u.profile_name, ''), u.display_name)) ASC
+     LIMIT 2000`).all();
+  const byAccount = new Map();
+  for (const r of results || []) {
+    const key = r.provider + ":" + r.provider_id;
+    if (!byAccount.has(key)) byAccount.set(key, { row: r, identities: [] });
+    if (r.i_provider) byAccount.get(key).identities.push(r);
+  }
+  const list = [...byAccount.values()].slice(0, 1000).map(({ row: r, identities }) => {
+    const twIdent = identities.find((i) => i.i_provider === "twitch");
+    const bnIdent = identities.find((i) => i.i_provider === "battlenet");
+    const providers = [...new Set(identities.map((i) => i.i_provider))];
+    if (!providers.length) providers.push(r.provider);
+    return {
+      name: r.profile_name || r.display_name || r.login ||
+        String(r.battletag || "").split("#")[0] || "Jugador",
+      login: twIdent?.i_login || (r.provider === "twitch" ? r.login : ""),
+      avatar: r.avatar || twIdent?.i_avatar || "",
+      rank: r.rank || "Sin rango",
+      role: r.role || "",
+      server: r.server || "",
+      team: r.team || "",
+      heroes: parseJsonArray(r.heroes),
+      instagram: r.instagram || "",
+      twitch: r.twitch_social || twIdent?.i_login ||
+        (r.provider === "twitch" ? r.login : ""),
+      discord: r.discord || "",
+      battletag: bnIdent?.i_battletag || r.profile_battletag || r.battletag || "",
+      winsSolo: r.wins_solo || 0,
+      winsTeam: r.wins_team || 0,
+      badges: parseJsonArray(r.badges),
+      flashUntil: r.flash_until > now ? r.flash_until : 0,
+      gamePoints: r.game_points || 0,
+      gameStreak: r.game_streak || 0,
+      bestStreak: r.best_streak || 0,
+      cardsOwned: r.cards_owned || 0,
+      packsOpened: r.packs_opened || 0,
+      platform: r.platform || "",
+      presentation: r.presentation || "",
+      memberSince: r.created_at || 0,
+      providers,
+      isAdmin: identities.length
+        ? identities.some((i) => identityIsAdmin(env, i.i_provider, i.i_login, i.i_battletag))
+        : isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
+    };
+  });
   return json({ ok: true, members: list, now });
 }
 
 async function adminPanel(env, request) {
-  const user = await readSession(env, request);
+  const sessionUser = await readSession(env, request);
+  const user = await resolveUser(env, sessionUser);
   if (!user || !isAdmin(env, user))
     return json({ ok: false, error: "solo_admin" }, 403);
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
   const now = Date.now();
   const { results } = await db.prepare(
-    `SELECT provider, provider_id, login, display_name, battletag, avatar,
-            created_at, last_seen
-     FROM users ORDER BY last_seen DESC LIMIT 500`).all();
-  const users = (results || []).map((r) => ({
-    provider: r.provider,
-    login: r.login,
-    displayName: r.display_name,
-    battletag: r.battletag,
-    avatar: r.avatar,
-    createdAt: r.created_at,
-    lastSeen: r.last_seen,
-    online: now - r.last_seen <= ONLINE_MS,
-    isAdmin: isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
-  }));
+    `SELECT u.provider, u.provider_id, u.login, u.display_name, u.profile_name,
+            u.battletag, u.avatar, u.created_at, u.last_seen,
+            i.provider AS i_provider, i.login AS i_login,
+            i.battletag AS i_battletag
+     FROM users u
+     LEFT JOIN identities i
+       ON i.account_provider = u.provider
+      AND i.account_provider_id = u.provider_id
+     ORDER BY u.last_seen DESC LIMIT 1000`).all();
+  const byAccount = new Map();
+  for (const r of results || []) {
+    const key = r.provider + ":" + r.provider_id;
+    if (!byAccount.has(key)) byAccount.set(key, { row: r, identities: [] });
+    if (r.i_provider) byAccount.get(key).identities.push(r);
+  }
+  const users = [...byAccount.values()].slice(0, 500).map(({ row: r, identities }) => {
+    const twIdent = identities.find((i) => i.i_provider === "twitch");
+    const bnIdent = identities.find((i) => i.i_provider === "battlenet");
+    const providers = [...new Set(identities.map((i) => i.i_provider))];
+    if (!providers.length) providers.push(r.provider);
+    return {
+      provider: providers.length > 1 ? providers.join("+") : r.provider,
+      providers,
+      login: twIdent?.i_login || r.login,
+      displayName: r.profile_name || r.display_name,
+      battletag: bnIdent?.i_battletag || r.battletag,
+      avatar: r.avatar,
+      createdAt: r.created_at,
+      lastSeen: r.last_seen,
+      online: now - r.last_seen <= ONLINE_MS,
+      isAdmin: identities.length
+        ? identities.some((i) => identityIsAdmin(env, i.i_provider, i.i_login, i.i_battletag))
+        : isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
+    };
+  });
   const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM users").first();
   return json({
     ok: true,
@@ -443,11 +811,24 @@ async function adminPanel(env, request) {
   });
 }
 
-async function startAuth(env, request, provider) {
+async function startAuth(env, request, provider, mode = "login") {
   const missing = missingVars(env, provider);
   if (missing.length) return configPage(provider, missing);
-  const p = PROVIDERS[provider];
   const origin = new URL(request.url).origin;
+  const cookies = [];
+  if (mode === "link") {
+    const sessionUser = await readSession(env, request);
+    if (!sessionUser) return redirect(origin + "/?link_error=sin_sesion");
+    const resolved = await resolveUser(env, sessionUser);
+    if (resolved.linked?.[provider] &&
+        String(resolved.linked[provider].id) !== "")
+      return redirect(origin + "/?link_error=ya_vinculada");
+    cookies.push(setCookie(LINK_COOKIE,
+      await signLink(env, resolved.account, provider), 600));
+  } else {
+    cookies.push(setCookie(LINK_COOKIE, "", 0));
+  }
+  const p = PROVIDERS[provider];
   const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
   const url = new URL(p.authorize);
   url.searchParams.set("client_id", env[p.idVar]);
@@ -455,7 +836,8 @@ async function startAuth(env, request, provider) {
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", p.scope);
   url.searchParams.set("state", state);
-  return redirect(url.toString(), [setCookie(STATE_COOKIE, provider + ":" + state, 600)]);
+  cookies.push(setCookie(STATE_COOKIE, provider + ":" + state, 600));
+  return redirect(url.toString(), cookies);
 }
 
 async function callback(env, request, provider) {
@@ -478,11 +860,36 @@ async function callback(env, request, provider) {
   } catch (e) {
     return errorPage("El proveedor ha rechazado el inicio de sesión. Revisa que la URL de redirección registrada sea exactamente " + redirectUri);
   }
+  const link = await readLink(env, request);
+  if (link) {
+    // Vincular a la cuenta de la sesión actual, sin cambiar de sesión.
+    if (link.target !== provider)
+      return errorPage("La vinculación no coincide con el proveedor. Vuelve a intentarlo desde Mi perfil.");
+    const sessionUser = await readSession(env, request);
+    if (!sessionUser)
+      return redirect(origin + "/?link_error=sin_sesion",
+        [setCookie(LINK_COOKIE, "", 0), setCookie(STATE_COOKIE, "", 0)]);
+    const resolved = await resolveUser(env, sessionUser);
+    if (resolved.account.provider !== link.account.provider ||
+        String(resolved.account.id) !== String(link.account.id))
+      return errorPage("La sesión ha cambiado durante la vinculación. Vuelve a intentarlo desde Mi perfil.");
+    let result;
+    try { result = await linkIdentity(env, resolved.account, user); }
+    catch { result = { error: "db_no_conectada" }; }
+    if (!result.ok)
+      return redirect(origin + "/?link_error=" + encodeURIComponent(result.error || "error"),
+        [setCookie(LINK_COOKIE, "", 0), setCookie(STATE_COOKIE, "", 0)]);
+    return redirect(origin + "/?linked=" + provider, [
+      setCookie(LINK_COOKIE, "", 0),
+      setCookie(STATE_COOKIE, "", 0),
+    ]);
+  }
   try { await registerUser(env, user); } catch { /* D1 aún sin conectar */ }
   const session = await signSession(env, user);
   return redirect(origin + "/?login=ok", [
     setCookie(SESSION_COOKIE, session, SESSION_DAYS * 86400),
     setCookie(STATE_COOKIE, "", 0),
+    setCookie(LINK_COOKIE, "", 0),
   ]);
 }
 
@@ -542,13 +949,16 @@ export default {
     const path = url.pathname.replace(/\/$/, "") || "/";
     if (path === "/auth/twitch") return startAuth(env, request, "twitch");
     if (path === "/auth/battlenet") return startAuth(env, request, "battlenet");
+    if (path === "/auth/link/twitch") return startAuth(env, request, "twitch", "link");
+    if (path === "/auth/link/battlenet") return startAuth(env, request, "battlenet", "link");
     if (path === "/auth/twitch/callback") return callback(env, request, "twitch");
     if (path === "/auth/battlenet/callback") return callback(env, request, "battlenet");
     if (path === "/auth/me") {
       const sessionUser = await readSession(env, request);
       if (sessionUser && ctx) ctx.waitUntil(registerUser(env, sessionUser).catch(() => {}));
-      const admin = isAdmin(env, sessionUser);
-      const user = sessionUser ? { ...sessionUser, isAdmin: admin } : null;
+      const user = sessionUser ? await resolveUser(env, sessionUser) : null;
+      const admin = isAdmin(env, user);
+      if (user) user.isAdmin = admin;
       return Response.json({ user, isAdmin: admin, configured: configured(env) },
         { headers: { "cache-control": "no-store" } });
     }

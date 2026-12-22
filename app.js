@@ -120,6 +120,10 @@ function publicProfilePayload(){
   battletag:S.duo.battletag||p.battletag||"",
   winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
+  gamePoints:S.game.points||0,gameStreak:S.game.streak||0,
+  bestStreak:S.game.bestStreak||0,cardsOwned:Object.keys(S.collection).length,
+  packsOpened:S.opened||0,platform:S.duo.platform||"",
+  presentation:S.duo.presentation||"",
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
 }
 async function syncPublicProfile(force){
@@ -162,20 +166,44 @@ async function loadAuth(){
  try{const r=await fetch("/auth/me",{headers:{accept:"application/json"},cache:"no-store",credentials:"same-origin"});
   if(r.ok){AUTH=await r.json();AUTH.checked=true;AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){AUTH.checked=true}
  const u=AUTH.user;
- if(!u){AUTH.isAdmin=false;renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
+ const params=new URLSearchParams(location.search);
+ if(!u){AUTH.isAdmin=false;
+  if(params.get("link_error")){history.replaceState(null,"",location.pathname);
+   notify("⚠️ Vinculación no hecha","Inicia sesión primero y vincula la otra cuenta desde Mi perfil.")}
+  renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
  startPresence();
+ const linkedBt=u.linked?.battlenet?.battletag||u.battletag||"";
+ const linkedTw=u.linked?.twitch?.login||(u.provider==="twitch"?(u.login||""):"");
  const isNew=!S.profile;
  if(isNew){
-  S.profile={name:u.displayName||u.login||u.battletag||"Jugador",battletag:u.battletag||"",rank:"Sin rango",role:"DPS",heroes:[],server:"Europa",instagram:"",twitch:u.provider==="twitch"?(u.login||""):"",discord:"",provider:u.provider,providerId:u.id,avatar:u.avatar||""};
+  S.profile={name:u.displayName||u.login||u.battletag||"Jugador",battletag:linkedBt,rank:"Sin rango",role:"DPS",heroes:[],server:"Europa",instagram:"",twitch:linkedTw,discord:"",provider:u.provider,providerId:u.id,avatar:u.avatar||u.linked?.twitch?.avatar||""};
  }else{
-  S.profile.provider=u.provider;S.profile.providerId=u.id;S.profile.avatar=u.avatar||S.profile.avatar||"";
-  if(u.battletag&&!S.profile.battletag)S.profile.battletag=u.battletag;
-  if(u.provider==="twitch"&&u.login&&!S.profile.twitch)S.profile.twitch=u.login;
+  S.profile.provider=u.provider;S.profile.providerId=u.id;
+  S.profile.avatar=u.avatar||u.linked?.twitch?.avatar||S.profile.avatar||"";
+  if(linkedBt)S.profile.battletag=linkedBt;
+  if(linkedTw&&!S.profile.twitch)S.profile.twitch=linkedTw;
  }
  save();
- if(new URLSearchParams(location.search).get("login")==="ok"){
+ if(params.get("login")==="ok"){
   history.replaceState(null,"",location.pathname);
   notify("✅ Sesión iniciada","Has entrado con "+(u.provider==="twitch"?"Twitch":"Battle.net")+". Completa tu perfil: rango, rol y héroes.");
+  renderChrome();(VIEWS[tab]||VIEWS.inicio)();openProfile();
+ }else if(params.get("linked")){
+  const which=params.get("linked")==="twitch"?"Twitch":"Battle.net";
+  history.replaceState(null,"",location.pathname);
+  membersData=null;
+  notify("✅ Cuenta vinculada","Tu cuenta de "+which+" ya está vinculada. Ahora eres un solo miembro y puedes entrar con Twitch o con Battle.net.");
+  renderChrome();(VIEWS[tab]||VIEWS.inicio)();openProfile();
+ }else if(params.get("link_error")){
+  const err=params.get("link_error");
+  history.replaceState(null,"",location.pathname);
+  notify("⚠️ Vinculación no hecha",err==="ya_vinculada"
+   ?"Ya tienes una cuenta de ese tipo vinculada a tu perfil."
+   :err==="otra_cuenta"
+   ?"Esa cuenta ya está vinculada a otro miembro con sus dos cuentas. Entra con ella en vez de vincularla aquí."
+   :err==="db_no_conectada"
+   ?"Falta conectar la base de datos en Cloudflare para poder vincular cuentas."
+   :"Vuelve a intentarlo desde Mi perfil.");
   renderChrome();(VIEWS[tab]||VIEWS.inicio)();openProfile();
  }else{renderChrome();(VIEWS[tab]||VIEWS.inicio)()}
  })();
@@ -797,11 +825,20 @@ function openProfile(){
  profileDraft={rank:p.rank,heroes:[...(p.heroes||[])]};
  const bt=p.battletag&&p.battletag.includes("#")
    ?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(p.battletag.replace("#","-"))}/`:null;
+ const linkedTw=AUTH.user?.linked?.twitch||null;
+ const linkedBn=AUTH.user?.linked?.battlenet||null;
  modal(`<h2>${S.profile?"Mi perfil":"Crea tu perfil"}</h2>
- ${S.profile&&S.profile.provider?`<p class="mut">${S.profile.avatar?`<img src="${esc(S.profile.avatar)}" alt="" style="width:34px;height:34px;border-radius:50%;vertical-align:middle"> `:""}<span class="tag ${S.profile.provider==="twitch"?"pur":"blue"}">${S.profile.provider==="twitch"?SOC_TW+" Conectado con Twitch":"🔵 Conectado con Battle.net"}</span></p>`:""}
+ ${S.profile&&S.profile.provider?`<p class="mut">${S.profile.avatar?`<img src="${esc(S.profile.avatar)}" alt="" style="width:34px;height:34px;border-radius:50%;vertical-align:middle"> `:""}${linkedTw?`<span class="tag pur">${SOC_TW} Twitch vinculado</span> `:""}${linkedBn?'<span class="tag blue">🔵 Battle.net vinculado</span>':""}${!linkedTw&&!linkedBn?`<span class="tag ${S.profile.provider==="twitch"?"pur":"blue"}">${S.profile.provider==="twitch"?SOC_TW+" Conectado con Twitch":"🔵 Conectado con Battle.net"}</span>`:""}</p>`:""}
  ${S.profile?`<div class="card" style="margin:12px 0"><b>Estado de tu cuenta:</b> ${AUTH.user?`sesión activa con ${AUTH.user.provider==="twitch"?"Twitch ("+esc(AUTH.user.login||"")+")":"Battle.net ("+esc(AUTH.user.battletag||"")+")"} · Administrador: <b>${isAdmin()?"SÍ 👑":"NO"}</b>`:"sin sesión activa en este dominio, aunque tu perfil local diga conectado. Vuelve a iniciar sesión aquí para recuperar permisos."}
  ${AUTH.checked&&!AUTH.configured.twitch&&!AUTH.configured.battlenet?'<br><span style="color:#ff8a94">⚠️ Faltan las claves de inicio de sesión en Cloudflare (se borraron al publicar). Hay que volver a ponerlas una vez; con esta versión ya no se borrarán al subir cambios.</span>':""}
  ${AUTH.user&&!isAdmin()?'<br><span class="small">Si eres Maykzzz, revisa en Cloudflare que ADMIN_TWITCH_LOGINS sea exactamente tu login de Twitch en minúsculas, sin @.</span>':""}</div>`:""}
+ ${AUTH.user?`<div class="card" style="margin:12px 0"><h3 style="margin-top:0">🔗 Cuentas vinculadas</h3>
+ <p class="mut">Vincula Twitch y Battle.net a la misma cuenta y serás <b>un solo miembro</b> en la página, entres con la que entres. Si ya salías dos veces en Miembros, al vincular se fusionan y el duplicado desaparece.</p>
+ <div class="linked-row"><span>${SOC_TW} <b>Twitch</b> ${linkedTw?"· "+esc(linkedTw.login||linkedTw.displayName||""):"· sin vincular"}</span>
+  ${linkedTw?'<span class="tag grn">✅ Vinculado</span>':'<a class="btn pur" href="/auth/link/twitch">Vincular Twitch</a>'}</div>
+ <div class="linked-row"><span>🔵 <b>Battle.net</b> ${linkedBn?"· "+esc(linkedBn.battletag||linkedBn.displayName||""):"· sin vincular"}</span>
+  ${linkedBn?'<span class="tag grn">✅ Vinculado</span>':'<a class="btn" href="/auth/link/battlenet">Vincular Battle.net</a>'}</div>
+ </div>`:""}
  ${S.profile&&!S.profile.provider?`<p class="mut">Tu cuenta aún no está conectada. Conéctala para entrar siempre con Twitch o Battle.net:</p>
  <div class="authbtns"><a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
  <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a></div>`:""}
@@ -2069,9 +2106,16 @@ function localMember(){
   team:myTeam()?.name||"",heroes:p.heroes||[],instagram:p.instagram||"",twitch:p.twitch||"",
   discord:p.discord||"",battletag:p.battletag||"",winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
+  gamePoints:S.game.points||0,gameStreak:S.game.streak||0,bestStreak:S.game.bestStreak||0,
+  cardsOwned:Object.keys(S.collection).length,packsOpened:S.opened||0,
+  platform:S.duo.platform||"",presentation:S.duo.presentation||"",
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
- return{...payload,login:AUTH.user?.provider==="twitch"?(AUTH.user.login||""):"",
-  avatar:p.avatar||AUTH.user?.avatar||"",isAdmin:isAdmin()};
+ const providers=[AUTH.user?.linked?.twitch?"twitch":null,
+  AUTH.user?.linked?.battlenet?"battlenet":null].filter(Boolean);
+ return{...payload,login:AUTH.user?.linked?.twitch?.login||
+   (AUTH.user?.provider==="twitch"?(AUTH.user.login||""):""),
+  avatar:p.avatar||AUTH.user?.avatar||"",isAdmin:isAdmin(),
+  providers:providers.length?providers:(AUTH.user?[AUTH.user.provider]:[])};
 }
 function memberAliases(m){
  return[m?.name,m?.login,m?.twitch,m?.battletag,String(m?.battletag||"").split("#")[0]]
@@ -2186,8 +2230,26 @@ async function openPublicProfileByName(name,fallback){
  if(m){openPublicProfile(m);return}
  if(S.profile&&S.profile.name===name){openPublicProfile(localMember());return}
  openPublicProfile({name,rank:fallback?.rank||"Sin rango",role:fallback?.role||"",
-  server:fallback?.server||"",team:fallback?.team||"",heroes:[],badges:[],
-  instagram:"",twitch:"",discord:"",battletag:"",winsSolo:null,winsTeam:null,avatar:""});
+  server:fallback?.server||"",team:fallback?.team||"",heroes:[],badges:null,
+  instagram:"",twitch:"",discord:"",battletag:"",winsSolo:null,winsTeam:null,avatar:"",
+  gamePoints:null,gameStreak:null,bestStreak:null,cardsOwned:null,packsOpened:null,
+  platform:"",presentation:"",memberSince:0,providers:[]});
+}
+/* Discord no permite abrir un privado solo con el nombre de usuario:
+   al pulsar se copia y se avisa «copiado» para pegarlo en Discord. */
+async function copyDiscord(btn){
+ const name=btn?.dataset?.discord||"";if(!name)return;
+ let ok=false;
+ try{await navigator.clipboard.writeText(name);ok=true}catch(e){
+  try{const ta=document.createElement("textarea");ta.value=name;
+   ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+   ta.select();ok=document.execCommand("copy");ta.remove()}catch(e2){}
+ }
+ const label=btn.querySelector(".dc-label");
+ if(label){const old=label.textContent;
+  label.textContent=ok?"✓ Copiado":"Cópialo a mano: "+name;
+  btn.classList.add("copied");
+  setTimeout(()=>{label.textContent=old;btn.classList.remove("copied")},2000);}
 }
 function cleanSocialHandle(v){
  const h=String(v||"").replace(/^https?:\/\/(www\.)?(instagram\.com|twitch\.tv)\//i,"")
@@ -2214,20 +2276,43 @@ function openPublicProfile(m){
      ${m.flashUntil>Date.now()?` · <span style="color:#2fd6a3;font-weight:800">⚡ Flash activo (${hms(m.flashUntil)})</span>`:""}</p>
    </div>
   </div>
-  ${heroes.length?`<h3>Héroes principales</h3><div class="chiprow">${heroes.map(n=>{
+  ${m.presentation?`<p class="mut" style="margin-top:12px">💬 «${esc(m.presentation)}»</p>`:""}
+  <h3>Héroes principales</h3>
+  ${heroes.length?`<div class="chiprow">${heroes.map(n=>{
     const hh=HEROES.find(x=>x.name.toLowerCase()===String(n).toLowerCase());
-    return `<span class="schip">${hh?`<img src="assets/heroes/${hh.id}.png" alt="">`:""}${esc(n)}</span>`}).join("")}</div>`:""}
-  ${m.winsSolo!==null&&m.winsSolo!==undefined?`<p class="mut">🏆 Victorias: <b>${m.winsSolo||0}</b> individuales · <b>${m.winsTeam||0}</b> con equipo</p>`:""}
-  ${gotBadges.length?`<h3>🏅 Insignias (${gotBadges.length})</h3>
-   <div class="ach" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
+    return `<span class="schip">${hh?`<img src="assets/heroes/${hh.id}.png" alt="">`:""}${esc(n)}</span>`}).join("")}</div>`
+   :'<p class="mut">Todavía no ha puesto sus héroes principales.</p>'}
+  <h3>📊 Sus datos en la página</h3>
+  <div class="member-stats">
+   ${m.winsSolo!==null&&m.winsSolo!==undefined?`<div><b>${m.winsSolo||0}</b><span>🏆 Victorias individuales</span></div>
+   <div><b>${m.winsTeam||0}</b><span>🛡️ Victorias con equipo</span></div>`:""}
+   ${m.gamePoints!==null&&m.gamePoints!==undefined?`<div><b>${m.gamePoints||0}</b><span>🎮 Puntos juego diario</span></div>
+   <div><b>${m.gameStreak||0} 🔥</b><span>Racha actual</span></div>
+   <div><b>${m.bestStreak||0}</b><span>Mejor racha</span></div>
+   <div><b>${m.cardsOwned||0}/55</b><span>🃏 Cartas colección</span></div>
+   ${m.packsOpened?`<div><b>${m.packsOpened}</b><span>Sobres abiertos</span></div>`:""}`:""}
+   ${m.platform?`<div><b>${esc(m.platform)}</b><span>Plataforma</span></div>`:""}
+   ${m.memberSince?`<div><b>${esc(new Date(m.memberSince).toLocaleDateString("es-ES",{month:"short",year:"numeric"}))}</b><span>Miembro desde</span></div>`:""}
+  </div>
+  ${(m.providers||[]).length?`<p class="small" style="margin-top:10px">Cuentas vinculadas:
+   ${(m.providers||[]).includes("twitch")?`<span class="tag pur">${SOC_TW} Twitch</span>`:""}
+   ${(m.providers||[]).includes("battlenet")?'<span class="tag blue">🔵 Battle.net</span>':""}</p>`:""}
+  <h3>🏅 Insignias conseguidas (${gotBadges.length}/21)</h3>
+  ${gotBadges.length?`<div class="ach" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
    ${gotBadges.map(b=>`<div class="got"><div class="ic">${esc(b.icon||"🏅")}</div>
     ${b.level?`<div class="lvl lvl-${esc(String(b.level).toLowerCase())}">${esc(b.level)}</div>`:""}
-    <b style="font-size:13px">${esc(b.name)}</b></div>`).join("")}</div>`:""}
+    <b style="font-size:13px">${esc(b.name)}</b></div>`).join("")}</div>`
+   :`<p class="mut">${m.badges===null
+     ?"Sus insignias saldrán aquí cuando entre en la página y se sincronice su perfil."
+     :"Todavía no ha conseguido ninguna insignia. Se ganan con retos, racha, colección, torneos y victorias."}</p>`}
   ${(ig||tw||m.discord)?`<h3>Redes</h3><div class="socials member-socials">
    ${ig?`<a class="soc-ig" href="https://www.instagram.com/${ig}" target="_blank" rel="noopener">${SOC_IG} @${esc(ig)}</a>`:""}
    ${tw?`<a class="soc-tw" href="https://www.twitch.tv/${tw}" target="_blank" rel="noopener">${SOC_TW} ${esc(tw)}</a>`:""}
-   ${m.discord?`<span class="soc-dc member-discord">${SOC_DC} ${esc(m.discord)}</span>`:""}
-  </div>`:""}
+   ${m.discord?`<button type="button" class="soc-dc member-discord" data-discord="${esc(m.discord)}"
+     onclick="copyDiscord(this)" title="Pulsa para copiar su Discord">${SOC_DC}
+     <span class="dc-label">${esc(m.discord)} · copiar</span></button>`:""}
+  </div>
+  ${m.discord?'<p class="small">Discord no deja abrir un privado solo con el nombre: pulsa para copiarlo y pégalo en Discord para escribirle.</p>':""}`:""}
   ${btUrl?`<h3>Battle.net</h3>
    <p class="mut">BattleTag: <a href="${btUrl}" target="_blank" rel="noopener"><b>${esc(bt)}</b></a><br>
    <span class="small">Pulsa el BattleTag para ver sus estadísticas en la página oficial de Blizzard.
@@ -2322,14 +2407,17 @@ function haceCuanto(ts){
 }
 function adminUserRow(u){
  const name=u.displayName||u.login||u.battletag||"Jugador";
- const cuenta=u.provider==="twitch"?"@"+(u.login||""):(u.battletag||u.login||"");
+ const providers=u.providers||[u.provider];
+ const cuenta=[providers.includes("twitch")&&u.login?"@"+u.login:"",
+  providers.includes("battlenet")&&u.battletag?u.battletag:""].filter(Boolean).join(" · ")||u.login||"";
  const av=u.avatar?`<img class="admin-av" src="${esc(u.avatar)}" alt="">`
   :`<span class="hex" style="width:40px;height:40px">${esc(name.trim()[0]?.toUpperCase()||"👤")}</span>`;
  return `<div class="admin-row">
   ${av}
   <span style="flex:1;min-width:150px"><b>${esc(name)}</b>${u.isAdmin?' <span class="tag gold">👑 Admin</span>':""}<br>
   <span class="small">${esc(cuenta)} · registrado el ${new Date(u.createdAt).toLocaleDateString("es-ES")}</span></span>
-  <span class="tag ${u.provider==="twitch"?"pur":"blue"}">${u.provider==="twitch"?"Twitch":"Battle.net"}</span>
+  ${providers.includes("twitch")?'<span class="tag pur">Twitch</span>':""}
+  ${providers.includes("battlenet")?'<span class="tag blue">Battle.net</span>':""}
   ${u.online?'<span class="tag grn"><span class="online-dot"></span>Conectado</span>'
     :`<span class="small">Última conexión: ${haceCuanto(u.lastSeen)}</span>`}
  </div>`;

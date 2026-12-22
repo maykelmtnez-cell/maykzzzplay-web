@@ -359,3 +359,37 @@ completa rango, rol y demás la próxima vez que entre y guarde su perfil.
 Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
 `style.css`, `index.html` y `README.md`, sustituyendo. No hay que crear
 nada nuevo en Cloudflare ni tocar claves.
+
+
+## Tarjeta completa y cuentas vinculadas (22 dic 2026)
+
+La tarjeta al pulsar un nombre (Miembros, Equipos, Mi equipo) enseña
+ahora siempre: héroes principales, victorias individuales y con
+equipo, puntos del juego diario, racha actual y mejor racha, cartas
+de la colección (x/55), sobres abiertos, plataforma, miembro desde,
+cuentas vinculadas e **insignias conseguidas** (con su nivel; si aún
+no tiene ninguna, lo dice). Esos datos se sincronizan a D1 en el
+perfil público (`POST /api/profile`), igual que el resto. En Redes,
+el Discord es un botón: al pulsarlo **copia el nombre y avisa
+«✓ Copiado»**, porque Discord no permite abrir un privado solo con
+el nombre de usuario. Botones de la tarjeta: Escríbele, Buscar dúo
+y Cerrar.
+
+**Vincular Twitch + Battle.net:** en **Mi perfil → Cuentas
+vinculadas** sale el estado de cada una y el botón para vincular la
+que falte (`/auth/link/twitch`, `/auth/link/battlenet`). Al
+autorizar en la página oficial, esa identidad queda unida a la
+cuenta de la sesión: en D1, la tabla `identities` apunta cada
+Twitch/Battle.net a una única cuenta. Si la otra cuenta ya existía
+como miembro duplicado, sus datos se **fusionan** (perfil más
+reciente, números al máximo, héroes e insignias unidos) y el
+duplicado desaparece de Miembros y del Panel. Después se puede
+entrar con cualquiera de las dos y es la misma cuenta; el
+administrador lo sigue siendo entre con la que entre si alguna de
+sus identidades está en la lista blanca. No se puede vincular una
+segunda cuenta del mismo tipo.
+
+Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
+`style.css`, `index.html` y `README.md`, sustituyendo. No hay que
+crear nada nuevo en Cloudflare ni tocar claves; las columnas y la
+tabla nuevas se crean solas.

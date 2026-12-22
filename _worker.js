@@ -7,7 +7,14 @@
    Administrador SOLO por lista blanca en variables secretas:
    ADMIN_TWITCH_LOGINS (logins de Twitch separados por comas) y
    ADMIN_BATTLETAGS (BattleTags separados por comas). Nadie puede
-   darse admin desde la web ni desde el navegador. */
+   darse admin desde la web ni desde el navegador.
+   Panel de administrador (22 dic 2026): base de datos D1 con binding
+   DB (wrangler.jsonc). Al iniciar sesión se registra el usuario en la
+   tabla users (se crea sola) y el navegador manda un latido de
+   presencia cada 45 s a /api/presence. GET /api/admin/panel, solo
+   admin, devuelve total registrados, conectados (latido en los
+   últimos 2 min) y última conexión de cada uno. Sin binding DB la
+   web sigue funcionando y el panel avisa de que falta conectar D1. */
 const SESSION_COOKIE = "mp_session";
 const STATE_COOKIE = "mp_oauth_state";
 const SESSION_DAYS = 30;
@@ -148,6 +155,97 @@ function isAdmin(env, user) {
   return false;
 }
 
+
+/* ---------- D1: registro de usuarios + presencia ---------- */
+const ONLINE_MS = 2 * 60 * 1000;
+let dbReady = null;
+async function getDb(env) {
+  if (!env.DB) return null;
+  if (!dbReady) {
+    dbReady = env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users (
+         provider TEXT NOT NULL,
+         provider_id TEXT NOT NULL,
+         login TEXT NOT NULL DEFAULT '',
+         display_name TEXT NOT NULL DEFAULT '',
+         battletag TEXT NOT NULL DEFAULT '',
+         avatar TEXT NOT NULL DEFAULT '',
+         created_at INTEGER NOT NULL,
+         last_seen INTEGER NOT NULL,
+         PRIMARY KEY (provider, provider_id)
+       )`).run().then(() => true).catch(() => { dbReady = null; return false; });
+  }
+  return (await dbReady) ? env.DB : null;
+}
+async function registerUser(env, user) {
+  const db = await getDb(env);
+  if (!db || !user) return false;
+  const now = Date.now();
+  await db.prepare(
+    `INSERT INTO users (provider, provider_id, login, display_name, battletag, avatar, created_at, last_seen)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(provider, provider_id) DO UPDATE SET
+       login = excluded.login,
+       display_name = excluded.display_name,
+       battletag = excluded.battletag,
+       avatar = excluded.avatar,
+       last_seen = excluded.last_seen`)
+    .bind(user.provider, String(user.id), user.login || "",
+      user.displayName || user.login || "", user.battletag || "",
+      user.avatar || "", now, now).run();
+  return true;
+}
+async function markOffline(env, user) {
+  const db = await getDb(env);
+  if (!db || !user) return;
+  await db.prepare(
+    "UPDATE users SET last_seen = ? WHERE provider = ? AND provider_id = ?")
+    .bind(Date.now() - ONLINE_MS - 1000, user.provider, String(user.id)).run();
+}
+function json(data, status = 200) {
+  return Response.json(data, { status, headers: { "cache-control": "no-store" } });
+}
+async function presence(env, request, offline) {
+  const user = await readSession(env, request);
+  if (!user) return json({ ok: false, error: "sin_sesion" }, 401);
+  try {
+    if (offline) await markOffline(env, user);
+    else await registerUser(env, user);
+  } catch { /* presencia nunca rompe la web */ }
+  return json({ ok: true, db: !!env.DB });
+}
+async function adminPanel(env, request) {
+  const user = await readSession(env, request);
+  if (!user || !isAdmin(env, user))
+    return json({ ok: false, error: "solo_admin" }, 403);
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  const now = Date.now();
+  const { results } = await db.prepare(
+    `SELECT provider, provider_id, login, display_name, battletag, avatar,
+            created_at, last_seen
+     FROM users ORDER BY last_seen DESC LIMIT 500`).all();
+  const users = (results || []).map((r) => ({
+    provider: r.provider,
+    login: r.login,
+    displayName: r.display_name,
+    battletag: r.battletag,
+    avatar: r.avatar,
+    createdAt: r.created_at,
+    lastSeen: r.last_seen,
+    online: now - r.last_seen <= ONLINE_MS,
+    isAdmin: isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
+  }));
+  const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM users").first();
+  return json({
+    ok: true,
+    total: totalRow ? totalRow.n : users.length,
+    onlineCount: users.filter((u) => u.online).length,
+    users,
+    now,
+  });
+}
+
 async function startAuth(env, request, provider) {
   const missing = missingVars(env, provider);
   if (missing.length) return configPage(provider, missing);
@@ -183,6 +281,7 @@ async function callback(env, request, provider) {
   } catch (e) {
     return errorPage("El proveedor ha rechazado el inicio de sesión. Revisa que la URL de redirección registrada sea exactamente " + redirectUri);
   }
+  try { await registerUser(env, user); } catch { /* D1 aún sin conectar */ }
   const session = await signSession(env, user);
   return redirect(origin + "/?login=ok", [
     setCookie(SESSION_COOKIE, session, SESSION_DAYS * 86400),
@@ -241,7 +340,7 @@ async function battlenetUser(env, code, redirectUri) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
     if (path === "/auth/twitch") return startAuth(env, request, "twitch");
@@ -250,17 +349,24 @@ export default {
     if (path === "/auth/battlenet/callback") return callback(env, request, "battlenet");
     if (path === "/auth/me") {
       const sessionUser = await readSession(env, request);
+      if (sessionUser && ctx) ctx.waitUntil(registerUser(env, sessionUser).catch(() => {}));
       const admin = isAdmin(env, sessionUser);
       const user = sessionUser ? { ...sessionUser, isAdmin: admin } : null;
       return Response.json({ user, isAdmin: admin, configured: configured(env) },
         { headers: { "cache-control": "no-store" } });
     }
     if (path === "/auth/logout") {
+      const sessionUser = await readSession(env, request);
+      if (sessionUser) { try { await markOffline(env, sessionUser); } catch {} }
       const clear = setCookie(SESSION_COOKIE, "", 0);
       if (request.method === "POST")
         return Response.json({ ok: true }, { headers: { "set-cookie": clear } });
       return redirect(url.origin + "/", [clear]);
     }
+    if (path === "/api/presence" && request.method === "POST") return presence(env, request, false);
+    if (path === "/api/presence/offline" && request.method === "POST") return presence(env, request, true);
+    if (path === "/api/admin/panel") return adminPanel(env, request);
+    if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Not found", { status: 404 });

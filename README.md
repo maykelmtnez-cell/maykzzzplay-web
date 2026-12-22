@@ -291,3 +291,36 @@ BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET, SESSION_SECRET,
 ADMIN_TWITCH_LOGINS (=maykzzzplay) y ADMIN_BATTLETAGS. Luego cerrar sesión
 y volver a entrar con Twitch en maykzzzplay.com. En Mi perfil se ve el
 diagnóstico: sesión activa sí/no y Administrador SÍ/NO.
+
+## Panel de administrador: registrados y conectados (22 dic 2026)
+
+Pestaña **👑 Panel**, visible solo para el administrador: total de
+registrados, quién está conectado ahora (señal en los últimos 2 minutos),
+lista de todos los registrados con su cuenta de Twitch/Battle.net, fecha de
+registro y última conexión. Se refresca sola cada 30 segundos.
+
+Cómo funciona: base de datos **D1** de Cloudflare (gratis) con binding `DB`.
+Al iniciar sesión con Twitch o Battle.net el usuario se registra en la
+tabla `users` (se crea sola, no hay que ejecutar SQL) y el navegador manda
+un latido cada 45 segundos a `/api/presence`. `GET /api/admin/panel` exige
+sesión de administrador (403 para el resto). Sin base de datos conectada la
+web sigue funcionando y el panel avisa de que falta D1.
+
+### Pasos que le tocan a Maykzzz (una sola vez, en este orden)
+
+1. En Cloudflare: **Storage & databases → D1 SQL Database → Create
+   database**. Nombre: `maykzzzplay-db`. Pulsa **Create**.
+2. En la página de la base de datos creada, copia el **Database ID**
+   (un código largo con guiones).
+3. Sube a GitHub los archivos de este cambio (`_worker.js`, `app.js`,
+   `style.css`, `index.html`, `wrangler.jsonc`, `README.md`), sustituyendo.
+   OJO: esta publicación fallará hasta el paso 4, y la web seguirá con la
+   versión anterior; es normal.
+4. En GitHub abre `wrangler.jsonc`, pulsa el lápiz ✏️, sustituye
+   `PON_AQUI_TU_DATABASE_ID` por el Database ID copiado y pulsa
+   **Commit changes**. Cloudflare publica solo en ~1 minuto.
+5. Entra en maykzzzplay.com, inicia sesión con Twitch y abre la pestaña
+   **👑 Panel**: te verás a ti como primer registrado y conectado.
+
+La gente que ya tenía sesión iniciada se registra sola la próxima vez que
+entre en la página, sin hacer nada.

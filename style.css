@@ -826,3 +826,9 @@ footer .socials{margin:0 0 0 auto}
 .rank-dash{display:inline-grid;place-items:center;min-width:22px;font-weight:800;color:#b9c8dc}
 .rank-dash.big{font-size:30px;height:46px}
 .tag .soc-ic{width:16px;height:16px}
+
+/* Panel de administrador (22 dic 2026) */
+.online-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#2fd6a3;box-shadow:0 0 8px #2fd6a3;margin-right:6px;vertical-align:0}
+.admin-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:11px 4px;border-bottom:1px solid var(--border)}
+.admin-row:last-child{border-bottom:0}
+.admin-av{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none}

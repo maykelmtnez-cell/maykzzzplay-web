@@ -136,6 +136,7 @@ async function loadAuth(){
   if(r.ok){AUTH=await r.json();AUTH.checked=true;AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){AUTH.checked=true}
  const u=AUTH.user;
  if(!u){AUTH.isAdmin=false;renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
+ startPresence();
  const isNew=!S.profile;
  if(isNew){
   S.profile={name:u.displayName||u.login||u.battletag||"Jugador",battletag:u.battletag||"",rank:"Sin rango",role:"DPS",heroes:[],server:"Europa",instagram:"",twitch:u.provider==="twitch"?(u.login||""):"",discord:"",provider:u.provider,providerId:u.id,avatar:u.avatar||""};
@@ -153,7 +154,18 @@ async function loadAuth(){
  })();
  try{return await authLoading}finally{authLoading=null}
 }
+let presenceTimer=null;
+function startPresence(){
+ if(!AUTH.user||presenceTimer)return;
+ const ping=()=>{if(document.visibilityState==="visible")
+  fetch("/api/presence",{method:"POST",credentials:"same-origin",keepalive:true}).catch(()=>{})};
+ ping();presenceTimer=setInterval(ping,45000);
+}
+addEventListener("pagehide",()=>{
+ if(AUTH.user)fetch("/api/presence/offline",{method:"POST",credentials:"same-origin",keepalive:true}).catch(()=>{});
+});
 async function logoutAuth(){
+ clearInterval(presenceTimer);presenceTimer=null;
  try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
  AUTH.user=null;AUTH.isAdmin=false;if(S.profile){delete S.profile.provider;delete S.profile.providerId;delete S.profile.isAdmin}
  save();closeModal();renderChrome();VIEWS[tab]();
@@ -217,7 +229,8 @@ function renderChrome(){
  </div>`;
  const today=madridDay(),gamePending=!S.game.results[today];
  const invites=S.tournaments.filter(x=>(x.invites||[]).some(i=>i.name===p?.name&&i.status==="pendiente")).length;
- $("#nav").innerHTML='<div class="nav-in">'+TABS.map(([id,ic,color,label])=>{
+ const navTabs=isAdmin()?[...TABS,["panel","👑","#ffd23f","Panel"]]:TABS;
+ $("#nav").innerHTML='<div class="nav-in">'+navTabs.map(([id,ic,color,label])=>{
    let b="";
    if(id==="juego"&&gamePending)b=`<span class="badge">1</span>`;
    if(id==="avisos"&&un)b=`<span class="badge">${un}</span>`;
@@ -2054,6 +2067,80 @@ function deleteChat(id){
  const m=S.chat.find(x=>x.id===id);if(!m)return;
  if(m.name!==S.profile?.name&&!adminOnly())return;
  S.chat=S.chat.filter(x=>x.id!==id);save();renderChat()}
+
+
+/* ---------------- PANEL DE ADMINISTRADOR ---------------- */
+function haceCuanto(ts){
+ const s=Math.max(0,Math.floor((Date.now()-ts)/1000));
+ if(s<60)return "hace "+s+" s";
+ const m=Math.floor(s/60);if(m<60)return "hace "+m+" min";
+ const h=Math.floor(m/60);if(h<24)return "hace "+h+" h";
+ const d=Math.floor(h/24);return "hace "+d+(d===1?" día":" días");
+}
+function adminUserRow(u){
+ const name=u.displayName||u.login||u.battletag||"Jugador";
+ const cuenta=u.provider==="twitch"?"@"+(u.login||""):(u.battletag||u.login||"");
+ const av=u.avatar?`<img class="admin-av" src="${esc(u.avatar)}" alt="">`
+  :`<span class="hex" style="width:40px;height:40px">${esc(name.trim()[0]?.toUpperCase()||"👤")}</span>`;
+ return `<div class="admin-row">
+  ${av}
+  <span style="flex:1;min-width:150px"><b>${esc(name)}</b>${u.isAdmin?' <span class="tag gold">👑 Admin</span>':""}<br>
+  <span class="small">${esc(cuenta)} · registrado el ${new Date(u.createdAt).toLocaleDateString("es-ES")}</span></span>
+  <span class="tag ${u.provider==="twitch"?"pur":"blue"}">${u.provider==="twitch"?"Twitch":"Battle.net"}</span>
+  ${u.online?'<span class="tag grn"><span class="online-dot"></span>Conectado</span>'
+    :`<span class="small">Última conexión: ${haceCuanto(u.lastSeen)}</span>`}
+ </div>`;
+}
+async function loadAdminPanel(){
+ const box=$("#panelBody");if(!box)return;
+ let data=null;
+ try{
+  const r=await fetch("/api/admin/panel",{headers:{accept:"application/json"},cache:"no-store",credentials:"same-origin"});
+  data=await r.json().catch(()=>null);
+  if(r.status===503||data?.error==="db_no_conectada"){
+   box.innerHTML=`<div class="card"><h2>⚠️ Falta conectar la base de datos</h2>
+   <p class="mut">El panel necesita la base de datos D1 de Cloudflare. Créala una vez
+   (Storage &amp; databases → D1 → Create database, nombre <b>maykzzzplay-db</b>),
+   copia su Database ID y pégalo en <b>wrangler.jsonc</b> de GitHub donde pone
+   PON_AQUI_TU_DATABASE_ID. La tabla se crea sola y la gente se registra al iniciar sesión.</p></div>`;
+   return;
+  }
+  if(!r.ok||!data?.ok)throw new Error("panel");
+ }catch(e){
+  box.innerHTML='<div class="card"><p class="mut">No se ha podido cargar el panel. Pulsa Actualizar para reintentarlo.</p></div>';
+  return;
+ }
+ const online=data.users.filter(u=>u.online);
+ box.innerHTML=`
+ <div class="grid2" style="margin-bottom:14px">
+  <div class="card" style="text-align:center"><div class="count">${data.total}</div>
+   <div class="mut">👥 Registrados en la página</div></div>
+  <div class="card" style="text-align:center"><div class="count" style="color:#2fd6a3">${data.onlineCount}</div>
+   <div class="mut"><span class="online-dot"></span>Conectados ahora mismo</div></div>
+ </div>
+ <h2>🟢 Conectados ahora (${online.length})</h2>
+ <div class="card" style="margin-bottom:14px">${online.length?online.map(adminUserRow).join("")
+   :'<p class="mut">Nadie conectado en este momento.</p>'}</div>
+ <h2>👥 Todos los registrados (${data.total})</h2>
+ <div class="card">${data.users.length?data.users.map(adminUserRow).join("")
+   :'<p class="mut">Todavía no hay nadie registrado. La gente aparece aquí al iniciar sesión con Twitch o Battle.net.</p>'}</div>
+ <p class="small" style="margin-top:10px">Actualizado a las ${new Date().toLocaleTimeString("es-ES")}. Se refresca solo cada 30 segundos mientras estés en el panel. Conectado = ha dado señal en los últimos 2 minutos.</p>`;
+}
+VIEWS.panel=function(){
+ if(!isAdmin()){
+  if(!AUTH.checked)loadAuth();
+  $("#main").innerHTML=`<h1>👑 Panel</h1><div class="card">
+  <p class="mut">🔒 Este panel es solo para el administrador de MaykzzzPlay.</p>
+  ${AUTH.user?"":'<button class="btn" onclick="openLogin()">Iniciar sesión</button>'}</div>`;
+  return;
+ }
+ $("#main").innerHTML=`<div class="spread"><h1 style="margin:0">👑 Panel de administrador</h1>
+ <button class="btn ghost" onclick="loadAdminPanel()">↻ Actualizar</button></div>
+ <div id="panelBody" style="margin-top:14px"><div class="card"><p class="mut">Cargando…</p></div></div>`;
+ loadAdminPanel();
+ clearInterval(window._panelCd);
+ window._panelCd=setInterval(()=>{if(tab==="panel")loadAdminPanel();else clearInterval(window._panelCd)},30000);
+};
 
 /* ---------------- ARRANQUE ---------------- */
 renderChrome();

@@ -14,7 +14,10 @@
    presencia cada 45 s a /api/presence. GET /api/admin/panel, solo
    admin, devuelve total registrados, conectados (latido en los
    últimos 2 min) y última conexión de cada uno. Sin binding DB la
-   web sigue funcionando y el panel avisa de que falta conectar D1. */
+   web sigue funcionando y el panel avisa de que falta conectar D1.
+   POST /api/presence/status {names:[...]} es para Mensajes: devuelve
+   SOLO si cada nombre pedido está en línea (true/false), sin lista
+   completa, sin última conexión y sin datos de cuenta. */
 const SESSION_COOKIE = "mp_session";
 const STATE_COOKIE = "mp_oauth_state";
 const SESSION_DAYS = 30;
@@ -214,6 +217,47 @@ async function presence(env, request, offline) {
   } catch { /* presencia nunca rompe la web */ }
   return json({ ok: true, db: !!env.DB });
 }
+async function presenceStatus(env, request) {
+  let names = [];
+  try {
+    const body = await request.json();
+    if (Array.isArray(body?.names)) names = body.names;
+  } catch { return json({ ok: false, error: "json_invalido" }, 400); }
+  // Solo los nombres pedidos (máx. 100), nunca la lista de registrados.
+  const wanted = [...new Map(names
+    .filter((n) => typeof n === "string")
+    .map((n) => n.trim().slice(0, 80))
+    .filter(Boolean)
+    .map((n) => [n.toLowerCase(), n])).values()].slice(0, 100);
+  const online = Object.fromEntries(wanted.map((n) => [n, false]));
+  if (!wanted.length) return json({ ok: true, online });
+  const db = await getDb(env);
+  if (!db) return json({ ok: true, online, db: false });
+  const keys = wanted.map((n) => n.toLowerCase());
+  const ph = keys.map(() => "?").join(",");
+  try {
+    const { results } = await db.prepare(
+      `SELECT login, display_name, battletag, last_seen FROM users
+       WHERE lower(display_name) IN (${ph})
+          OR lower(login) IN (${ph})
+          OR lower(battletag) IN (${ph})
+          OR lower(CASE WHEN instr(battletag, '#') > 0
+                        THEN substr(battletag, 1, instr(battletag, '#') - 1)
+                        ELSE battletag END) IN (${ph})`)
+      .bind(...keys, ...keys, ...keys, ...keys).all();
+    const now = Date.now();
+    for (const r of results || []) {
+      if (now - r.last_seen > ONLINE_MS) continue;
+      const aliases = [r.display_name, r.login, r.battletag,
+        String(r.battletag || "").split("#")[0]];
+      for (const a of aliases) {
+        const hit = wanted.find((n) => n.toLowerCase() === String(a || "").toLowerCase());
+        if (hit) online[hit] = true;
+      }
+    }
+  } catch { /* sin D1 o error: todos desconectados, no se rompe Mensajes */ }
+  return json({ ok: true, online });
+}
 async function adminPanel(env, request) {
   const user = await readSession(env, request);
   if (!user || !isAdmin(env, user))
@@ -365,6 +409,7 @@ export default {
     }
     if (path === "/api/presence" && request.method === "POST") return presence(env, request, false);
     if (path === "/api/presence/offline" && request.method === "POST") return presence(env, request, true);
+    if (path === "/api/presence/status" && request.method === "POST") return presenceStatus(env, request);
     if (path === "/api/admin/panel") return adminPanel(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");

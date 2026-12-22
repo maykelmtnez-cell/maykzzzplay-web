@@ -306,19 +306,25 @@ un latido cada 45 segundos a `/api/presence`. `GET /api/admin/panel` exige
 sesión de administrador (403 para el resto). Sin base de datos conectada la
 web sigue funcionando y el panel avisa de que falta D1.
 
+En **Mensajes**, junto al nombre de cada persona sale un punto **verde** si
+está en línea ahora y **rojo** si está desconectada (en la lista de
+conversaciones y en el título de la conversación; se refresca cada 45
+segundos). Para eso, `POST /api/presence/status` recibe solo los nombres de
+tus conversaciones y devuelve solo si cada uno está en línea o no: nunca la
+lista completa de registrados ni la última conexión, que siguen siendo solo
+del panel de administrador.
+
 ### Pasos que le tocan a Maykzzz (una sola vez, en este orden)
 
 1. En Cloudflare: **Storage & databases → D1 SQL Database → Create
    database**. Nombre: `maykzzzplay-db`. Pulsa **Create**.
 2. En la página de la base de datos creada, copia el **Database ID**
    (un código largo con guiones).
-3. Sube a GitHub los archivos de este cambio (`_worker.js`, `app.js`,
+3. Pásale el Database ID a Muse para que lo deje puesto en
+   `wrangler.jsonc` (ya hecho el 22 dic 2026 con la base `maykzzzplay-db`).
+4. Sube a GitHub los archivos de este cambio (`_worker.js`, `app.js`,
    `style.css`, `index.html`, `wrangler.jsonc`, `README.md`), sustituyendo.
-   OJO: esta publicación fallará hasta el paso 4, y la web seguirá con la
-   versión anterior; es normal.
-4. En GitHub abre `wrangler.jsonc`, pulsa el lápiz ✏️, sustituye
-   `PON_AQUI_TU_DATABASE_ID` por el Database ID copiado y pulsa
-   **Commit changes**. Cloudflare publica solo en ~1 minuto.
+   Cloudflare publica solo en ~1 minuto.
 5. Entra en maykzzzplay.com, inicia sesión con Twitch y abre la pestaña
    **👑 Panel**: te verás a ti como primer registrado y conectado.
 

@@ -164,6 +164,40 @@ function startPresence(){
 addEventListener("pagehide",()=>{
  if(AUTH.user)fetch("/api/presence/offline",{method:"POST",credentials:"same-origin",keepalive:true}).catch(()=>{});
 });
+/* Punto en línea en Mensajes: verde si esa persona ha dado señal de
+   presencia en los últimos 2 min, rojo si está desconectada. El
+   servidor solo devuelve el estado de los nombres que se le piden. */
+let presenceOnline={},presenceStatusTimer=null;
+function presenceDot(name){
+ const on=presenceOnline[name]===true;
+ return `<span class="presence-dot ${on?"on":"off"}" data-presence="${esc(name)}" title="${on?"En línea":"Desconectado"}" aria-label="${on?"En línea":"Desconectado"}"></span>`;
+}
+async function refreshPresenceStatus(names){
+ names=[...new Set((names||[]).filter(Boolean))].slice(0,100);
+ if(!names.length)return;
+ try{
+  const r=await fetch("/api/presence/status",{method:"POST",credentials:"same-origin",
+   headers:{"content-type":"application/json"},body:JSON.stringify({names})});
+  const data=await r.json().catch(()=>null);
+  if(!data?.online)return;
+  Object.assign(presenceOnline,data.online);
+  document.querySelectorAll("[data-presence]").forEach(el=>{
+   const on=presenceOnline[el.dataset.presence]===true;
+   el.className="presence-dot "+(on?"on":"off");
+   el.title=on?"En línea":"Desconectado";
+   el.setAttribute("aria-label",el.title);
+  });
+ }catch(e){/* sin conexión quedan en rojo */}
+}
+function watchPresenceStatus(names){
+ refreshPresenceStatus(names);
+ clearInterval(presenceStatusTimer);
+ presenceStatusTimer=setInterval(()=>{
+  const els=[...document.querySelectorAll("[data-presence]")];
+  if(!els.length){clearInterval(presenceStatusTimer);presenceStatusTimer=null;return}
+  refreshPresenceStatus(els.map(el=>el.dataset.presence));
+ },45000);
+}
 async function logoutAuth(){
  clearInterval(presenceTimer);presenceTimer=null;
  try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
@@ -684,11 +718,12 @@ VIEWS.mensajes=function(){
    const un=threads[n].filter(m=>!m.read&&m.to===me).length;
    return `<div class="msgrow" onclick="openThread('${esc(n).replace(/'/g,"\\'")}')">
     <span class="hex" style="width:44px;height:44px">${esc(n.trim()[0].toUpperCase())}</span>
-    <span style="flex:1;min-width:0"><b>${esc(n)}</b><br>
+    <span style="flex:1;min-width:0">${presenceDot(n)}<b>${esc(n)}</b><br>
     <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last.text)}</span></span>
     ${un?`<span class="tag red">${un} nuevo${un>1?"s":""}</span>`:""}
     <span class="small">${new Date(last.at).toLocaleDateString("es-ES")}</span></div>`}).join("")
   :'<p class="mut">Sin conversaciones todavía. Escríbele a un capitán o a tu dúo desde aquí.</p>'}</div>`;
+ watchPresenceStatus(names);
 };
 function newMessage(){
  modal(`<h2>Nuevo mensaje</h2><label>¿A quién?</label>
@@ -709,7 +744,7 @@ function openThread(name){
  S.messages.forEach(m=>{if(m.to===me&&m.from===name)m.read=true});
  save();
  const list=S.messages.filter(m=>(m.from===me&&m.to===name)||(m.from===name&&m.to===me));
- modal(`<h2>💬 ${esc(name)}</h2>
+ modal(`<h2>💬 ${presenceDot(name)}${esc(name)}</h2>
  <div style="max-height:46vh;overflow:auto;padding:4px">
  ${list.length?list.map(m=>`<div class="bubble ${m.from===me?"me":""}">${esc(m.text)}
    <div class="small" style="${m.from===me?"color:#5a3c05":""}">${new Date(m.at).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
@@ -719,6 +754,7 @@ function openThread(name){
   <input id="msg-in" placeholder="Escribe un mensaje…" onkeydown="if(event.key==='Enter')sendPrivate('${esc(name).replace(/'/g,"\\'")}',this.value)">
   <button class="btn" onclick="sendPrivate('${esc(name).replace(/'/g,"\\'")}',document.querySelector('#msg-in').value)">Enviar</button></div>
  <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal();go('mensajes')">Ver todas</button></div>`);
+ watchPresenceStatus([name]);
 }
 function deleteMessage(id,name){
  const m=S.messages.find(x=>x.id===id);

@@ -254,7 +254,10 @@ function openBell(){
  <button class="btn ghost" onclick="closeModal();go('avisos')">Ver avisos</button></div>`);
 }
 const VIEWS={};
-function go(t){tab=t;renderChrome();(VIEWS[t]||VIEWS.inicio)();window.scrollTo({top:0,behavior:"smooth"})}
+function go(t){const y=window.scrollY;tab=t;renderChrome();(VIEWS[t]||VIEWS.inicio)();
+ const restore=()=>{const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+  window.scrollTo({top:Math.min(y,max),behavior:"instant"})};
+ restore();requestAnimationFrame(restore)}
 function tickCountdowns(){
  clearInterval(window._cd);
  window._cd=setInterval(()=>{

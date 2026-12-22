@@ -1,0 +1,280 @@
+# MaykzzzPlay · maykzzzplay.com
+
+Web pública de la comunidad de MaykzzzPlay (Overwatch), rehecha el
+21 de diciembre de 2026 para replicar EXACTAMENTE el prototipo «Equipos de
+Overwatch» de Muse, verificando todo: mismos colores claro/oscuro,
+Barlow Condensed cursiva, botones inclinados y paneles de 6 px; logo y
+nombre siempre a tamaño de Inicio; pestañas centradas con línea fina
+debajo; tier list con tablero negro S–D, panel Próximo héroe, guardado
+automático y recuadro de votos arriba en la de la comunidad; juego diario
+con estadísticas (racha/aciertos/mejor racha/puntos), pistas, 5 intentos
+y clasificación a la derecha; chat «En directo» con General · toda la
+comunidad; sorteos morados iluminados con Suscribirme en Twitch, cerrar,
+eliminar y finalizados; sobres que se rasgan y cartas que se voltean una
+a una, con dorso boca abajo para las que faltan y brillo holográfico al
+pasar el ratón; tabla con V verde, D rojo y anotar resultado en línea,
+sin ventanas de aceptar/cancelar.
+
+Enfoque: uso diario primero (Inicio con destacados, Juego diario + cartas,
+Tier List, Buscar dúo); torneos y sorteos son lo especial.
+
+## Qué hay en esta carpeta
+
+- `index.html`, `style.css`, `app.js` — la web entera, sin dependencias.
+- `_worker.js` — login OAuth Twitch/Battle.net en Cloudflare Workers.
+- `wrangler.jsonc` — config de Workers: nombre `maykzzzplay`, worker
+  `_worker.js` y assets estáticos de esta carpeta con binding `ASSETS`.
+- `.assetsignore` / `.gitignore` — excluyen README, config y ZIPs de lo
+  que se sirve; las imágenes de `assets/` sí se suben.
+- `assets/logo.png` — logo de MaykzzzPlay.
+- `assets/heroes/` — 55 retratos de héroes.
+- `assets/rangos/` — 9 medallas de rango transparentes.
+
+Todo lo que hace el usuario se guarda en su navegador (`localStorage`):
+perfil, equipos, torneos, tier list, puntos y racha del juego diario,
+sobres y colección de cartas, retos, sorteos, avisos, Flash de dúo y chat.
+Es decir: funciona ya para probarla y enseñarla, pero cada visitante ve
+solo sus propios datos. El multiusuario real es la fase siguiente (abajo).
+
+## Abrirla en local
+
+```bash
+cd maykzzzplay-web
+python3 -m http.server 8000
+# abrir http://localhost:8000
+```
+
+También vale abrir `index.html` directamente en el navegador.
+
+## Desplegarla gratis: GitHub → Cloudflare Workers (From Git repository)
+
+En la cuenta de Cloudflare de Maykzzz, **Create application** solo ofrece
+From Git repository, Start with Hello World, Select a template y Upload
+your static files: no hay Pages con arrastrar ZIP. La ruta buena es
+conectar un repositorio de GitHub: Cloudflare Workers ejecuta
+`_worker.js` (login OAuth) y sirve los assets con `wrangler.jsonc`.
+
+### 1. Crear el repositorio en GitHub (una sola vez)
+
+1. Entrar en https://github.com y crear cuenta gratis si no tienes
+   (Sign up). Verifica el correo.
+2. Arriba a la derecha, **+ → New repository**.
+3. Repository name: `maykzzzplay-web`. Puede ser **Private** (privado,
+   recomendado) o Public; Cloudflare puede conectar ambos. No marques
+   README, .gitignore ni licencia (ya van en los archivos).
+4. **Create repository**.
+5. En el repo vacío, pulsa **uploading an existing file** (o
+   **Add file → Upload files**).
+6. Descomprime `maykzzzplay-repo.zip` en tu ordenador y arrastra TODO
+   EL CONTENIDO descomprimido (index.html, style.css, app.js,
+   _worker.js, wrangler.jsonc, .assetsignore, .gitignore, README.md y
+   la carpeta assets), NO el ZIP entero. Si el navegador no deja
+   arrastrar la carpeta assets, arrastra primero los archivos y luego
+   entra en Add file → Upload files otra vez arrastrando la carpeta.
+   Comprueba que en GitHub se ven `wrangler.jsonc` y `assets/heroes/`.
+7. Abajo, **Commit changes**.
+
+### 2. Conectar el repo en Cloudflare
+
+1. dash.cloudflare.com → **Workers & Pages → Create application →
+   From Git repository**.
+2. **Connect GitHub** / Continue with GitHub: autoriza Cloudflare y
+   elige tu cuenta. Si pide elegir repositorios, selecciona solo
+   `maykzzzplay-web` (Install & Authorize).
+3. Elige el repositorio `maykzzzplay-web`.
+4. Nombre del proyecto/Worker: `maykzzzplay` (si sale otro, cámbialo a
+   ese; debe coincidir con `wrangler.jsonc`).
+5. Build command: déjalo vacío. Deploy command: si sale
+   `npx wrangler deploy`, déjalo así. Root directory: `/` (raíz).
+6. **Deploy**. Espera a que termine sin errores y abre la dirección que
+   salga, tipo `https://maykzzzplay.<tu-subdominio>.workers.dev`.
+   Apunta esa dirección exacta: va en las redirecciones OAuth.
+7. Comprueba que la web se ve. «Iniciar sesión» dirá «falta
+   configurar» hasta poner las claves (abajo).
+
+### 3. Claves y administrador (una sola vez)
+
+Worker `maykzzzplay` → **Settings → Variables and secrets** → añadir
+como **Secret** (Encrypt), sin comillas:
+
+- `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`
+- `BATTLENET_CLIENT_ID`, `BATTLENET_CLIENT_SECRET`
+- `SESSION_SECRET` (frase larga inventada, solo para esto)
+- `ADMIN_TWITCH_LOGINS` = `maykzzzplay`
+- `ADMIN_BATTLETAGS` = tu BattleTag completo con `#` y número
+
+Después, **redeploy**: en el Worker, **Deployments → ⋯ en el último →
+Redeploy**, o haz un cambio mínimo en GitHub (cada commit despliega
+solo). Los secretos solo entran en despliegues nuevos.
+
+### 4. Redirecciones OAuth
+
+En Twitch (https://dev.twitch.tv/console/apps) y Battle.net
+(https://develop.battle.net/access/clients), registra las dos
+direcciones, usando tu workers.dev real:
+
+- `https://maykzzzplay.<tu-subdominio>.workers.dev/auth/twitch/callback`
+- `https://maykzzzplay.com/auth/twitch/callback`
+- `https://maykzzzplay.<tu-subdominio>.workers.dev/auth/battlenet/callback`
+- `https://maykzzzplay.com/auth/battlenet/callback`
+
+### 5. Dominio maykzzzplay.com (después, con tu visto bueno)
+
+Worker `maykzzzplay` → **Settings → Domains & Routes → Add → Custom
+domain** → `maykzzzplay.com` (y `www.maykzzzplay.com` si quieres).
+Cloudflare dirá los registros DNS exactos a crear en Porkbun (abajo).
+Hasta entonces la web vive en la dirección workers.dev.
+
+## Apuntar maykzzzplay.com desde Porkbun
+
+En porkbun.com → Domain Management → maykzzzplay.com → DNS Records.
+Borrar los registros por defecto de aparcamiento y crear los que indique
+el alojamiento. Para Cloudflare Workers, el panel indicará los registros; si pide CNAME, suelen ser:
+
+| Tipo | Host | Valor |
+|---|---|---|
+| CNAME | `@` (raíz) | la dirección workers.dev de tu Worker |
+| CNAME | `www` | la dirección workers.dev de tu Worker |
+
+Porkbun admite CNAME en la raíz (ALIAS). Si el alojamiento elegido pide
+registros A en su lugar, crear los A que indique su panel. La propagación
+tarda de minutos a unas horas; el HTTPS se emite solo al detectar el dominio.
+
+En Porkbun, además: activar **Auto-Renew** del dominio y no añadir el
+correo (36 €/año) ni el hosting básico (2,50 €/mes): no hacen falta.
+
+## Qué falta para multiusuario real (fase siguiente)
+
+1. **Cuentas y base de datos** (p. ej. Supabase, plan gratuito): registro,
+   perfiles compartidos, equipos/torneos/avisos/chat entre usuarios de
+   verdad, clasificación del juego diario y tier list de la comunidad con
+   votos reales, matches de dúo entre personas.
+2. **Login oficial de Battle.net** (OAuth de Blizzard): verificar BattleTag
+   y perfil de carrera público para los retos semanales.
+3. **Login de Twitch + comprobación de suscriptores**: Maykzzz autoriza su
+   canal una vez; la página comprueba quién está suscrito para el sorteo
+   automático y las ventajas solo subs que elija (sobre extra semanal,
+   carta exclusiva mensual e insignia quedaron propuestas, sin elegir).
+4. **Moderación**: strikes/baneos y filtro de enlaces e insultos en servidor.
+
+La estética y las pantallas no cambian en esa fase: cambia el motor.
+
+## Actualizar la web ya desplegada
+
+La web vive en el Worker `maykzzzplay`, conectado al repo GitHub
+`maykzzzplay-web`. Cada cambio subido a GitHub despliega solo en
+Cloudflare. Para actualizar a mano: en GitHub, **Add file → Upload
+files**, arrastra los archivos nuevos descomprimidos (no el ZIP),
+**Commit changes**, y Cloudflare redespliega en unos minutos. Si se ve
+la versión antigua, Ctrl+F5.
+
+## Editar la web
+
+Pedir el cambio en el chat de Muse («pon X en la pestaña Y»); te paso
+los archivos/repo actualizado y lo subes a GitHub como arriba. Cada
+actualización tarda unos minutos en verse para todo el mundo.
+
+## Inicio de sesión solo con Twitch o Battle.net (21 dic 2026)
+
+Crear cuenta / iniciar sesión es SOLO conectando Twitch o Battle.net
+(como Toniki): botón «Iniciar sesión» → «Continuar con Twitch» (morado
+#9146ff) o «Continuar con Battle.net» (azul Blizzard) → autorizar en la
+página oficial → entrar. Nunca se pide contraseña en esta web. Al entrar
+se crea el perfil local con el nombre de Twitch o el BattleTag y se abre
+para completarlo aparte (rango, rol, héroes, redes). Navegar, tier list
+local y juego se pueden ver sin sesión; las acciones con perfil piden
+iniciar sesión. Cerrar sesión está en Mi perfil.
+
+Backend: `_worker.js` en Cloudflare Workers, con assets estáticos
+(binding `ASSETS` en `wrangler.jsonc`). El worker intercepta `/auth/*`
+y el resto lo sirve `env.ASSETS`. Rutas: `/auth/twitch`,
+`/auth/twitch/callback`, `/auth/battlenet`, `/auth/battlenet/callback`,
+`/auth/me`, `/auth/logout`. OAuth2 authorization code con `state`
+anti-CSRF y sesión de 30 días en cookie HttpOnly Secure SameSite=Lax
+firmada con `SESSION_SECRET`. Twitch pide solo `user:read:email`;
+Battle.net solo `openid` (BattleTag del userinfo). Comprobar
+suscriptores en el futuro necesitará que Maykzzz autorice su canal
+aparte (`channel:read:subscriptions`), no se pide a los usuarios.
+
+### Pasos que le tocan a Maykzzz (una sola vez)
+
+1. **Twitch**: https://dev.twitch.tv/console/apps → Register Your
+   Application. Nombre `MaykzzzPlay`, categoría Website. OAuth Redirect
+   URLs (usa tu dirección workers.dev real):
+   - `https://maykzzzplay.<tu-subdominio>.workers.dev/auth/twitch/callback`
+   - `https://maykzzzplay.com/auth/twitch/callback`
+   Guardar, copiar **Client ID** y **New Secret** → **Client Secret**.
+2. **Battle.net**: https://develop.battle.net/access/clients → Create
+   Client. Nombre `MaykzzzPlay`, Redirect URIs:
+   - `https://maykzzzplay.<tu-subdominio>.workers.dev/auth/battlenet/callback`
+   - `https://maykzzzplay.com/auth/battlenet/callback`
+   Guardar y copiar **Client ID** y **Client Secret**.
+3. **Cloudflare**: Worker `maykzzzplay` → Settings → **Variables and
+   secrets** → añadir como Secret, sin comillas: `TWITCH_CLIENT_ID`,
+   `TWITCH_CLIENT_SECRET`, `BATTLENET_CLIENT_ID`,
+   `BATTLENET_CLIENT_SECRET`, `SESSION_SECRET` (frase larga inventada),
+   `ADMIN_TWITCH_LOGINS` = `maykzzzplay` y `ADMIN_BATTLETAGS` = tu
+   BattleTag completo.
+4. **Redeploy**: Worker → Deployments → ⋯ → Redeploy (o un commit en
+   GitHub). Abrir tu dirección workers.dev y probar «Iniciar sesión».
+
+Usa siempre tu dirección workers.dev exacta en las redirecciones de
+Twitch y Battle.net.
+
+Hasta poner las claves, los botones muestran una página clara de «falta
+configurar» con los nombres que faltan, sin romper la web. Las URL de
+redirección deben coincidir EXACTAMENTE con las registradas; con el
+dominio apuntado se usarán las de maykzzzplay.com.
+
+Límite honesto: la sesión y la identidad son reales, pero el perfil y
+los datos siguen en el navegador de cada visitante (localStorage). El
+multiusuario real (cuentas compartidas entre personas) sigue siendo la
+fase siguiente con base de datos.
+
+## Acceso de administrador (solo Maykzzz)
+
+Crear, editar y borrar torneos, marcar ganador, crear/cerrar/eliminar
+sorteos, regalar sobres, reiniciar el juego diario, crear y borrar retos
+semanales y borrar mensajes ajenos del chat y de privados es **solo del
+administrador**. La gente normal, al crear su cuenta con Twitch o
+Battle.net, no ve ninguno de esos botones y, si intenta la acción, le
+sale «Solo el administrador puede hacer esto». Apuntarse a torneos sí
+puede todo el mundo. El capitán de un equipo sí gestiona su equipo
+(editarlo, expulsar, responder solicitudes, anotar resultados y
+disolverlo); nadie puede tocar el equipo de otro.
+
+El administrador NO se decide por el nombre del perfil ni por nada
+guardado en el navegador: llamarse «Maykzzz» no da ningún permiso. Lo
+decide el servidor (`_worker.js`, ruta `/auth/me`) comparando la
+identidad real de la sesión OAuth con una lista blanca en variables
+secretas del Worker. Nadie más puede darse admin: solo quien
+tenga acceso a tu cuenta de Cloudflare puede cambiar esa lista.
+
+### Cómo darte admin a ti mismo (una sola vez)
+
+1. Entra una vez en la web con tu Twitch **maykzzzplay** (o con tu
+   Battle.net) para comprobar que el inicio de sesión funciona.
+2. En dash.cloudflare.com → Workers & Pages → Worker `maykzzzplay` →
+   Settings → **Variables and secrets** → añadir como Secret:
+   - `ADMIN_TWITCH_LOGINS` = `maykzzzplay`
+   - `ADMIN_BATTLETAGS` = tu BattleTag completo, con `#` y número
+     (ejemplo: `Maykel#2495`)
+   Sin comillas. Si un día quieres otro administrador, se añade su
+   login/BattleTag separado por comas en la misma variable.
+3. Redeploy (los secretos solo entran en despliegues nuevos): Worker →
+   Deployments → ⋯ → Redeploy, o un commit en GitHub.
+4. Entra de nuevo con tu Twitch o Battle.net: verás la corona 👑 junto
+   a tu nombre, «Herramientas del administrador» en Mi perfil y los
+   botones de crear torneo/sorteo. Con cualquier otra cuenta, no.
+
+Decisión tomada: **los torneos solo los crea el administrador**
+(apuntarse, retirarse y la lista de espera son para todos).
+
+Límite honesto: los datos siguen en el navegador de cada visitante, así
+que hoy el rol protege la interfaz y las acciones en cada navegador; el
+multiusuario real con base de datos (fase siguiente) aplicará el mismo
+`isAdmin` del servidor a cada acción compartida.
+
+## Cambios 22 dic 2026
+Buscar dúo completo como el prototipo (tarjeta, PC/Consola, Top 500, horarios), cartas que giran sin recargar, crear torneo visible para admin, tier list arrastrable, crear equipo solo con Twitch/Battle.net, pistas sin inicial, insignias sin sobres (comunidad 5/150/400, victorias 5/100/250), Flash que se activa/desactiva pulsando, Mi equipo azul y logos oficiales de redes.
+Para publicar: subir a GitHub `app.js`, `style.css`, `README.md` y `assets/rangos/top-500.png` (nuevo), sustituyendo los existentes.

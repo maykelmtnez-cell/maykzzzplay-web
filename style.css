@@ -776,3 +776,44 @@ footer .socials{margin:0 0 0 auto}
 .authbtn.twitch{background:#9146ff;box-shadow:0 0 22px rgba(145,70,255,.45)}
 .authbtn.battlenet{background:linear-gradient(160deg,#0074e0,#0b3d91);box-shadow:0 0 22px rgba(0,116,224,.45)}
 .tag.pur{background:#9146ff;color:#fff}.tag.blue{background:#0074e0;color:#fff}
+
+/* Cambios 22 dic 2026 */
+.soc-ic{width:20px;height:20px;flex:none}
+.hact.blueish.active{background:#3fa9f5;color:#fff}
+.hact.blueish.active .s{color:#e3f2fd}
+#nav button{overflow:visible}
+#nav .badge{top:2px;right:6px}
+.game-subtabs{overflow:visible;padding-top:6px}
+.game-subtabs button{overflow:visible}
+.game-subtabs .badge{top:2px;right:6px;z-index:3}
+.next-card{cursor:grab}
+.next-card:active{cursor:grabbing}
+.flip-wrap{display:flex;flex-direction:column;align-items:center}
+.duo-filters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:640px;margin:0 auto 18px}
+.duo-filters label{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+.duo-me-title{text-align:center;font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:34px;margin:8px 0 2px}
+.duocard .av{width:118px;height:118px;border-radius:50%;border:3px solid #f99e1a}
+.duocard h3{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:34px;margin:10px 0 4px;text-transform:uppercase}
+.duo-meta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-weight:700}
+.duo-plat{background:var(--surface2);padding:1px 10px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.duo-start{background:#f99e1a;color:#1a1206;font-size:24px;padding:12px 44px}
+.duo-complete{color:#f99e1a;font-weight:800}
+.duo-settings h4{font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:19px;margin:20px 0 8px}
+.duo-chiprow{display:flex;gap:8px;flex-wrap:wrap}
+.duo-chip{border:0;background:var(--surface2);color:var(--dim);padding:9px 20px;font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:17px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);transition:transform .15s,filter .15s}
+.duo-chip:hover{transform:scale(1.04)}
+.duo-chip.on{background:#f99e1a;color:#1a1206}
+.duo-chip.on.chip-tanque{background:#3fa9f5;color:#fff}
+.duo-chip.on.chip-dps{background:#ff4655;color:#fff}
+.duo-chip.on.chip-support{background:#2fd6a3;color:#06251b}
+.duo-chip.on.voice{background:#2fd6a3;color:#06251b}
+.duo-ranks{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.duo-ranks button{border:2px solid var(--border);background:var(--surface2);color:var(--text);border-radius:6px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:15px}
+.duo-ranks button img{width:52px;height:46px;object-fit:contain}
+.duo-ranks button.on{border-color:#f99e1a;box-shadow:0 0 12px rgba(249,158,26,.55)}
+.duo-hours{display:grid;gap:7px;margin-top:10px}
+.duo-hour-row{display:grid;grid-template-columns:44px repeat(4,1fr);gap:7px;align-items:center}
+.duo-hour-row .duo-chip{padding:9px 4px;text-align:center}
+.duo-day{font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase}
+.duo-save{background:#f99e1a;color:#1a1206;font-size:24px;padding:13px}
+@media(max-width:640px){.duo-filters{grid-template-columns:1fr}.duo-hour-row{grid-template-columns:36px repeat(4,1fr)}.duo-hour-row .duo-chip{font-size:13px}}

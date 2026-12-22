@@ -42,7 +42,7 @@ const TABS=[
 ["inicio","🏠","#ffd23f","Inicio"],["equipos","🛡️","#3fa9f5","Equipos"],["torneos","🏆","#ffb020","Torneos"],
 ["tabla","⚔️","#ff5a5a","Tabla"],["tier","📋","#ff7ab6","Tier List"],["juego","🎮","#2fd6a3","Juego"],
 ["sorteos","🎁","#b98cff","Sorteos"],["avisos","🔔","#ffd23d","Avisos"],["duo","💞","#ff5c8a","Buscar dúo"],
-["info","ℹ️","#4dd0e1","Info"]];
+["miembros","👥","#2fd6a3","Miembros"],["info","ℹ️","#4dd0e1","Info"]];
 const SOC_IG='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="4.4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="17.4" cy="6.6" r="1.5" fill="#fff"/></svg>';
 const SOC_TW='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.3 2 2 6.6v13.2h5.4V22h3l2.2-2.2h4.1L22 14.5V2H4.3zm15.9 11.4-3 3h-5.1l-2.3 2.3v-2.3H4.6V3.8h15.6v9.6zM16.9 7.4h-2v5h2v-5zm-5.2 0h-2v5h2v-5z"/></svg>';
 const SOC_YT='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 23.5 12 31 31 0 0 0 23 7.2zM9.8 15.5v-7l6 3.5-6 3.5z"/></svg>';
@@ -99,7 +99,7 @@ function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set()
 normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
-function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome()}
+function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync()}
 function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save()}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
@@ -108,6 +108,33 @@ let modalDownOnBackdrop=false;
 $("#modal").addEventListener("mousedown",e=>{modalDownOnBackdrop=e.target.id==="modal"});
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal"&&modalDownOnBackdrop)closeModal();modalDownOnBackdrop=false});
 let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false},checked:false};let authLoading=null;
+/* Perfil público para Miembros: se sincroniza al servidor (D1) al
+   guardar el perfil, la tarjeta de dúo, el equipo o el Flash. Solo
+   datos públicos; nunca última conexión. */
+let profileSyncTimer=null,profileSyncHash="";
+function publicProfilePayload(){
+ const p=S.profile;if(!p||!AUTH.user)return null;
+ return{name:p.name||"",rank:p.rank||"Sin rango",role:p.role||"",server:p.server||"",
+  team:myTeam()?.name||"",heroes:p.heroes||[],instagram:p.instagram||"",
+  twitch:p.twitch||"",discord:p.discord||"",
+  battletag:S.duo.battletag||p.battletag||"",
+  winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
+  badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
+  flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
+}
+async function syncPublicProfile(force){
+ const payload=publicProfilePayload();if(!payload)return;
+ const hash=JSON.stringify(payload);
+ if(!force&&hash===profileSyncHash)return;
+ profileSyncHash=hash;
+ try{await fetch("/api/profile",{method:"POST",credentials:"same-origin",
+  headers:{"content-type":"application/json"},body:hash,keepalive:true})}catch(e){profileSyncHash=""}
+}
+function scheduleProfileSync(){
+ if(!AUTH.user||!S.profile)return;
+ clearTimeout(profileSyncTimer);
+ profileSyncTimer=setTimeout(()=>syncPublicProfile(),1200);
+}
 function needProfile(){if(S.profile)return true;openLogin();return false}
 function isConnected(){return !!(AUTH.user||S.profile?.provider)}
 function needConnected(what="hacer esto"){if(isConnected()&&S.profile)return true;
@@ -471,7 +498,7 @@ function teamCard(t){
  const slots=roles.map((r,i)=>{const m=t.members[i];
   const pending=(t.requests||[]).some(x=>x.slot===i&&x.name===S.profile?.name&&x.status==="pendiente");
   return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
-   ${m?` <b>${esc(m.name)}</b> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
+   ${m?` <button type="button" class="name-link" data-name="${esc(m.name)}" data-rank="${esc(m.rank||"")}" data-role="${r}" data-server="${esc(t.server)}" data-team="${esc(t.name)}" onclick="openPublicProfileByName(this.dataset.name,this.dataset)" title="Ver perfil de ${esc(m.name)}"><b>${esc(m.name)}</b></button> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
       :' <span class="mut">Hueco libre</span>'}</span>
    ${!m&&!mine?(pending?'<span class="tag gold">Solicitud enviada</span>'
       :`<button class="btn" style="font-size:16px;padding:7px 18px" onclick="requestJoin('${t.id}',${i})">Solicitar unirme</button>`):""}
@@ -679,7 +706,7 @@ VIEWS.miequipo=function(){
    <div class="small">${teamCount(t)}/5 jugadores <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span> · Capitán: ${esc(t.captain)}</div></div></div>
   <div style="margin-top:12px">${roles.map((r,i)=>{const m=t.members[i];
    return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
-    ${m?` <b>${esc(m.name)}</b> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
+    ${m?` <button type="button" class="name-link" data-name="${esc(m.name)}" data-rank="${esc(m.rank||"")}" data-role="${r}" data-server="${esc(t.server)}" data-team="${esc(t.name)}" onclick="openPublicProfileByName(this.dataset.name,this.dataset)" title="Ver perfil de ${esc(m.name)}"><b>${esc(m.name)}</b></button> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
        :' <span class="mut">Hueco libre</span>'}</span>
     ${captain&&m&&m.name!==S.profile.name?`<button class="btn ghost" onclick="kickMember('${t.id}',${i})">Expulsar</button>`:""}
    </div>`}).join("")}</div>
@@ -1831,7 +1858,7 @@ function duoProfile(){
  const p=S.profile||{};
  return{name:p.name||"Jugador",rank:S.duo.rank||p.rank||"Sin rango",role:S.duo.myRole||p.role||"DPS",
   server:S.duo.server||p.server||"Europa",battletag:S.duo.battletag||p.battletag||"",
-  discord:S.duo.discord||p.discord||"",heroes:p.heroes||[]};
+  discord:p.discord||"",heroes:p.heroes||[]};
 }
 function duoCardMe(){
  const p=S.profile;
@@ -1903,8 +1930,8 @@ function renderDuoFlash(){
 function flashDuo(){
  if(!needConnected("activar el Flash de Buscar dúo"))return;
  const wasOn=S.duo.flashUntil>Date.now();
- if(wasOn){S.duo.flashUntil=0;save();closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();return}
- S.duo.flashUntil=Date.now()+2*3600e3;save();
+ if(wasOn){S.duo.flashUntil=0;save();syncPublicProfile(true);closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();return}
+ S.duo.flashUntil=Date.now()+2*3600e3;save();syncPublicProfile(true);
  modal(`<div style="text-align:center"><div style="font-size:52px">⚡</div>
  <h2 style="margin:6px 0">Flash activo</h2>
  <p>Estás visible como «Busco ya» durante <b>${hms(S.duo.flashUntil)}</b>.</p>
@@ -1998,7 +2025,7 @@ function renderDuoSettings(keep){
  <textarea id="ds-pres" maxlength="100" oninput="duoDraft.presentation=this.value;document.querySelector('#ds-count').textContent=this.value.length+'/100'">${esc(d.presentation)}</textarea>
  <div class="small" id="ds-count" style="text-align:right">${(d.presentation||"").length}/100</div>
  <label>Tu usuario de Discord (opcional)</label>
- <p class="small">Solo lo verán las personas con las que hagas match.</p>
+ <p class="small">Se verá en tu tarjeta pública de Miembros y en tus matches.</p>
  <input id="ds-discord" value="${esc(d.discord)}" placeholder="tuusuario">
  <label>Tu BattleTag</label>
  <input id="ds-bt" value="${esc(d.battletag)}" placeholder="Nombre#1234">
@@ -2033,6 +2060,186 @@ function saveDuoCard(){
 }
 function toggleDuoHidden(){S.duo.hidden=!S.duo.hidden;save();renderDuoSettings(true)}
 function saveDuoSettings(){saveDuoCard()}
+
+/* ---------------- MIEMBROS + PERFIL PÚBLICO ---------------- */
+let membersData=null,membersError="",membersQ="",membersRole="",membersTimer=null;
+function localMember(){
+ const p=S.profile;if(!p)return null;
+ const payload=publicProfilePayload()||{name:p.name,rank:p.rank,role:p.role,server:p.server,
+  team:myTeam()?.name||"",heroes:p.heroes||[],instagram:p.instagram||"",twitch:p.twitch||"",
+  discord:p.discord||"",battletag:p.battletag||"",winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
+  badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
+  flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
+ return{...payload,login:AUTH.user?.provider==="twitch"?(AUTH.user.login||""):"",
+  avatar:p.avatar||AUTH.user?.avatar||"",isAdmin:isAdmin()};
+}
+function memberAliases(m){
+ return[m?.name,m?.login,m?.twitch,m?.battletag,String(m?.battletag||"").split("#")[0]]
+  .filter(Boolean).map(x=>String(x).toLowerCase());
+}
+function mergeLocalMember(list){
+ const me=localMember();if(!me||!AUTH.user)return list;
+ const aliases=new Set(memberAliases(me));
+ const i=list.findIndex(m=>memberAliases(m).some(a=>aliases.has(a)));
+ if(i>=0)list[i]={...list[i],...me,isAdmin:list[i].isAdmin||me.isAdmin};
+ else list.unshift(me);
+ return list;
+}
+async function fetchMembers(){
+ const r=await fetch("/api/members",{headers:{accept:"application/json"},
+  cache:"no-store",credentials:"same-origin"});
+ const data=await r.json().catch(()=>null);
+ if(!r.ok||!data?.ok)throw new Error(data?.error||"miembros");
+ membersData=mergeLocalMember(Array.isArray(data.members)?data.members:[]);
+ membersError="";
+ return membersData;
+}
+VIEWS.miembros=function(){
+ $("#main").innerHTML=`<div class="spread"><h1 style="margin:0">👥 Miembros</h1>
+ <button class="btn ghost" onclick="loadMembers(true)">↻ Actualizar</button></div>
+ <p class="mut">Toda la gente registrada en la página. Arriba, quien está buscando dúo ahora con el Flash activo.
+ Pulsa un nombre para ver su tarjeta. Aquí no se ve quién está conectado.</p>
+ <div class="row" style="margin-bottom:14px">
+  <input id="mb-q" style="max-width:280px" placeholder="Buscar miembro…" value="${esc(membersQ)}"
+   oninput="membersQ=this.value;renderMembersList()">
+  <select id="mb-role" style="max-width:220px" onchange="membersRole=this.value;renderMembersList()">
+   <option value="">Todos los roles</option>
+   ${["Tanque","DPS","Support"].map(r=>`<option ${r===membersRole?"selected":""}>${r}</option>`).join("")}
+  </select>
+ </div><div id="membersBody"><div class="card"><p class="mut">Cargando miembros…</p></div></div>`;
+ loadMembers(!!membersData);
+};
+async function loadMembers(force){
+ if(membersData&&!force){renderMembersList();return}
+ const box=$("#membersBody");
+ if(box&&force&&!membersData)box.innerHTML='<div class="card"><p class="mut">Actualizando…</p></div>';
+ if(membersData)renderMembersList();
+ try{await fetchMembers()}
+ catch(e){
+  membersError=e.message;
+  if(box)box.innerHTML=`<div class="card"><h2>⚠️ No se ha podido cargar Miembros</h2>
+   <p class="mut">${membersError==="db_no_conectada"
+     ?"Falta conectar la base de datos D1 en Cloudflare para listar a los registrados."
+     :"Revisa tu conexión y vuelve a intentarlo."}</p>
+   <button class="btn" onclick="loadMembers(true)">Reintentar</button></div>`;
+  return;
+ }
+ if(tab==="miembros")renderMembersList();
+}
+function memberCard(m,idx){
+ const flash=m.flashUntil>Date.now();
+ const av=m.avatar?`<img class="member-av" src="${esc(m.avatar)}" alt="">`
+  :`<span class="hex" style="width:52px;height:52px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+ return `<article class="card hoverable member-card" onclick="openPublicProfileByIndex(${idx})"
+   title="Ver perfil de ${esc(m.name)}">
+  <div class="member-head">${av}
+   <div style="flex:1;min-width:0">
+    <div class="member-name">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Admin</span>':""}</div>
+    <div class="small">${rankImg(m.rank)} ${esc(m.rank||"Sin rango")}</div>
+   </div>
+   ${flash?'<span class="tag grn">⚡ Flash</span>':""}
+  </div>
+  <div class="member-meta">
+   ${m.role?`<span class="rolechip role-${esc(m.role)}">${esc(m.role)}</span>`:'<span class="small">Sin rol</span>'}
+   ${m.server?`<span class="tag" style="background:${SERVER_COLOR[m.server]||"#3fa9f5"};color:#0b1220">${esc(m.server)}</span>`:""}
+  </div>
+  <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
+  ${flash?`<div class="small" style="color:#2fd6a3;font-weight:800">⚡ Buscando dúo · le quedan ${hms(m.flashUntil)}</div>`:""}
+ </article>`;
+}
+function renderMembersList(){
+ const box=$("#membersBody");if(!box||!membersData)return;
+ const q=membersQ.trim().toLowerCase();
+ const indexed=membersData.map((m,idx)=>({m,idx}));
+ const filtered=indexed.filter(({m})=>
+  (!membersRole||m.role===membersRole)&&
+  (!q||[m.name,m.team,m.server,m.role,m.battletag].join(" ").toLowerCase().includes(q)));
+ const flash=filtered.filter(({m})=>m.flashUntil>Date.now());
+ clearTimeout(membersTimer);
+ const nextExpiry=Math.min(...membersData.map(m=>m.flashUntil).filter(t=>t>Date.now()),Infinity);
+ if(Number.isFinite(nextExpiry))
+  membersTimer=setTimeout(()=>{if(tab==="miembros")renderMembersList()},
+   Math.min(60000,Math.max(1000,nextExpiry-Date.now()+500)));
+ box.innerHTML=`
+ <h2>⚡ Buscando dúo ahora (${flash.length})</h2>
+ ${flash.length?`<div class="members-grid">${flash.map(({m,idx})=>memberCard(m,idx)).join("")}</div>`
+  :'<div class="card"><p class="mut">Nadie tiene el Flash activo en este momento. Actívalo en Buscar dúo y saldrás aquí arriba dos horas.</p><button class="btn green" onclick="go(\'duo\')">Ir a Buscar dúo</button></div>'}
+ <h2>👥 Todos los miembros (${filtered.length}${filtered.length!==membersData.length?" de "+membersData.length:""})</h2>
+ ${filtered.length?`<div class="members-grid">${filtered.map(({m,idx})=>memberCard(m,idx)).join("")}</div>`
+  :'<div class="card"><p class="mut">No hay miembros así todavía. Prueba con otro nombre o rol.</p></div>'}
+ <p class="small" style="margin-top:12px">La lista sale de la gente que ha iniciado sesión con Twitch o Battle.net y ha guardado su perfil. No se muestra quién está conectado.</p>`;
+}
+function openPublicProfileByIndex(idx){
+ const m=membersData?.[idx];if(m)openPublicProfile(m);
+}
+async function openPublicProfileByName(name,fallback){
+ const wanted=String(name||"").toLowerCase();
+ const find=()=>membersData?.find(m=>memberAliases(m).includes(wanted));
+ let m=find();
+ if(!m){
+  const hadCache=!!membersData;
+  if(!membersData)modal(`<h2>👤 ${esc(name)}</h2><p class="mut">Cargando su tarjeta…</p>
+   <div class="row"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+  try{await fetchMembers();m=find()}catch(e){/* se usa la tarjeta local de abajo */}
+  if(!hadCache&&!$("#modal").classList.contains("on"))return;
+ }
+ if(m){openPublicProfile(m);return}
+ if(S.profile&&S.profile.name===name){openPublicProfile(localMember());return}
+ openPublicProfile({name,rank:fallback?.rank||"Sin rango",role:fallback?.role||"",
+  server:fallback?.server||"",team:fallback?.team||"",heroes:[],badges:[],
+  instagram:"",twitch:"",discord:"",battletag:"",winsSolo:null,winsTeam:null,avatar:""});
+}
+function cleanSocialHandle(v){
+ const h=String(v||"").replace(/^https?:\/\/(www\.)?(instagram\.com|twitch\.tv)\//i,"")
+  .split(/[/?#\s]/)[0].replace(/^@+/,"");
+ return /^[A-Za-z0-9._-]{1,40}$/.test(h)?h:"";
+}
+function openPublicProfile(m){
+ if(!m)return;
+ const isMe=!!S.profile&&memberAliases(m).includes(S.profile.name.toLowerCase());
+ const bt=/^[^#\s]{2,30}#\d{3,10}$/.test(m.battletag||"")?m.battletag:"";
+ const btUrl=bt?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(bt.replace("#","-"))}/`:null;
+ const ig=cleanSocialHandle(m.instagram),tw=cleanSocialHandle(m.twitch);
+ const heroes=(m.heroes||[]).slice(0,12);
+ const gotBadges=(m.badges||[]).filter(b=>b?.name);
+ const av=m.avatar?`<img class="member-av big" src="${esc(m.avatar)}" alt="">`
+  :`<span class="hex" style="width:76px;height:76px;font-size:34px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+ modal(`<div class="member-profile">
+  <div class="member-head">${av}
+   <div style="flex:1;min-width:0">
+    <h2 style="margin:0">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Administrador</span>':""}</h2>
+    <p class="mut" style="margin:6px 0">${rankImg(m.rank)} <b>${esc(m.rank||"Sin rango")}</b>
+     ${m.role?" · "+esc(m.role):""}${m.server?" · "+esc(m.server):""}</p>
+    <p class="small" style="margin:0">${m.team?"🛡️ Equipo: <b>"+esc(m.team)+"</b>":"Sin equipo"}
+     ${m.flashUntil>Date.now()?` · <span style="color:#2fd6a3;font-weight:800">⚡ Flash activo (${hms(m.flashUntil)})</span>`:""}</p>
+   </div>
+  </div>
+  ${heroes.length?`<h3>Héroes principales</h3><div class="chiprow">${heroes.map(n=>{
+    const hh=HEROES.find(x=>x.name.toLowerCase()===String(n).toLowerCase());
+    return `<span class="schip">${hh?`<img src="assets/heroes/${hh.id}.png" alt="">`:""}${esc(n)}</span>`}).join("")}</div>`:""}
+  ${m.winsSolo!==null&&m.winsSolo!==undefined?`<p class="mut">🏆 Victorias: <b>${m.winsSolo||0}</b> individuales · <b>${m.winsTeam||0}</b> con equipo</p>`:""}
+  ${gotBadges.length?`<h3>🏅 Insignias (${gotBadges.length})</h3>
+   <div class="ach" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
+   ${gotBadges.map(b=>`<div class="got"><div class="ic">${esc(b.icon||"🏅")}</div>
+    ${b.level?`<div class="lvl lvl-${esc(String(b.level).toLowerCase())}">${esc(b.level)}</div>`:""}
+    <b style="font-size:13px">${esc(b.name)}</b></div>`).join("")}</div>`:""}
+  ${(ig||tw||m.discord)?`<h3>Redes</h3><div class="socials member-socials">
+   ${ig?`<a class="soc-ig" href="https://www.instagram.com/${ig}" target="_blank" rel="noopener">${SOC_IG} @${esc(ig)}</a>`:""}
+   ${tw?`<a class="soc-tw" href="https://www.twitch.tv/${tw}" target="_blank" rel="noopener">${SOC_TW} ${esc(tw)}</a>`:""}
+   ${m.discord?`<span class="soc-dc member-discord">${SOC_DC} ${esc(m.discord)}</span>`:""}
+  </div>`:""}
+  ${btUrl?`<h3>Battle.net</h3>
+   <p class="mut">BattleTag: <a href="${btUrl}" target="_blank" rel="noopener"><b>${esc(bt)}</b></a><br>
+   <span class="small">Pulsa el BattleTag para ver sus estadísticas en la página oficial de Blizzard.
+   Solo se ven si su perfil de carrera está en público (Opciones &gt; Social &gt; Perfil de carrera).</span></p>`:""}
+  <div class="row" style="margin-top:18px">
+   ${isMe?'<button class="btn" onclick="openProfile()">Editar mi perfil</button>'
+     :S.profile?`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}')">💬 Escribirle</button>`:""}
+   <button class="btn ghost" onclick="closeModal();go('duo')">Buscar dúo</button>
+   <button class="btn ghost" onclick="closeModal()">Cerrar</button>
+  </div>
+ </div>`);
+}
 
 /* ---------------- INFO ---------------- */
 VIEWS.info=function(){

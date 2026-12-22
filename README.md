@@ -330,3 +330,32 @@ del panel de administrador.
 
 La gente que ya tenía sesión iniciada se registra sola la próxima vez que
 entre en la página, sin hacer nada.
+
+
+## Miembros y perfil público (22 dic 2026)
+
+Pestaña **👥 Miembros**, entre Buscar dúo e Info. Arriba sale la gente con
+el **Flash de Buscar dúo activo** y debajo el listado de todos los
+registrados, con buscador y filtro por rol. Cada tarjeta lleva avatar,
+nombre, rango con medalla, rol, servidor y equipo. En Miembros **no** se
+ve quién está conectado ni la última conexión: eso sigue siendo solo del
+panel de administrador (y el punto verde/rojo de Mensajes).
+
+Al pulsar un nombre en **Equipos**, **Mi equipo** o **Miembros** se abre
+su tarjeta de la página: rango, rol, servidor, héroes principales,
+equipo, victorias, insignias, redes sociales y Discord. Dentro, el
+**BattleTag es pulsable** y lleva a sus estadísticas en la página oficial
+de Blizzard (`overwatch.blizzard.com/es-es/career/Nombre-1234/`); solo se
+ven si esa persona tiene el perfil de carrera en público.
+
+Cómo funciona: el perfil público se guarda en la misma base de datos D1
+(tabla `users`, columnas nuevas que se añaden solas, sin SQL manual).
+`POST /api/profile` sincroniza el perfil de quien tiene sesión al guardar
+su perfil, su tarjeta de dúo, su equipo o al activar/desactivar el Flash.
+`GET /api/members` devuelve solo datos públicos, sin última conexión.
+La gente registrada antes de este cambio aparece con su nombre/avatar y
+completa rango, rol y demás la próxima vez que entre y guarde su perfil.
+
+Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
+`style.css`, `index.html` y `README.md`, sustituyendo. No hay que crear
+nada nuevo en Cloudflare ni tocar claves.

@@ -17,7 +17,14 @@
    web sigue funcionando y el panel avisa de que falta conectar D1.
    POST /api/presence/status {names:[...]} es para Mensajes: devuelve
    SOLO si cada nombre pedido está en línea (true/false), sin lista
-   completa, sin última conexión y sin datos de cuenta. */
+   completa, sin última conexión y sin datos de cuenta.
+   Miembros (22 dic 2026): el perfil público (nombre, rango, rol,
+   servidor, equipo, héroes, redes, Discord, BattleTag, victorias,
+   insignias y Flash de Buscar dúo) se sincroniza a D1 con
+   POST /api/profile (solo con sesión, cada uno el suyo) y se lista
+   con GET /api/members. Ese listado NO lleva última conexión ni
+   estado en línea: eso sigue siendo solo del panel de administrador
+   y del punto de Mensajes. */
 const SESSION_COOKIE = "mp_session";
 const STATE_COOKIE = "mp_oauth_state";
 const SESSION_DAYS = 30;
@@ -162,21 +169,49 @@ function isAdmin(env, user) {
 /* ---------- D1: registro de usuarios + presencia ---------- */
 const ONLINE_MS = 2 * 60 * 1000;
 let dbReady = null;
+/* Columnas del perfil público de Miembros. Se añaden solas a la tabla
+   users que ya existe en producción (migración sin SQL manual). */
+const PROFILE_COLUMNS = {
+  profile_name: "TEXT NOT NULL DEFAULT ''",
+  rank: "TEXT NOT NULL DEFAULT ''",
+  role: "TEXT NOT NULL DEFAULT ''",
+  server: "TEXT NOT NULL DEFAULT ''",
+  team: "TEXT NOT NULL DEFAULT ''",
+  heroes: "TEXT NOT NULL DEFAULT '[]'",
+  instagram: "TEXT NOT NULL DEFAULT ''",
+  twitch_social: "TEXT NOT NULL DEFAULT ''",
+  discord: "TEXT NOT NULL DEFAULT ''",
+  profile_battletag: "TEXT NOT NULL DEFAULT ''",
+  wins_solo: "INTEGER NOT NULL DEFAULT 0",
+  wins_team: "INTEGER NOT NULL DEFAULT 0",
+  badges: "TEXT NOT NULL DEFAULT '[]'",
+  flash_until: "INTEGER NOT NULL DEFAULT 0",
+  profile_updated: "INTEGER NOT NULL DEFAULT 0",
+};
 async function getDb(env) {
   if (!env.DB) return null;
   if (!dbReady) {
-    dbReady = env.DB.prepare(
-      `CREATE TABLE IF NOT EXISTS users (
-         provider TEXT NOT NULL,
-         provider_id TEXT NOT NULL,
-         login TEXT NOT NULL DEFAULT '',
-         display_name TEXT NOT NULL DEFAULT '',
-         battletag TEXT NOT NULL DEFAULT '',
-         avatar TEXT NOT NULL DEFAULT '',
-         created_at INTEGER NOT NULL,
-         last_seen INTEGER NOT NULL,
-         PRIMARY KEY (provider, provider_id)
-       )`).run().then(() => true).catch(() => { dbReady = null; return false; });
+    dbReady = (async () => {
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS users (
+           provider TEXT NOT NULL,
+           provider_id TEXT NOT NULL,
+           login TEXT NOT NULL DEFAULT '',
+           display_name TEXT NOT NULL DEFAULT '',
+           battletag TEXT NOT NULL DEFAULT '',
+           avatar TEXT NOT NULL DEFAULT '',
+           created_at INTEGER NOT NULL,
+           last_seen INTEGER NOT NULL,
+           PRIMARY KEY (provider, provider_id)
+         )`).run();
+      const info = await env.DB.prepare("PRAGMA table_info(users)").all();
+      const have = new Set((info.results || []).map((r) => r.name));
+      for (const [col, def] of Object.entries(PROFILE_COLUMNS)) {
+        if (!have.has(col))
+          await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} ${def}`).run();
+      }
+      return true;
+    })().catch(() => { dbReady = null; return false; });
   }
   return (await dbReady) ? env.DB : null;
 }
@@ -258,6 +293,124 @@ async function presenceStatus(env, request) {
   } catch { /* sin D1 o error: todos desconectados, no se rompe Mensajes */ }
   return json({ ok: true, online });
 }
+
+/* ---------- Miembros: perfil público en D1 ---------- */
+const RANKS_OK = ["Sin rango", "Bronce", "Plata", "Oro", "Platino", "Diamante",
+  "Esmeralda", "Maestro", "Gran Maestro", "Campeón", "Top 500"];
+const ROLES_OK = ["Tanque", "DPS", "Support"];
+const SERVERS_OK = ["Europa", "Latinoamérica", "Norteamérica", "Asia"];
+function cleanText(v, max) {
+  return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+}
+function cleanHandle(v) {
+  // Acepta "@usuario", "usuario" o la URL del perfil; guarda solo el usuario.
+  let h = cleanText(v, 200);
+  h = h.replace(/^https?:\/\/(www\.)?(instagram\.com|twitch\.tv)\//i, "");
+  h = h.split(/[/?#\s]/)[0].replace(/^@+/, "");
+  return /^[A-Za-z0-9._-]{1,40}$/.test(h) ? h : "";
+}
+function cleanBattletag(v) {
+  const bt = cleanText(v, 60);
+  return /^[^#\s]{2,30}#\d{3,10}$/.test(bt) ? bt : "";
+}
+function cleanCount(v) {
+  const n = Math.floor(Number(v) || 0);
+  return Math.min(1000000, Math.max(0, n));
+}
+function cleanHeroes(v) {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.map((h) => cleanText(h, 40)).filter(Boolean))].slice(0, 55);
+}
+function cleanBadges(v) {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 21).map((b) => ({
+    name: cleanText(b?.name, 40),
+    icon: cleanText(b?.icon, 8),
+    level: ["Bronce", "Plata", "Oro"].includes(b?.level) ? b.level : "",
+  })).filter((b) => b.name);
+}
+async function syncProfile(env, request) {
+  const user = await readSession(env, request);
+  if (!user) return json({ ok: false, error: "sin_sesion" }, 401);
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: "json_invalido" }, 400); }
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  try { await registerUser(env, user); } catch { /* la fila puede existir ya */ }
+  const now = Date.now();
+  // El BattleTag de quien entra con Battle.net manda el de su cuenta;
+  // el de Twitch es el que escribe en su perfil.
+  const battletag = user.provider === "battlenet"
+    ? cleanBattletag(user.battletag)
+    : cleanBattletag(body?.battletag);
+  const flashUntil = Math.min(now + 2 * 3600e3 + 60000,
+    Math.max(0, Math.floor(Number(body?.flashUntil) || 0)));
+  await db.prepare(
+    `UPDATE users SET profile_name = ?, rank = ?, role = ?, server = ?,
+       team = ?, heroes = ?, instagram = ?, twitch_social = ?, discord = ?,
+       profile_battletag = ?, wins_solo = ?, wins_team = ?, badges = ?,
+       flash_until = ?, profile_updated = ?, last_seen = ?
+     WHERE provider = ? AND provider_id = ?`)
+    .bind(
+      cleanText(body?.name, 60) || user.displayName || user.login || "",
+      RANKS_OK.includes(body?.rank) ? body.rank : "Sin rango",
+      ROLES_OK.includes(body?.role) ? body.role : "",
+      SERVERS_OK.includes(body?.server) ? body.server : "",
+      cleanText(body?.team, 80),
+      JSON.stringify(cleanHeroes(body?.heroes)),
+      cleanHandle(body?.instagram),
+      cleanHandle(body?.twitch) ||
+        (user.provider === "twitch" ? cleanHandle(user.login) : ""),
+      cleanText(body?.discord, 60).replace(/^@+/, ""),
+      battletag,
+      cleanCount(body?.winsSolo),
+      cleanCount(body?.winsTeam),
+      JSON.stringify(cleanBadges(body?.badges)),
+      flashUntil > now ? flashUntil : 0,
+      now, now,
+      user.provider, String(user.id)).run();
+  return json({ ok: true });
+}
+function parseJsonArray(v) {
+  try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; }
+  catch { return []; }
+}
+async function members(env) {
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  const now = Date.now();
+  // Sin last_seen ni created_at: en Miembros no se ve quién está conectado.
+  const { results } = await db.prepare(
+    `SELECT provider, login, display_name, battletag, avatar, profile_name,
+            rank, role, server, team, heroes, instagram, twitch_social,
+            discord, profile_battletag, wins_solo, wins_team, badges,
+            flash_until
+     FROM users ORDER BY lower(COALESCE(NULLIF(profile_name, ''), display_name)) ASC
+     LIMIT 1000`).all();
+  const list = (results || []).map((r) => ({
+    name: r.profile_name || r.display_name || r.login ||
+      String(r.battletag || "").split("#")[0] || "Jugador",
+    login: r.provider === "twitch" ? r.login : "",
+    avatar: r.avatar || "",
+    rank: r.rank || "Sin rango",
+    role: r.role || "",
+    server: r.server || "",
+    team: r.team || "",
+    heroes: parseJsonArray(r.heroes),
+    instagram: r.instagram || "",
+    twitch: r.twitch_social || (r.provider === "twitch" ? r.login : ""),
+    discord: r.discord || "",
+    battletag: r.profile_battletag || r.battletag || "",
+    winsSolo: r.wins_solo || 0,
+    winsTeam: r.wins_team || 0,
+    badges: parseJsonArray(r.badges),
+    flashUntil: r.flash_until > now ? r.flash_until : 0,
+    isAdmin: isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
+  }));
+  return json({ ok: true, members: list, now });
+}
+
 async function adminPanel(env, request) {
   const user = await readSession(env, request);
   if (!user || !isAdmin(env, user))
@@ -410,6 +563,8 @@ export default {
     if (path === "/api/presence" && request.method === "POST") return presence(env, request, false);
     if (path === "/api/presence/offline" && request.method === "POST") return presence(env, request, true);
     if (path === "/api/presence/status" && request.method === "POST") return presenceStatus(env, request);
+    if (path === "/api/profile" && request.method === "POST") return syncProfile(env, request);
+    if (path === "/api/members" && request.method === "GET") return members(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");

@@ -30,7 +30,14 @@
    users). Desde Mi perfil, /auth/link/twitch o /auth/link/battlenet
    vincula la otra cuenta a la sesión actual; si ya existía como
    miembro duplicado, sus datos se fusionan y el duplicado se borra.
-   Entrar después con cualquiera de las dos va a la misma cuenta. */
+   Entrar después con cualquiera de las dos va a la misma cuenta.
+   Mensajería real (22 dic 2026): privados 1a1 y chat general en D1
+   (tablas private_messages y chat_messages, se crean solas).
+   Escribir exige sesión Twitch/Battle.net; leer el chat general es
+   público. Enlaces e insultos salen con asteriscos también en el
+   servidor. Borrar: el autor o el administrador. Los privados solo
+   los ven emisor y destinatario (el admin solo puede borrar por id,
+   no listar conversaciones ajenas). */
 const SESSION_COOKIE = "mp_session";
 const STATE_COOKIE = "mp_oauth_state";
 const LINK_COOKIE = "mp_link";
@@ -278,6 +285,41 @@ async function getDb(env) {
             login, battletag, display_name, avatar)
          SELECT provider, provider_id, provider, provider_id,
                 login, battletag, display_name, avatar FROM users`).run();
+      /* Mensajería compartida: privados 1a1 entre cuentas canónicas
+         y chat general. Se crean solas, sin SQL manual. */
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS private_messages (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           sender_provider TEXT NOT NULL,
+           sender_id TEXT NOT NULL,
+           recipient_provider TEXT NOT NULL,
+           recipient_id TEXT NOT NULL,
+           body TEXT NOT NULL,
+           created_at INTEGER NOT NULL,
+           read_at INTEGER
+         )`).run();
+      await env.DB.prepare(
+        `CREATE INDEX IF NOT EXISTS idx_pm_recipient
+           ON private_messages (recipient_provider, recipient_id, read_at, created_at)`).run();
+      await env.DB.prepare(
+        `CREATE INDEX IF NOT EXISTS idx_pm_sender
+           ON private_messages (sender_provider, sender_id, created_at)`).run();
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS chat_messages (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           author_provider TEXT NOT NULL,
+           author_id TEXT NOT NULL,
+           author_name TEXT NOT NULL DEFAULT '',
+           author_rank TEXT NOT NULL DEFAULT '',
+           author_role TEXT NOT NULL DEFAULT '',
+           author_avatar TEXT NOT NULL DEFAULT '',
+           author_admin INTEGER NOT NULL DEFAULT 0,
+           body TEXT NOT NULL,
+           created_at INTEGER NOT NULL
+         )`).run();
+      await env.DB.prepare(
+        `CREATE INDEX IF NOT EXISTS idx_chat_created
+           ON chat_messages (created_at)`).run();
       return true;
     })().catch(() => { dbReady = null; return false; });
   }
@@ -470,6 +512,19 @@ async function mergeAccounts(db, a, b) {
   await db.prepare(
     `UPDATE identities SET account_provider = ?, account_provider_id = ?
      WHERE account_provider = ? AND account_provider_id = ?`)
+    .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
+  // Los mensajes del duplicado pasan a la cuenta que queda.
+  await db.prepare(
+    `UPDATE private_messages SET sender_provider = ?, sender_id = ?
+     WHERE sender_provider = ? AND sender_id = ?`)
+    .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
+  await db.prepare(
+    `UPDATE private_messages SET recipient_provider = ?, recipient_id = ?
+     WHERE recipient_provider = ? AND recipient_id = ?`)
+    .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
+  await db.prepare(
+    `UPDATE chat_messages SET author_provider = ?, author_id = ?
+     WHERE author_provider = ? AND author_id = ?`)
     .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
   await db.prepare(
     "DELETE FROM users WHERE provider = ? AND provider_id = ?")
@@ -716,12 +771,14 @@ async function members(env) {
     if (!byAccount.has(key)) byAccount.set(key, { row: r, identities: [] });
     if (r.i_provider) byAccount.get(key).identities.push(r);
   }
-  const list = [...byAccount.values()].slice(0, 1000).map(({ row: r, identities }) => {
+  const list = await Promise.all([...byAccount.values()].slice(0, 1000).map(async ({ row: r, identities }) => {
     const twIdent = identities.find((i) => i.i_provider === "twitch");
     const bnIdent = identities.find((i) => i.i_provider === "battlenet");
     const providers = [...new Set(identities.map((i) => i.i_provider))];
     if (!providers.length) providers.push(r.provider);
     return {
+      // Clave opaca para escribirle un privado sin exponer su id de cuenta.
+      key: await memberKey(env, r.provider, r.provider_id),
       name: r.profile_name || r.display_name || r.login ||
         String(r.battletag || "").split("#")[0] || "Jugador",
       login: twIdent?.i_login || (r.provider === "twitch" ? r.login : ""),
@@ -753,8 +810,299 @@ async function members(env) {
         ? identities.some((i) => identityIsAdmin(env, i.i_provider, i.i_login, i.i_battletag))
         : isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
     };
-  });
+  }));
   return json({ ok: true, members: list, now });
+}
+
+/* ---------- Mensajería real: privados 1a1 + chat general ----------
+   Todo en D1, entre cuentas canónicas (Twitch y Battle.net
+   vinculados son la misma persona). Escribir exige sesión. */
+async function memberKey(env, provider, id) {
+  if (!env.SESSION_SECRET) return "";
+  const sig = b64url(await hmac(env.SESSION_SECRET,
+    "member:" + provider + ":" + String(id)));
+  return sig.slice(0, 32);
+}
+/* Filtro como el de siempre, también en servidor: enlaces e
+   insultos salen con asteriscos aunque se salten la web. */
+function censorText(text) {
+  return String(text || "")
+    .replace(/https?:\/\/\S+/gi, "***")
+    .replace(/\bwww\.\S+/gi, "***")
+    .replace(/\b(mierda|puta|puto|cabr[oó]n|gilipollas|imb[eé]cil|idiota|joder|co[ñn]o)\b/gi,
+      (m) => "*".repeat(m.length));
+}
+function cleanMessageBody(v, max) {
+  return censorText(String(v ?? "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim().slice(0, max));
+}
+/* Sesión obligatoria + cuenta canónica + fila de users. */
+async function requireAccount(env, request) {
+  const sessionUser = await readSession(env, request);
+  if (!sessionUser) return { error: json({ ok: false, error: "sin_sesion" }, 401) };
+  const db = await getDb(env);
+  if (!db) return { error: json({ ok: false, error: "db_no_conectada" }, 503) };
+  let account = { provider: sessionUser.provider, id: String(sessionUser.id) };
+  try { account = await registerUser(env, sessionUser) || account; } catch { /* fila puede existir */ }
+  const resolved = await resolveUser(env, sessionUser);
+  const row = await db.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_id = ?")
+    .bind(account.provider, String(account.id)).first();
+  return { db, user: resolved, account, row };
+}
+function publicNameOf(row, fallback) {
+  return (row && (row.profile_name || row.display_name || row.login ||
+    String(row.battletag || "").split("#")[0])) || fallback || "Jugador";
+}
+/* Destinatario por clave opaca (desde Miembros) o por nombre exacto
+   (nombre de perfil, login de Twitch o BattleTag, con o sin #). */
+async function resolveRecipient(env, db, key, name) {
+  if (key) {
+    const { results } = await db.prepare(
+      "SELECT provider, provider_id FROM users LIMIT 2000").all();
+    for (const r of results || []) {
+      if (timingSafeEqual(await memberKey(env, r.provider, r.provider_id),
+          String(key).slice(0, 64)))
+        return { provider: r.provider, id: String(r.provider_id) };
+    }
+    return null;
+  }
+  const wanted = cleanText(name, 80).toLowerCase();
+  if (!wanted) return null;
+  const { results } = await db.prepare(
+    `SELECT u.provider, u.provider_id
+     FROM users u
+     LEFT JOIN identities i
+       ON i.account_provider = u.provider
+      AND i.account_provider_id = u.provider_id
+     WHERE lower(u.profile_name) = ? OR lower(u.display_name) = ?
+        OR lower(u.login) = ? OR lower(u.battletag) = ?
+        OR lower(CASE WHEN instr(u.battletag, '#') > 0
+                      THEN substr(u.battletag, 1, instr(u.battletag, '#') - 1)
+                      ELSE u.battletag END) = ?
+        OR lower(i.login) = ? OR lower(i.display_name) = ?
+        OR lower(i.battletag) = ?
+        OR lower(CASE WHEN instr(i.battletag, '#') > 0
+                      THEN substr(i.battletag, 1, instr(i.battletag, '#') - 1)
+                      ELSE i.battletag END) = ?`)
+    .bind(wanted, wanted, wanted, wanted, wanted,
+          wanted, wanted, wanted, wanted).all();
+  const accounts = [...new Map((results || []).map((r) =>
+    [r.provider + ":" + r.provider_id,
+     { provider: r.provider, id: String(r.provider_id) }])).values()];
+  if (accounts.length === 1) return accounts[0];
+  if (accounts.length > 1) return { ambiguous: true };
+  return null;
+}
+async function otherInfo(env, db, account) {
+  const row = await db.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_id = ?")
+    .bind(account.provider, String(account.id)).first();
+  return {
+    key: await memberKey(env, account.provider, account.id),
+    name: publicNameOf(row),
+    avatar: row?.avatar || "",
+    rank: row?.rank || "Sin rango",
+    role: row?.role || "",
+    online: !!row && Date.now() - row.last_seen <= ONLINE_MS,
+  };
+}
+async function tooFast(db, table, providerCol, idCol, account) {
+  const last = await db.prepare(
+    `SELECT MAX(created_at) AS at FROM ${table}
+     WHERE ${providerCol} = ? AND ${idCol} = ?`)
+    .bind(account.provider, String(account.id)).first();
+  return !!last?.at && Date.now() - last.at < 700;
+}
+
+async function listConversations(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account } = auth;
+  const { results } = await db.prepare(
+    `SELECT * FROM private_messages
+     WHERE (sender_provider = ? AND sender_id = ?)
+        OR (recipient_provider = ? AND recipient_id = ?)
+     ORDER BY created_at DESC, id DESC LIMIT 1000`)
+    .bind(account.provider, String(account.id),
+          account.provider, String(account.id)).all();
+  const byOther = new Map();
+  let unread = 0;
+  for (const m of results || []) {
+    const mine = m.sender_provider === account.provider &&
+      String(m.sender_id) === String(account.id);
+    const other = mine
+      ? { provider: m.recipient_provider, id: String(m.recipient_id) }
+      : { provider: m.sender_provider, id: String(m.sender_id) };
+    const k = other.provider + ":" + other.id;
+    if (!mine && !m.read_at) unread++;
+    if (!byOther.has(k))
+      byOther.set(k, { other, lastText: m.body, lastAt: m.created_at,
+        lastFromMe: mine, unread: 0 });
+    if (!mine && !m.read_at) byOther.get(k).unread++;
+  }
+  const conversations = [];
+  for (const c of [...byOther.values()].slice(0, 100)) {
+    const info = await otherInfo(env, db, c.other);
+    conversations.push({ ...info, lastText: c.lastText, lastAt: c.lastAt,
+      lastFromMe: c.lastFromMe, unread: c.unread });
+  }
+  return json({ ok: true, conversations, unread, now: Date.now() });
+}
+
+async function getThread(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account } = auth;
+  const url = new URL(request.url);
+  const other = await resolveRecipient(env, db,
+    url.searchParams.get("key") || "", url.searchParams.get("name") || "");
+  if (!other) return json({ ok: false, error: "no_registrado" }, 404);
+  if (other.ambiguous) return json({ ok: false, error: "ambiguo" }, 409);
+  if (other.provider === account.provider && other.id === String(account.id))
+    return json({ ok: false, error: "contigo_mismo" }, 400);
+  const now = Date.now();
+  await db.prepare(
+    `UPDATE private_messages SET read_at = ?
+     WHERE sender_provider = ? AND sender_id = ?
+       AND recipient_provider = ? AND recipient_id = ? AND read_at IS NULL`)
+    .bind(now, other.provider, other.id, account.provider, String(account.id)).run();
+  const { results } = await db.prepare(
+    `SELECT * FROM private_messages
+     WHERE (sender_provider = ? AND sender_id = ?
+            AND recipient_provider = ? AND recipient_id = ?)
+        OR (sender_provider = ? AND sender_id = ?
+            AND recipient_provider = ? AND recipient_id = ?)
+     ORDER BY created_at DESC, id DESC LIMIT 200`)
+    .bind(account.provider, String(account.id), other.provider, other.id,
+          other.provider, other.id, account.provider, String(account.id)).all();
+  const messages = (results || []).reverse().map((m) => ({
+    id: m.id,
+    fromMe: m.sender_provider === account.provider &&
+      String(m.sender_id) === String(account.id),
+    text: m.body, at: m.created_at, read: !!m.read_at,
+  }));
+  return json({ ok: true, other: await otherInfo(env, db, other),
+    messages, now });
+}
+
+async function sendPrivateMessage(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account } = auth;
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: "json_invalido" }, 400); }
+  const text = cleanMessageBody(body?.text, 500);
+  if (!text) return json({ ok: false, error: "vacio" }, 400);
+  const other = await resolveRecipient(env, db,
+    cleanText(body?.toKey, 64), body?.to);
+  if (!other) return json({ ok: false, error: "no_registrado" }, 404);
+  if (other.ambiguous) return json({ ok: false, error: "ambiguo" }, 409);
+  if (other.provider === account.provider && other.id === String(account.id))
+    return json({ ok: false, error: "contigo_mismo" }, 400);
+  if (await tooFast(db, "private_messages", "sender_provider", "sender_id", account))
+    return json({ ok: false, error: "demasiado_rapido" }, 429);
+  const now = Date.now();
+  const info = await db.prepare(
+    `INSERT INTO private_messages
+       (sender_provider, sender_id, recipient_provider, recipient_id, body, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(account.provider, String(account.id), other.provider, other.id,
+      text, now).run();
+  return json({ ok: true, message: { id: info.meta?.last_row_id || null,
+    fromMe: true, text, at: now, read: false },
+    other: await otherInfo(env, db, other) });
+}
+
+async function deletePrivateMessage(env, request, id) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account, user } = auth;
+  const m = await db.prepare(
+    "SELECT * FROM private_messages WHERE id = ?").bind(id).first();
+  if (!m) return json({ ok: false, error: "no_encontrado" }, 404);
+  const mine = m.sender_provider === account.provider &&
+    String(m.sender_id) === String(account.id);
+  if (!mine && !isAdmin(env, user))
+    return json({ ok: false, error: "solo_autor_o_admin" }, 403);
+  await db.prepare("DELETE FROM private_messages WHERE id = ?").bind(id).run();
+  return json({ ok: true });
+}
+
+async function unreadCount(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const row = await auth.db.prepare(
+    `SELECT COUNT(*) AS n FROM private_messages
+     WHERE recipient_provider = ? AND recipient_id = ? AND read_at IS NULL`)
+    .bind(auth.account.provider, String(auth.account.id)).first();
+  return json({ ok: true, unread: row?.n || 0 });
+}
+
+async function listChat(env, request) {
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  const sessionUser = await readSession(env, request);
+  let me = null, admin = false;
+  if (sessionUser) {
+    const resolved = await resolveUser(env, sessionUser);
+    me = resolved.account; admin = isAdmin(env, resolved);
+  }
+  const { results } = await db.prepare(
+    `SELECT * FROM chat_messages ORDER BY created_at DESC, id DESC LIMIT 100`)
+    .all();
+  const messages = (results || []).reverse().map((m) => ({
+    id: m.id, name: m.author_name || "Jugador", rank: m.author_rank || "",
+    role: m.author_role || "", avatar: m.author_avatar || "",
+    isAdmin: !!m.author_admin, text: m.body, at: m.created_at,
+    mine: !!me && m.author_provider === me.provider &&
+      String(m.author_id) === String(me.id),
+  }));
+  return json({ ok: true, messages, isAdmin: admin, now: Date.now() });
+}
+
+async function sendChatMessage(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account, user, row } = auth;
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: "json_invalido" }, 400); }
+  const text = cleanMessageBody(body?.text, 300);
+  if (!text) return json({ ok: false, error: "vacio" }, 400);
+  if (await tooFast(db, "chat_messages", "author_provider", "author_id", account))
+    return json({ ok: false, error: "demasiado_rapido" }, 429);
+  const now = Date.now();
+  const name = publicNameOf(row, user.displayName || user.login);
+  const info = await db.prepare(
+    `INSERT INTO chat_messages
+       (author_provider, author_id, author_name, author_rank, author_role,
+        author_avatar, author_admin, body, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(account.provider, String(account.id), name,
+      row?.rank || "Sin rango", row?.role || "", row?.avatar || user.avatar || "",
+      isAdmin(env, user) ? 1 : 0, text, now).run();
+  return json({ ok: true, message: { id: info.meta?.last_row_id || null,
+    name, rank: row?.rank || "Sin rango", role: row?.role || "",
+    avatar: row?.avatar || user.avatar || "", isAdmin: isAdmin(env, user),
+    text, at: now, mine: true } });
+}
+
+async function deleteChatMessage(env, request, id) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const { db, account, user } = auth;
+  const m = await db.prepare(
+    "SELECT * FROM chat_messages WHERE id = ?").bind(id).first();
+  if (!m) return json({ ok: false, error: "no_encontrado" }, 404);
+  const mine = m.author_provider === account.provider &&
+    String(m.author_id) === String(account.id);
+  if (!mine && !isAdmin(env, user))
+    return json({ ok: false, error: "solo_autor_o_admin" }, 403);
+  await db.prepare("DELETE FROM chat_messages WHERE id = ?").bind(id).run();
+  return json({ ok: true });
 }
 
 async function adminPanel(env, request) {
@@ -975,6 +1323,16 @@ export default {
     if (path === "/api/presence/status" && request.method === "POST") return presenceStatus(env, request);
     if (path === "/api/profile" && request.method === "POST") return syncProfile(env, request);
     if (path === "/api/members" && request.method === "GET") return members(env);
+    if (path === "/api/messages" && request.method === "GET") return listConversations(env, request);
+    if (path === "/api/messages" && request.method === "POST") return sendPrivateMessage(env, request);
+    if (path === "/api/messages/thread" && request.method === "GET") return getThread(env, request);
+    if (path === "/api/messages/unread" && request.method === "GET") return unreadCount(env, request);
+    if (path.startsWith("/api/messages/") && request.method === "DELETE")
+      return deletePrivateMessage(env, request, Number(path.split("/").pop()) || 0);
+    if (path === "/api/chat" && request.method === "GET") return listChat(env, request);
+    if (path === "/api/chat" && request.method === "POST") return sendChatMessage(env, request);
+    if (path.startsWith("/api/chat/") && request.method === "DELETE")
+      return deleteChatMessage(env, request, Number(path.split("/").pop()) || 0);
     if (path === "/api/admin/panel") return adminPanel(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");

@@ -1,8 +1,9 @@
 "use strict";
 /* MaykzzzPlay · web pública de la comunidad.
    Réplica del prototipo «Equipos de Overwatch» de Muse.
-   Datos en el navegador (localStorage); el multiusuario real llegará
-   con cuentas + base de datos + login oficial Battle.net/Twitch. */
+   Cuentas Twitch/Battle.net, Miembros, Panel, mensajes privados y
+   chat general ya son reales en D1; el resto (equipos, torneos,
+   tier list, juego, cartas) sigue en el navegador de cada uno. */
 const HEROES=[
 ["ana","Ana","Support","Nanoestimulante"],["anran","Anran","DPS",""],["ashe","Ashe","DPS","B.O.B."],
 ["baptiste","Baptiste","Support","Matriz de amplificación"],["bastion","Bastion","DPS","Configuración: Artillería"],
@@ -171,7 +172,7 @@ async function loadAuth(){
   if(params.get("link_error")){history.replaceState(null,"",location.pathname);
    notify("⚠️ Vinculación no hecha","Inicia sesión primero y vincula la otra cuenta desde Mi perfil.")}
   renderChrome();(VIEWS[tab]||VIEWS.inicio)();return}
- startPresence();
+ startPresence();startUnreadPolling();
  const linkedBt=u.linked?.battlenet?.battletag||u.battletag||"";
  const linkedTw=u.linked?.twitch?.login||(u.provider==="twitch"?(u.login||""):"");
  const isNew=!S.profile;
@@ -255,6 +256,7 @@ function watchPresenceStatus(names){
 }
 async function logoutAuth(){
  clearInterval(presenceTimer);presenceTimer=null;
+ clearInterval(unreadTimer);unreadTimer=null;serverUnread=0;
  try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
  AUTH.user=null;AUTH.isAdmin=false;if(S.profile){delete S.profile.provider;delete S.profile.providerId;delete S.profile.isAdmin}
  save();closeModal();renderChrome();VIEWS[tab]();
@@ -263,7 +265,7 @@ function myTeam(){return S.profile?S.teams.find(t=>t.members.some(m=>m&&m.name==
 function teamCount(t){return t.members.filter(Boolean).length}
 function pendingRequests(){const t=myTeam();return t&&S.profile&&t.captain===S.profile.name?(t.requests||[]).filter(r=>r.status==="pendiente").length:0}
 function unreadNotices(){return S.notices.filter(n=>!n.read).length}
-function unreadMsgs(){return S.messages.filter(m=>!m.read&&m.to===S.profile?.name).length}
+function unreadMsgs(){return serverUnread||0}
 function censor(text){return text.replace(/https?:\/\/\S+/g,"***").replace(/\b(mierda|puta|puto|cabr[oó]n|gilipollas|imb[eé]cil|idiota|joder|co[ñn]o)\b/gi,m=>"*".repeat(m.length))}
 
 /* ---------------- CABECERA + PESTAÑAS + PIE ---------------- */
@@ -757,65 +759,182 @@ VIEWS.miequipo=function(){
   :'<div class="card"><p class="mut">Tu equipo no está apuntado a ningún torneo todavía.</p><button class="btn" onclick="go(\'torneos\')">Ver torneos</button></div>'}`;
 };
 
-/* ---------------- MENSAJES PRIVADOS ---------------- */
+/* ---------------- MENSAJES PRIVADOS (reales, en D1) ----------------
+   Ya no viven en el navegador: se guardan en el servidor y la otra
+   persona los recibe. Escribir exige sesión Twitch/Battle.net. */
+let serverUnread=0,unreadTimer=null,conversationsTimer=null;
+let threadState={name:"",key:"",timer:null};
+async function apiJson(path,opts={}){
+ const r=await fetch(path,{credentials:"same-origin",cache:"no-store",
+  headers:{"content-type":"application/json",accept:"application/json"},...opts});
+ const data=await r.json().catch(()=>null);
+ return{r,data};
+}
+function msgErrorText(data,status){
+ if(status===401||data?.error==="sin_sesion")
+  return "Inicia sesión con Twitch o Battle.net para escribir mensajes.";
+ if(data?.error==="no_registrado")
+  return "Esa persona todavía no está registrada en la página. Tiene que entrar una vez con Twitch o Battle.net para poder recibir mensajes.";
+ if(data?.error==="ambiguo")
+  return "Hay más de una persona con ese nombre. Escríbele desde su tarjeta en Miembros para no equivocarte.";
+ if(data?.error==="contigo_mismo")return "No puedes escribirte a ti mismo.";
+ if(data?.error==="demasiado_rapido")return "Espera un segundo entre mensajes.";
+ if(data?.error==="db_no_conectada")
+  return "Falta conectar la base de datos en Cloudflare para que los mensajes lleguen.";
+ return "No se ha podido enviar. Revisa tu conexión y vuelve a intentarlo.";
+}
+async function refreshUnread(){
+ if(!AUTH.user){serverUnread=0;return}
+ try{
+  const{r,data}=await apiJson("/api/messages/unread");
+  if(r.ok&&data?.ok&&data.unread!==serverUnread){
+   serverUnread=data.unread;renderChrome();
+   if(tab==="mensajes"&&!$("#modal").classList.contains("on"))loadConversations();
+  }
+ }catch(e){/* sin conexión se queda como estaba */}
+}
+function startUnreadPolling(){
+ clearInterval(unreadTimer);refreshUnread();
+ unreadTimer=setInterval(refreshUnread,20000);
+}
 VIEWS.mensajes=function(){
- if(!S.profile){$("#main").innerHTML=`<h1>💬 Mensajes</h1><div class="card">
-  <p class="mut">Crea tu perfil para escribir mensajes privados a la comunidad.</p>
-  <button class="btn" onclick="openProfile()">Iniciar sesión</button></div>`;return}
- const me=S.profile.name,threads={};
- S.messages.forEach(m=>{const other=m.from===me?m.to:m.from;
-  if(m.from!==me&&m.to!==me)return;
-  (threads[other]=threads[other]||[]).push(m)});
- const names=Object.keys(threads).sort((a,b)=>threads[b].at(-1).at-threads[a].at(-1).at);
+ if(!AUTH.user){$("#main").innerHTML=`<h1>💬 Mensajes</h1><div class="card">
+  <p class="mut">Inicia sesión con Twitch o Battle.net para escribir mensajes privados a la comunidad. Los mensajes llegan de verdad a la otra persona.</p>
+  <button class="btn" onclick="openLogin()">Iniciar sesión</button></div>`;return}
  $("#main").innerHTML=`<div class="spread"><h1>💬 Mensajes privados</h1>
  <button class="btn" onclick="newMessage()">+ Nuevo mensaje</button></div>
- <div class="card">${names.length?names.map(n=>{const last=threads[n].at(-1);
-   const un=threads[n].filter(m=>!m.read&&m.to===me).length;
-   return `<div class="msgrow" onclick="openThread('${esc(n).replace(/'/g,"\\'")}')">
-    <span class="hex" style="width:44px;height:44px">${esc(n.trim()[0].toUpperCase())}</span>
-    <span style="flex:1;min-width:0">${presenceDot(n)}<b>${esc(n)}</b><br>
-    <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last.text)}</span></span>
-    ${un?`<span class="tag red">${un} nuevo${un>1?"s":""}</span>`:""}
-    <span class="small">${new Date(last.at).toLocaleDateString("es-ES")}</span></div>`}).join("")
-  :'<p class="mut">Sin conversaciones todavía. Escríbele a un capitán o a tu dúo desde aquí.</p>'}</div>`;
- watchPresenceStatus(names);
+ <div class="card" id="conversationsBody"><p class="mut">Cargando conversaciones…</p></div>`;
+ loadConversations();
+ clearInterval(conversationsTimer);
+ conversationsTimer=setInterval(()=>{
+  if(tab!=="mensajes"){clearInterval(conversationsTimer);conversationsTimer=null;return}
+  if(!$("#modal").classList.contains("on"))loadConversations();
+ },10000);
 };
+async function loadConversations(){
+ const box=$("#conversationsBody");if(!box||!AUTH.user)return;
+ try{
+  const{r,data}=await apiJson("/api/messages");
+  if(!r.ok||!data?.ok)throw new Error(msgErrorText(data,r.status));
+  serverUnread=data.unread||0;renderChrome();
+  const list=data.conversations||[];
+  box.innerHTML=list.length?list.map(c=>{
+   presenceOnline[c.name]=c.online===true;
+   const av=c.avatar?`<img class="msg-av" src="${esc(c.avatar)}" alt="">`
+    :`<span class="hex" style="width:44px;height:44px">${esc((c.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+   return `<div class="msgrow" onclick="openThread('${esc(c.name).replace(/'/g,"\'")}','${esc(c.key||"")}')">
+    ${av}
+    <span style="flex:1;min-width:0">${presenceDot(c.name)}<b>${esc(c.name)}</b><br>
+    <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastFromMe?"Tú: ":""}${esc(c.lastText)}</span></span>
+    ${c.unread?`<span class="tag red">${c.unread} nuevo${c.unread>1?"s":""}</span>`:""}
+    <span class="small">${new Date(c.lastAt).toLocaleDateString("es-ES")}</span></div>`}).join("")
+   :'<p class="mut">Sin conversaciones todavía. Escríbele a alguien desde Miembros o con «+ Nuevo mensaje».</p>';
+  watchPresenceStatus(list.map(c=>c.name));
+ }catch(e){
+  if(box&&!box.dataset.loaded)
+   box.innerHTML=`<p class="mut">${esc(e.message||"No se han podido cargar las conversaciones.")}</p>
+    <button class="btn" onclick="loadConversations()">Reintentar</button>`;
+ }
+ if(box)box.dataset.loaded="1";
+}
 function newMessage(){
+ if(!needConnected("escribir mensajes privados"))return;
+ const options=(membersData||[]).filter(m=>m.name!==S.profile?.name)
+  .map(m=>`<option value="${esc(m.name)}">`).join("");
  modal(`<h2>Nuevo mensaje</h2><label>¿A quién?</label>
- <input id="msg-to" placeholder="Nombre del jugador">
+ <input id="msg-to" list="msg-members" placeholder="Nombre del jugador registrado">
+ <datalist id="msg-members">${options}</datalist>
  <label>Mensaje</label><textarea id="msg-text" placeholder="Hola…"></textarea>
+ <p class="small">Solo puede recibirlo gente registrada en la página (que haya entrado con Twitch o Battle.net).</p>
  <div class="row"><button class="btn" onclick="sendPrivate(document.querySelector('#msg-to').value,document.querySelector('#msg-text').value)">Enviar</button>
  <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+ if(!membersData)fetchMembers().then(()=>{
+  const dl=$("#msg-members");if(!dl)return;
+  dl.innerHTML=membersData.filter(m=>m.name!==S.profile?.name)
+   .map(m=>`<option value="${esc(m.name)}">`).join("");
+ }).catch(()=>{});
 }
-function sendPrivate(to,text){
+async function sendPrivate(to,text,key){
  to=(to||"").trim();text=(text||"").trim();
- if(!to||!text){alert("Pon destinatario y mensaje");return}
- S.messages.push({id:uid(),from:S.profile.name,to,text:censor(text),at:Date.now(),read:false});
- S.stats.community++;save();openThread(to);
+ if(!text){alert("Pon un mensaje");return}
+ if(!key&&!to){alert("Pon destinatario y mensaje");return}
+ if(!needConnected("escribir mensajes privados"))return;
+ await syncPublicProfile(true);
+ let r,data;
+ try{({r,data}=await apiJson("/api/messages",{method:"POST",
+  body:JSON.stringify({to,toKey:key||"",text})}))}
+ catch(e){alert("No se ha podido enviar. Revisa tu conexión.");return}
+ if(!r.ok||!data?.ok){alert(msgErrorText(data,r.status));return}
+ S.stats.community++;checkBadges();save();
+ const other=data.other||{name:to,key:key||""};
+ if(threadState.name===other.name||(key&&threadState.key===key)){
+  const inp=$("#msg-in");if(inp)inp.value="";
+  loadThread();
+ }else openThread(other.name,other.key);
+ refreshUnread();
 }
-function openThread(name){
- if(!needProfile())return;
- const me=S.profile.name;
- S.messages.forEach(m=>{if(m.to===me&&m.from===name)m.read=true});
- save();
- const list=S.messages.filter(m=>(m.from===me&&m.to===name)||(m.from===name&&m.to===me));
+function sendThreadMessage(){
+ const inp=$("#msg-in");if(!inp)return;
+ sendPrivate(threadState.name,inp.value,threadState.key);
+}
+function openThread(name,key){
+ if(!needConnected("escribir mensajes privados"))return;
+ threadState={name,key:key||"",timer:null};
  modal(`<h2>💬 ${presenceDot(name)}${esc(name)}</h2>
- <div style="max-height:46vh;overflow:auto;padding:4px">
- ${list.length?list.map(m=>`<div class="bubble ${m.from===me?"me":""}">${esc(m.text)}
-   <div class="small" style="${m.from===me?"color:#5a3c05":""}">${new Date(m.at).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
-   ${isCreator()||m.from===me?` · <a href="#" onclick="deleteMessage('${m.id}','${esc(name).replace(/'/g,"\\'")}');return false">borrar</a>`:""}</div></div>`).join("")
-  :'<p class="mut">Sin mensajes con esta persona todavía.</p>'}</div>
+ <div id="threadMsgs" class="thread-msgs"><p class="mut">Cargando conversación…</p></div>
  <div class="chatrow" style="border:0;padding:10px 0 0">
-  <input id="msg-in" placeholder="Escribe un mensaje…" onkeydown="if(event.key==='Enter')sendPrivate('${esc(name).replace(/'/g,"\\'")}',this.value)">
-  <button class="btn" onclick="sendPrivate('${esc(name).replace(/'/g,"\\'")}',document.querySelector('#msg-in').value)">Enviar</button></div>
+  <input id="msg-in" placeholder="Escribe un mensaje…" maxlength="500"
+   onkeydown="if(event.key==='Enter')sendThreadMessage()">
+  <button class="btn" onclick="sendThreadMessage()">Enviar</button></div>
  <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal();go('mensajes')">Ver todas</button></div>`);
  watchPresenceStatus([name]);
+ loadThread();
+ clearInterval(threadState.timer);
+ threadState.timer=setInterval(()=>{
+  if(!$("#threadMsgs")||!$("#modal").classList.contains("on")){
+   clearInterval(threadState.timer);return}
+  loadThread();
+ },5000);
+ const inp=$("#msg-in");if(inp)inp.focus();
 }
-function deleteMessage(id,name){
- const m=S.messages.find(x=>x.id===id);
- if(!m)return;
- if(m.from!==S.profile?.name&&!adminOnly())return;
- S.messages=S.messages.filter(x=>x.id!==id);save();openThread(name)}
+async function loadThread(){
+ const box=$("#threadMsgs");if(!box||!AUTH.user)return;
+ const qs=threadState.key?("key="+encodeURIComponent(threadState.key))
+  :("name="+encodeURIComponent(threadState.name));
+ try{
+  const{r,data}=await apiJson("/api/messages/thread?"+qs);
+  if(!r.ok||!data?.ok)throw new Error(msgErrorText(data,r.status));
+  if(data.other){
+   threadState.name=data.other.name;threadState.key=data.other.key||threadState.key;
+   presenceOnline[data.other.name]=data.other.online===true;
+  }
+  const list=data.messages||[];
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  box.innerHTML=list.length?list.map(m=>`<div class="bubble ${m.fromMe?"me":""}">${esc(m.text)}
+   <div class="small" style="${m.fromMe?"color:#5a3c05":""}">${new Date(m.at).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+   ${m.fromMe||isAdmin()?` · <a href="#" onclick="deleteMessage(${m.id});return false">borrar</a>`:""}</div></div>`).join("")
+   :'<p class="mut">Sin mensajes con esta persona todavía. Escríbele el primero.</p>';
+  if(nearBottom||!box.dataset.loaded)box.scrollTop=box.scrollHeight;
+  box.dataset.loaded="1";
+  document.querySelectorAll("[data-presence]").forEach(el=>{
+   const on=presenceOnline[el.dataset.presence]===true;
+   el.className="presence-dot "+(on?"on":"off");
+   el.title=on?"En línea":"Desconectado";el.setAttribute("aria-label",el.title);
+  });
+  refreshUnread();
+ }catch(e){
+  if(box&&!box.dataset.loaded)
+   box.innerHTML=`<p class="mut">${esc(e.message||"No se ha podido cargar la conversación.")}</p>`;
+ }
+}
+async function deleteMessage(id){
+ let r,data;
+ try{({r,data}=await apiJson("/api/messages/"+id,{method:"DELETE"}))}
+ catch(e){alert("No se ha podido borrar.");return}
+ if(!r.ok||!data?.ok){alert(msgErrorText(data,r.status));return}
+ loadThread();refreshUnread();
+}
+
 
 /* ---------------- PERFIL ---------------- */
 let profileDraft=null;
@@ -2125,7 +2244,7 @@ function mergeLocalMember(list){
  const me=localMember();if(!me||!AUTH.user)return list;
  const aliases=new Set(memberAliases(me));
  const i=list.findIndex(m=>memberAliases(m).some(a=>aliases.has(a)));
- if(i>=0)list[i]={...list[i],...me,isAdmin:list[i].isAdmin||me.isAdmin};
+ if(i>=0)list[i]={...list[i],...me,key:list[i].key||me.key||"",isAdmin:list[i].isAdmin||me.isAdmin};
  else list.unshift(me);
  return list;
 }
@@ -2319,7 +2438,7 @@ function openPublicProfile(m){
    Solo se ven si su perfil de carrera está en público (Opciones &gt; Social &gt; Perfil de carrera).</span></p>`:""}
   <div class="row" style="margin-top:18px">
    ${isMe?'<button class="btn" onclick="openProfile()">Editar mi perfil</button>'
-     :S.profile?`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}')">💬 Escribirle</button>`:""}
+     :S.profile?`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}','${esc(m.key||"")}')">💬 Escribirle</button>`:""}
    <button class="btn ghost" onclick="closeModal();go('duo')">Buscar dúo</button>
    <button class="btn ghost" onclick="closeModal()">Cerrar</button>
   </div>
@@ -2345,56 +2464,97 @@ VIEWS.info=function(){
   <p><b>¿A qué hora se reinicia el juego diario?</b><br><span class="mut">A las 00:00 hora española, para todo el mundo. Sobres según racha: 1, 2 o 3.</span></p>
   <p><b>¿Cómo se verifican los retos de partidas?</b><br><span class="mut">Con tu perfil de carrera de Battle.net en público. Nunca te pediremos tu contraseña.</span></p>
   <p><b>¿Qué servidores hay?</b><br><span class="mut">Europa, Latinoamérica, Norteamérica y Asia, para separar Europa de Latinoamérica.</span></p>
-  <p><b>¿Cuándo salen las cuentas de verdad?</b><br><span class="mut">Esta primera versión guarda tus datos en tu navegador. Las cuentas con Battle.net y Twitch llegan en la siguiente fase.</span></p>
+  <p><b>¿Los mensajes llegan de verdad?</b><br><span class="mut">Sí: los privados y el chat general se guardan en el servidor y la otra persona los recibe. Para escribir tienes que iniciar sesión con Twitch o Battle.net.</span></p>
  </div>
  <div class="socials" style="margin-top:22px">${SOCIALS}</div>`;
 };
 
-/* ---------------- CHAT GENERAL ---------------- */
-function toggleChat(){$("#chatBox").classList.toggle("on");renderChat()}
-function renderChat(){
- const me=S.profile?.name;
- $("#chatMsgs").innerHTML=S.chat.length?S.chat.map(m=>{
-  const creator=m.name===me&&isAdmin();
+/* ---------------- CHAT GENERAL (real, en D1) ----------------
+   Se lee sin cuenta; para escribir hace falta sesión Twitch o
+   Battle.net. Se refresca solo cada pocos segundos estando abierto. */
+let chatMessages=[],chatLoaded=false,chatTimer=null;
+function toggleChat(){
+ const box=$("#chatBox");box.classList.toggle("on");
+ if(box.classList.contains("on")){
+  renderChat();loadChatMessages();
+  clearInterval(chatTimer);
+  chatTimer=setInterval(()=>{
+   if(!$("#chatBox").classList.contains("on")){clearInterval(chatTimer);chatTimer=null;return}
+   loadChatMessages();
+  },4000);
+ }else{clearInterval(chatTimer);chatTimer=null}
+}
+function renderChatMessages(){
+ const el=$("#chatMsgs");if(!el)return;
+ const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<90;
+ el.innerHTML=chatMessages.length?chatMessages.map(m=>{
   return `<div class="chat-msg">
-   <span class="chat-av ${m.name===me?"me":""}">${esc((m.name||"?").trim()[0].toUpperCase())}</span>
+   ${m.avatar?`<img class="chat-av-img" src="${esc(m.avatar)}" alt="">`
+    :`<span class="chat-av ${m.mine?"me":""}">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`}
    <span style="min-width:0">
     <span class="chat-meta"><span class="chat-name">${esc(m.name)}</span>
-     ${creator?'<span class="badge-creator">Creador</span>':""}
+     ${m.isAdmin?'<span class="badge-creator">Creador</span>':""}
      ${rankImg(m.rank)}
      ${m.role?`<span class="chat-role role-c-${esc(m.role)}">${esc(m.role)}</span>`:""}
      <span class="chat-time">${new Date(m.at).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span>
-     ${isCreator()||m.name===me?`<a href="#" class="small" onclick="deleteChat('${m.id}');return false">borrar</a>`:""}
+     ${m.mine||isAdmin()?`<a href="#" class="small" onclick="deleteChat(${m.id});return false">borrar</a>`:""}
     </span>
     <div class="chat-body">${esc(m.text)}</div>
    </span></div>`}).join("")
-  :'<p class="mut">Chat vacío. Sé el primero en escribir. 👋</p>';
+  :chatLoaded?'<p class="mut">Chat vacío. Sé el primero en escribir. 👋</p>'
+  :'<p class="mut">Cargando chat…</p>';
+ if(nearBottom||!el.dataset.loaded)el.scrollTop=el.scrollHeight;
+ el.dataset.loaded="1";
+}
+function renderChatFoot(){
  const banned=S.profile?.bannedUntil&&S.profile.bannedUntil>Date.now();
- $("#chatFoot").innerHTML=!S.profile
-  ?`<div class="chat-state">Crea tu perfil para escribir en el chat general.
-     <div style="margin-top:9px"><button class="btn" onclick="openProfile()">Iniciar sesión</button></div></div>`
+ $("#chatFoot").innerHTML=!AUTH.user
+  ?`<div class="chat-state">Inicia sesión con Twitch o Battle.net para escribir en el chat general.
+     <div style="margin-top:9px"><button class="btn" onclick="openLogin()">Iniciar sesión</button></div></div>`
   :banned
   ?`<div class="chat-state">⛔ Estás baneado del chat hasta el ${new Date(S.profile.bannedUntil).toLocaleString("es-ES")}.
      ${S.profile.banReason?"Motivo: "+esc(S.profile.banReason):""}</div>`
   :`<div class="chat-send">
-     <textarea id="chatIn" placeholder="Escribe en General…" rows="1"
+     <textarea id="chatIn" placeholder="Escribe en General…" rows="1" maxlength="300"
       onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
      <button class="btn" onclick="sendChat()">Enviar</button></div>`;
- const el=$("#chatMsgs");el.scrollTop=el.scrollHeight;
 }
-function sendChat(){
- if(!needProfile())return;
- if(S.profile.bannedUntil&&S.profile.bannedUntil>Date.now()){renderChat();return}
+function renderChat(){renderChatMessages();renderChatFoot()}
+async function loadChatMessages(){
+ try{
+  const{r,data}=await apiJson("/api/chat");
+  if(!r.ok||!data?.ok)throw new Error(msgErrorText(data,r.status));
+  chatMessages=Array.isArray(data.messages)?data.messages:[];
+  chatLoaded=true;renderChatMessages();
+ }catch(e){
+  if(!chatLoaded){
+   const el=$("#chatMsgs");
+   if(el)el.innerHTML=`<p class="mut">${esc(e.message||"No se ha podido cargar el chat.")}</p>`;
+  }
+ }
+}
+async function sendChat(){
+ if(!needConnected("escribir en el chat general"))return;
+ if(S.profile?.bannedUntil&&S.profile.bannedUntil>Date.now()){renderChatFoot();return}
  const inp=$("#chatIn"),text=(inp?.value||"").trim();if(!text)return;
- S.chat.push({id:uid(),name:S.profile.name,rank:S.profile.rank,role:S.profile.role,
-  text:censor(text),at:Date.now()});
- S.stats.community++;checkBadges();save();renderChat();
+ await syncPublicProfile(true);
+ let r,data;
+ try{({r,data}=await apiJson("/api/chat",{method:"POST",
+  body:JSON.stringify({text})}))}
+ catch(e){alert("No se ha podido enviar. Revisa tu conexión.");return}
+ if(!r.ok||!data?.ok){alert(msgErrorText(data,r.status));return}
+ if(inp)inp.value="";
+ S.stats.community++;checkBadges();save();
+ await loadChatMessages();
  const next=$("#chatIn");if(next)next.focus();
 }
-function deleteChat(id){
- const m=S.chat.find(x=>x.id===id);if(!m)return;
- if(m.name!==S.profile?.name&&!adminOnly())return;
- S.chat=S.chat.filter(x=>x.id!==id);save();renderChat()}
+async function deleteChat(id){
+ let r,data;
+ try{({r,data}=await apiJson("/api/chat/"+id,{method:"DELETE"}))}
+ catch(e){alert("No se ha podido borrar.");return}
+ if(!r.ok||!data?.ok){alert(msgErrorText(data,r.status));return}
+ loadChatMessages();
+}
 
 
 /* ---------------- PANEL DE ADMINISTRADOR ---------------- */

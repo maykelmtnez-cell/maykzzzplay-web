@@ -740,7 +740,11 @@ details.team summary::-webkit-details-marker{display:none}
 .pickchip.sel img{border-color:var(--accent);box-shadow:0 0 12px rgba(249,158,26,.7)}
 .msgrow{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer}
 .msgrow:hover{background:var(--surface2)}
-.bubble{max-width:78%;padding:9px 13px;border-radius:6px;margin:6px 0;background:var(--surface2)}
+.bubble{max-width:78%;padding:9px 13px;border-radius:6px;margin:6px 0;background:var(--surface2);overflow-wrap:anywhere;white-space:pre-wrap}
+.msg-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.thread-msgs{max-height:46vh;overflow:auto;padding:4px}
+.chat-av-img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}
+.chat-body{overflow-wrap:anywhere;white-space:pre-wrap}
 .bubble.me{margin-left:auto;background:var(--accent);color:var(--on-accent)}
 footer{color:#b9c8dc;margin-top:40px;
  background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(249,158,26,.14) 46px 50px),

@@ -393,3 +393,34 @@ Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
 `style.css`, `index.html` y `README.md`, sustituyendo. No hay que
 crear nada nuevo en Cloudflare ni tocar claves; las columnas y la
 tabla nuevas se crean solas.
+
+## Mensajería real: privados y chat general (22 dic 2026)
+
+Los **mensajes privados** y el **chat general** ya no viven en el
+navegador de cada uno: se guardan en la base de datos **D1**
+(tablas `private_messages` y `chat_messages`, se crean solas) y la
+otra persona los recibe de verdad.
+
+- **Privados 1a1** entre cuentas registradas: lista de
+  conversaciones con último mensaje, no leídos y punto verde/rojo
+  de en línea; la conversación se refresca sola cada 5 segundos y
+  la lista cada 10. Al abrirla se marcan leídos. Solo puede
+  recibirlos quien haya entrado una vez con Twitch o Battle.net;
+  se le escribe desde Miembros (tarjeta → Escríbele) o por nombre
+  exacto con «+ Nuevo mensaje».
+- **Chat general** compartido: se lee sin cuenta y se refresca
+  solo cada 4 segundos estando abierto. Para escribir hace falta
+  sesión con Twitch o Battle.net.
+- **Moderación:** enlaces e insultos salen con asteriscos también
+  en el servidor. Borrar un mensaje puede hacerlo su autor o el
+  administrador. Los privados solo los ven emisor y destinatario;
+  el admin no puede listar conversaciones ajenas, solo borrar por
+  id si hace falta.
+- Twitch y Battle.net vinculados son la misma persona también en
+  mensajes: al fusionar un duplicado, sus mensajes pasan a la
+  cuenta que queda.
+
+Para publicar este cambio: subir a GitHub `_worker.js`, `app.js`,
+`style.css`, `index.html` y `README.md`, sustituyendo. No hay que
+crear nada nuevo en Cloudflare ni tocar claves; las tablas nuevas
+se crean solas en la D1 que ya existe.

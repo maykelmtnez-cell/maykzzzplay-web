@@ -864,3 +864,18 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .linked-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
 .linked-row .soc-ic{width:20px;height:20px;vertical-align:-4px}
 @media(max-width:640px){.members-grid{grid-template-columns:1fr}}
+
+/* Juegos nuevos + amigos */
+.ability-box{position:relative;width:220px;height:220px;margin:14px auto;border-radius:10px;overflow:hidden;background:#10182e}
+.ability-box img{width:100%;height:100%;object-fit:contain}
+.ability-tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr)}
+.ability-tiles span{background:#1b2a4a;border:1px solid #2c4470;transition:opacity .4s}
+.ability-tiles span.off{opacity:0}
+.silhouette-box{width:260px;height:260px;margin:14px auto;border-radius:10px;overflow:hidden;background:#0b1020}
+.silhouette-box img{width:100%;height:100%;object-fit:cover;transition:filter .4s}
+.cat-grid{display:grid;gap:6px;margin:12px 0;overflow-x:auto}
+.cat-row{display:grid;grid-template-columns:110px repeat(6,minmax(78px,1fr));gap:6px;min-width:620px}
+.cat-row span{padding:8px 6px;border-radius:6px;background:#1b2a4a;text-align:center;font-size:13px}
+.cat-head span{font-weight:700;background:transparent}
+.cat-row .cat-ok{background:#1d7a4d;color:#fff}
+.cat-row .cat-bad{background:#8c2b34;color:#fff}

@@ -100,7 +100,7 @@ function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set()
 normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
-function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync()}
+function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();scheduleSharedSync()}
 function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save()}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
@@ -269,9 +269,35 @@ function unreadMsgs(){return serverUnread||0}
 function censor(text){return text.replace(/https?:\/\/\S+/g,"***").replace(/\b(mierda|puta|puto|cabr[oó]n|gilipollas|imb[eé]cil|idiota|joder|co[ñn]o)\b/gi,m=>"*".repeat(m.length))}
 
 /* ---------------- CABECERA + PESTAÑAS + PIE ---------------- */
+/* Contadores de la cabecera: jugadores = miembros reales registrados
+   (GET /api/members vía fetchMembers). Equipos y torneos solo se
+   enseñan si hay alguno: un visitante nuevo no ve «0 equipos ·
+   0 torneos» la noche del lanzamiento. Si la API falla, cálculo local. */
+let membersCountLoading=false,membersCountFailedAt=0;
+function heroCountersHtml(){
+ const p=S.profile,t=myTeam();
+ const local=S.teams.reduce((a,x)=>a+teamCount(x),0)+(p&&!t?1:0);
+ const players=(typeof membersData!=="undefined"&&membersData)?membersData.length:(membersCountFailedAt?local:null);
+ const parts=[`<b>${players===null?"…":players}</b> jugadores`];
+ if(S.teams.length>0)parts.push(`<b>${S.teams.length}</b> equipos`);
+ if(S.tournaments.length>0)parts.push(`<b>${S.tournaments.length}</b> torneos`);
+ return parts.join(" · ");
+}
+function refreshHeroCounters(){
+ const el=document.querySelector(".hero-counters");
+ if(el)el.innerHTML=heroCountersHtml();
+}
+function ensureMembersCount(){
+ if((typeof membersData!=="undefined"&&membersData)||membersCountLoading)return;
+ if(membersCountFailedAt&&Date.now()-membersCountFailedAt<60000)return;
+ membersCountLoading=true;
+ fetchMembers()
+  .then(()=>{membersCountFailedAt=0;refreshHeroCounters()})
+  .catch(()=>{membersCountFailedAt=Date.now();refreshHeroCounters()})
+  .finally(()=>{membersCountLoading=false});
+}
 function renderChrome(){
  const p=S.profile,t=myTeam(),flash=S.duo.flashUntil>Date.now();
- const players=S.teams.reduce((a,x)=>a+teamCount(x),0)+(p&&!t?1:0);
  const g=S.giveaways.filter(x=>!x.winner&&new Date(x.ends)>new Date()).length;
  const req=pendingRequests(),un=unreadNotices(),um=unreadMsgs();
  $("#hero").innerHTML=`<div class="hero-in">
@@ -311,19 +337,20 @@ function renderChrome(){
    ${t?`<button class="btn" onclick="go('miequipo')">🛡️ VER MI EQUIPO</button>`
       :`<button class="btn" onclick="editTeam()">+ CREAR EQUIPO</button>`}
    <button class="btn glass" onclick="go('duo')"><span style="color:#ff5c8a">♡</span> BUSCAR DÚO</button>
-   <span class="hero-counters"><b>${players}</b> jugadores · <b>${S.teams.length}</b> equipos · <b>${S.tournaments.length}</b> torneos</span>
+   <span class="hero-counters">${heroCountersHtml()}</span>
    ${g?`<a class="giveaway-link" href="#" onclick="go('sorteos');return false">🎁 ${g} sorteo para subs</a>`:""}
   </div>
   ${t?`<div class="myteam-strip">${emblemHtml(t,44)}
     <span>Tu equipo: <b>${esc(t.name)}</b> (${teamCount(t)}/5 · ${esc(t.server)})</span>
     <a href="#" onclick="go('miequipo');return false">Gestionarlo en Mi equipo</a></div>`:""}
  </div>`;
- const today=madridDay(),gamePending=!S.game.results[today];
+ ensureMembersCount();
+ const gamePending=typeof dailyPendingCount==="function"?dailyPendingCount():0;
  const invites=S.tournaments.filter(x=>(x.invites||[]).some(i=>i.name===p?.name&&i.status==="pendiente")).length;
  const navTabs=isAdmin()?[...TABS,["panel","👑","#ffd23f","Panel"]]:TABS;
  $("#nav").innerHTML='<div class="nav-in">'+navTabs.map(([id,ic,color,label])=>{
    let b="";
-   if(id==="juego"&&gamePending)b=`<span class="badge">1</span>`;
+   if(id==="juego"&&gamePending)b=`<span class="badge">${gamePending}</span>`;
    if(id==="avisos"&&un)b=`<span class="badge">${un}</span>`;
    if(id==="torneos"&&invites)b=`<span class="badge">${invites}</span>`;
    if(id==="duo"&&S.duo.matches.length)b=`<span class="badge">${S.duo.matches.length}</span>`;
@@ -375,7 +402,7 @@ function tickCountdowns(){
 }
 
 /* ---------------- INICIO ---------------- */
-function dailyTitle(){return {pistas:"Adivina el héroe por pistas",ulti:"¿De quién es esta ulti?",mapa:"Adivina el mapa",mayor:"¿Quién es mayor?"}[dailyChallenge().type]}
+function dailyTitle(){return dailyChallenge().title}
 VIEWS.inicio=function(){
  const t=S.tournaments.filter(x=>new Date(x.when)>new Date()).sort((a,b)=>new Date(a.when)-new Date(b.when))[0];
  const g=S.giveaways.find(x=>!x.winner&&new Date(x.ends)>new Date());
@@ -1293,7 +1320,7 @@ function moveHero(id,to){
  tierSel=null;if(id===tierNext)tierNext=null;
  tierSaveState="saving";
  try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){tierSaveState="error"}
- renderChrome();renderMyTier();
+ renderChrome();renderMyTier();syncTier();
  if(tierSaveState==="saving")setTimeout(()=>{
   tierSaveState="saved";
   if(tab==="tier"&&sub.tier==="mia")renderMyTier();
@@ -1304,13 +1331,13 @@ function dropTier(e,to){e.preventDefault();e.stopPropagation();lastTierDrop=Date
  const id=e.dataTransfer.getData("text/plain");if(id)moveHero(id,to)}
 function clickTier(L){if(Date.now()-lastTierDrop<350)return;const id=tierSel||tierNext;if(id)moveHero(id,L)}
 function clearTier(){
- S.tier={};tierNext=null;tierSel=null;tierClearConfirm=false;tierVoteSel=null;
+ S.tier={};tierNext=null;tierSel=null;tierClearConfirm=false;tierVoteSel=null;syncTier();
  tierSaveState="saving";save();renderMyTier();
  setTimeout(()=>{tierSaveState="saved";if(tab==="tier"&&sub.tier==="mia")renderMyTier()},500);
 }
+let communityTierVotes=null;
 function tierVoteData(){
- /* Una lista guardada por navegador; con cuentas sumará las de toda la comunidad.
-    Cada héroe queda en su tier más votado; empate, gana el más alto. */
+ if(communityTierVotes&&Object.keys(communityTierVotes).length)return communityTierVotes;
  const data={};
  for(const L of["S","A","B","C","D"])for(const id of(S.tier[L]||[])){
   data[id]=data[id]||{total:0,by:{S:0,A:0,B:0,C:0,D:0}};
@@ -1362,9 +1389,35 @@ function renderCommunityTier(){
 }
 
 /* ---------------- JUEGO DIARIO, CARTAS, RETOS E INSIGNIAS ---------------- */
-function dailyChallenge(){
- const day=madridDay(),rnd=seeded(day,100000);
- const type=["pistas","ulti","mapa","mayor"][daySeed(day)%4];
+
+const HERO_META={"ana": ["Femenino", 2016, "Egipto", "Humano", "Hitscan"], "anran": ["Femenino", 2026, "China", "Humano", "Proyectil"], "ashe": ["Femenino", 2018, "Estados Unidos", "Humano", "Hitscan"], "baptiste": ["Masculino", 2019, "Haití", "Humano", "Hitscan"], "bastion": ["Otro", 2016, "Alemania", "Omnico", "Hitscan"], "brigitte": ["Femenino", 2018, "Suecia", "Humano", "Cuerpo a cuerpo"], "cassidy": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "d-mon": ["Femenino", 2026, "Corea del Sur", "Humano", "Cuerpo a cuerpo"], "d-va": ["Femenino", 2016, "Corea del Sur", "Humano", "Hitscan"], "doctrine": ["Masculino", 2026, "Zimbabue", "Humano", "Hitscan"], "domina": ["Femenino", 2026, "India", "Humano", "Rayo"], "doomfist": ["Masculino", 2017, "Nigeria", "Humano", "Proyectil"], "echo": ["Femenino", 2020, "Suiza", "Omnico", "Proyectil"], "emre": ["Masculino", 2026, "Turquía", "Humano", "Hitscan"], "freja": ["Femenino", 2025, "Dinamarca", "Humano", "Proyectil"], "genji": ["Masculino", 2016, "Japón", "Humano", "Proyectil"], "hanzo": ["Masculino", 2016, "Japón", "Humano", "Proyectil"], "hazard": ["Masculino", 2024, "Escocia", "Humano", "Proyectil"], "hudson": ["Masculino", 2026, "Estados Unidos", "Omnico", "Hitscan"], "illari": ["Femenino", 2023, "Perú", "Humano", "Hitscan"], "jetpack-cat": ["Femenino", 2026, "Gibraltar", "Otro", "Proyectil"], "junker-queen": ["Femenino", 2022, "Australia", "Humano", "Hitscan"], "junkrat": ["Masculino", 2016, "Australia", "Humano", "Explosivo"], "juno": ["Femenino", 2024, "Marte", "Humano", "Hitscan"], "kiriko": ["Femenino", 2022, "Japón", "Humano", "Proyectil"], "lifeweaver": ["Masculino", 2023, "Tailandia", "Humano", "Proyectil"], "lucio": ["Masculino", 2016, "Brasil", "Humano", "Proyectil"], "mauga": ["Masculino", 2023, "Samoa", "Humano", "Hitscan"], "mei": ["Femenino", 2016, "China", "Humano", "Rayo"], "mercy": ["Femenino", 2016, "Suiza", "Humano", "Proyectil"], "mizuki": ["Masculino", 2026, "Japón", "Humano", "Proyectil"], "moira": ["Femenino", 2017, "Irlanda", "Humano", "Rayo"], "orisa": ["Femenino", 2017, "Nigeria", "Omnico", "Proyectil"], "pharah": ["Femenino", 2016, "Egipto", "Humano", "Explosivo"], "ramattra": ["Masculino", 2022, "Nepal", "Omnico", "Proyectil"], "reaper": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "reinhardt": ["Masculino", 2016, "Alemania", "Humano", "Cuerpo a cuerpo"], "roadhog": ["Masculino", 2016, "Australia", "Humano", "Hitscan"], "shion": ["Femenino", 2026, "Japón", "Omnico", "Hitscan"], "sierra": ["Femenino", 2026, "Estados Unidos", "Humano", "Proyectil"], "sigma": ["Masculino", 2019, "Países Bajos", "Humano", "Proyectil"], "sojourn": ["Femenino", 2022, "Canadá", "Humano", "Proyectil"], "soldado-76": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "sombra": ["Femenino", 2016, "México", "Humano", "Hitscan"], "symmetra": ["Femenino", 2016, "India", "Humano", "Rayo"], "torbjorn": ["Masculino", 2016, "Suecia", "Humano", "Proyectil"], "tracer": ["Femenino", 2016, "Reino Unido", "Humano", "Hitscan"], "vendetta": ["Femenino", 2025, "Italia", "Humano", "Cuerpo a cuerpo"], "venture": ["Otro", 2024, "Canadá", "Humano", "Proyectil"], "widowmaker": ["Femenino", 2016, "Francia", "Humano", "Hitscan"], "winston": ["Masculino", 2016, "Luna", "Otro", "Rayo"], "wrecking-ball": ["Masculino", 2018, "Luna", "Otro", "Hitscan"], "wuyang": ["Masculino", 2025, "China", "Humano", "Proyectil"], "zarya": ["Femenino", 2016, "Rusia", "Humano", "Rayo"], "zenyatta": ["Masculino", 2016, "Nepal", "Omnico", "Proyectil"]};
+function categoryRowsHtml(c,st){
+ const cats=[["Género",0],["Rol",null],["Año",1],["País",2],["Especie",3],["Daño",4]];
+ const val=(h,i)=>i===null?h.role:(HERO_META[h.id]||[])[i];
+ if(!st.attempts.length)return '<p class="small">Escribe un héroe: cada categoría saldrá verde si coincide y roja si no.</p>';
+ return `<div class="cat-grid"><div class="cat-row cat-head"><span>Héroe</span>${cats.map(x=>`<span>${x[0]}</span>`).join("")}</div>
+ ${st.attempts.map(a=>{const g=HEROES.find(h=>h.name.toLowerCase()===a.text.toLowerCase());
+  if(!g)return `<div class="cat-row"><span>${esc(a.text)}</span><span class="cat-bad" style="grid-column:span 6">No es un héroe</span></div>`;
+  return `<div class="cat-row"><span>${esc(g.name)}</span>${cats.map(x=>{
+   const v=val(g,x[1]),ok=String(v)===String(val(c.hero,x[1]));
+   const arrow=x[1]===1&&!ok?(v<val(c.hero,1)?" ↑":" ↓"):"";
+   return `<span class="${ok?"cat-ok":"cat-bad"}">${esc(v)}${arrow}</span>`}).join("")}</div>`}).join("")}</div>`;
+}
+
+let dailySlot=0;
+const DAILY_TYPES=["pistas","ulti","mapa","mayor","habilidades","siluetas","categorias"];
+function dailyChallenge(slot=dailySlot){
+ const day=madridDay(),rnd=seeded(day+"-"+slot,100000);
+ const base=daySeed(day)%DAILY_TYPES.length;
+ const type=DAILY_TYPES[slot===0?base:(base+3)%DAILY_TYPES.length];
+ if(type==="habilidades"||type==="siluetas"||type==="categorias"){
+  const h=HEROES[rnd()%HEROES.length];
+  const titles={habilidades:"¿De quién es esta habilidad?",siluetas:"Adivina la silueta",categorias:"Adivina el héroe por categorías"};
+  return{day,slot,type,title:titles[type],answer:h.name,hero:h,quote:titles[type],
+   hints:[["Rol","Es "+h.role],["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
+    ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
+    ["Ulti",h.ulti?"Su ulti es «"+h.ulti+"»":"Es un héroe reciente"]]};
+ }
  if(type==="mayor"){
   const rounds=[],used=new Set();
   while(rounds.length<5){
@@ -1373,11 +1426,11 @@ function dailyChallenge(){
    const key=[a.id,b.id].sort().join("|");if(used.has(key))continue;used.add(key);
    rounds.push({a:a.id,b:b.id,answer:a.name.length>b.name.length?a.id:b.id});
   }
-  return{day,type,title:"¿Quién es mayor?",rounds};
+  return{day,slot,type,title:"¿Quién es mayor?",rounds};
  }
  if(type==="ulti"){
   const pool=HEROES.filter(h=>h.ulti),h=pool[rnd()%pool.length];
-  return{day,type,title:"¿De quién es esta ulti?",answer:h.name,hero:h,
+  return{day,slot,type,title:"¿De quién es esta ulti?",answer:h.name,hero:h,
    quote:"«"+h.ulti+"»",
    hints:[["Rol","Es "+h.role],
     ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
@@ -1386,7 +1439,7 @@ function dailyChallenge(){
  }
  if(type==="mapa"){
   const m=MAPS[rnd()%MAPS.length];
-  return{day,type,title:"Adivina el mapa",answer:m,
+  return{day,slot,type,title:"Adivina el mapa",answer:m,
    quote:"Un mapa de Overwatch… ¿cuál es?",
    hints:[["Letras","Su nombre tiene "+m.replace(/[^a-záéíóú]/gi,"").length+" letras"],
     ["Palabras","Son "+m.split(" ").length+" palabra(s)"],
@@ -1394,29 +1447,37 @@ function dailyChallenge(){
     ["Número",/\d/.test(m)?"Su nombre lleva un número":"Su nombre no lleva números"]]};
  }
  const h=HEROES[rnd()%HEROES.length];
- return{day,type,title:"Adivina el héroe por pistas",answer:h.name,hero:h,
+ return{day,slot,type,title:"Adivina el héroe por pistas",answer:h.name,hero:h,
   quote:"Es "+h.role+". ¿Quién es?",
   hints:[["Rol","Juega de "+h.role],
    ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
    ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
    ["Ulti",h.ulti?"Su ulti es «"+h.ulti+"»":"Su nombre "+(h.name.includes(" ")?"tiene más de una palabra":"es una sola palabra")]]};
 }
-let dailyState=null;
+let dailyStates={};
 function getDailyState(c){
- if(!dailyState||dailyState.day!==c.day)
-  dailyState={day:c.day,attempts:[],feedback:null,mayorAnswers:[]};
- return dailyState;
+ const k=c.day+"-"+c.slot;
+ if(!dailyStates[k])dailyStates[k]={day:c.day,slot:c.slot,attempts:[],feedback:null,mayorAnswers:[]};
+ return dailyStates[k];
+}
+function dailyResult(day,slot){
+ const r=S.game.results[day];if(!r)return null;
+ if(Array.isArray(r.games))return r.games[slot]||null;
+ return slot===0?r:null;
+}
+function dailyPendingCount(){
+ const day=madridDay();return [0,1].filter(i=>!dailyResult(day,i)).length;
 }
 function gameTotals(){
- const res=Object.values(S.game.results);
+ const res=Object.values(S.game.results).flatMap(r=>Array.isArray(r.games)?r.games.filter(Boolean):[r]);
  return{solved:res.filter(r=>r.ok).length,played:res.length};
 }
 VIEWS.juego=function(){
- const pending=!S.game.results[madridDay()];
+ const pending=dailyPendingCount();
  $("#main").innerHTML=`<h1 class="game-title">🎮 Juego diario</h1>
- <p class="mut" style="margin:0">Un reto nuevo cada día, sobres de cartas según tu racha y retos semanales con insignias.</p>
+ <p class="mut" style="margin:0">Dos retos nuevos cada día, sobres solo al completar los dos, de cartas según tu racha y retos semanales con insignias.</p>
  <div class="game-subtabs">
-  <button class="${sub.juego==="reto"?"on":""}" onclick="sub.juego='reto';VIEWS.juego()"><span class="ic" style="color:#2fd6a3">🎮</span>Reto diario${pending?'<span class="badge">1</span>':""}</button>
+  <button class="${sub.juego==="reto"?"on":""}" onclick="sub.juego='reto';VIEWS.juego()"><span class="ic" style="color:#2fd6a3">🎮</span>Retos diarios${pending?`<span class="badge">${pending}</span>`:""}</button>
   <button class="${sub.juego==="coleccion"?"on":""}" onclick="sub.juego='coleccion';VIEWS.juego()"><span class="ic" style="color:#ffd23f">🃏</span>Colección${S.packs?`<span class="badge">${S.packs}</span>`:""}</button>
   <button class="${sub.juego==="retos"?"on":""}" onclick="sub.juego='retos';VIEWS.juego()"><span class="ic" style="color:#ff7ab6">◎</span>Retos semanales</button>
  </div><div id="gamebody"></div>`;
@@ -1432,13 +1493,13 @@ function leaderboardHtml(){
   :`<p class="mut">Crea tu perfil para guardar puntos, racha y sobres.</p>
     <button class="btn" onclick="openProfile()">Iniciar sesión</button>`;
  return `<aside class="card leaderboard"><h3><span class="ic">🏆</span> Clasificación</h3>
-  <p class="small" style="margin:4px 0 10px">Por puntos totales del juego diario. Con cuentas saldrá toda la comunidad.</p>
-  ${row}
+  <p class="small" style="margin:4px 0 10px">Por puntos totales del juego diario, toda la comunidad.</p>
+  <div id="lb-community">${row}</div>
   <p class="small">Nuevo reto en <b data-cd="day">${countdown(nextMidnightMadrid())}</b> (00:00 hora española)</p>
  </aside>`;
 }
 function renderDaily(){
- const c=dailyChallenge(),res=S.game.results[c.day],st=getDailyState(c),tot=gameTotals();
+ const c=dailyChallenge(),res=dailyResult(c.day,c.slot),st=getDailyState(c),tot=gameTotals();
  const packsIfWin=(S.game.lastDay===madridDay(-1)?S.game.streak+1:1);
  const packsReward=packsIfWin>=3?3:packsIfWin;
  let body="";
@@ -1468,7 +1529,15 @@ function renderDaily(){
      <div class="mayor-pair">${btn(a)}${btn(b)}</div></div>`}).join("")}`;
  }else{
   const shown=Math.min(c.hints.length,st.attempts.length+1);
-  body=`<div class="quote">${esc(c.quote)}</div>
+  const visual=c.type==="habilidades"
+   ?`<div class="ability-box"><img src="assets/abilities/${c.hero.id}.png" alt="Icono de habilidad" onerror="this.src='assets/heroes/${c.hero.id}.png'">
+     <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${i<st.attempts.length*5?"off":""}"></span>`).join("")}</div></div>
+     <p class="small">Cada fallo retira recuadros del icono.</p>`
+   :c.type==="siluetas"
+   ?`<div class="silhouette-box"><img src="assets/heroes/${c.hero.id}.png" alt="Silueta" style="filter:blur(${Math.max(0,18-st.attempts.length*4)}px) brightness(${.15+st.attempts.length*.18})"></div>
+     <p class="small">Cada fallo aclara la silueta.</p>`
+   :c.type==="categorias"?categoryRowsHtml(c,st):"";
+  body=`<div class="quote">${esc(c.quote)}</div>${visual}
    ${c.hints.map((hint,i)=>i<shown
      ?`<div class="hint-row"><span class="bulb">💡</span><span class="hlab">${hint[0]}</span><span>${esc(hint[1])}</span></div>`
      :`<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">${hint[0]}</span><span>Pista bloqueada — falla un intento para verla</span></div>`).join("")}
@@ -1493,38 +1562,45 @@ function renderDaily(){
  </div>
  <div class="game-layout">
   <div class="card challenge-card">
+   <div class="row" style="margin-bottom:10px">${[0,1].map(i=>`<button class="btn ${dailySlot===i?"":"ghost"}" onclick="dailySlot=${i};renderDaily()">Juego ${i+1} · ${esc(dailyChallenge(i).title)}${dailyResult(c.day,i)?" ✓":""}</button>`).join("")}</div>
    <span class="tag org">🎮 ${esc(c.title)}</span>
    <h2>${esc(c.title)}</h2>
    <div class="challenge-meta">${new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}
     · ${res?"completado":c.type==="mayor"?st.mayorAnswers.length+"/5 rondas":st.attempts.length+"/5 intentos"}</div>
    <div class="challenge-chips">
     <span class="chip">⏰ Reinicio 00:00 · Vuelve en <span class="cd" data-cd="day">${countdown(nextMidnightMadrid())}</span></span>
-    ${res?"":`<span class="chip gold">🎁 Si lo superas: ${packsReward} sobre(s)</span>`}
+    ${dailyPendingCount()?`<span class="chip gold">🎁 Completa los dos juegos: ${packsReward} sobre(s)</span>`:""}
     ${S.packs?`<button class="chip packs" onclick="sub.juego='coleccion';VIEWS.juego()">🎴 ${S.packs} sobre(s) por abrir</button>`:""}
    </div>
    ${body}
   </div>
   ${leaderboardHtml()}
  </div>`;
- tickCountdowns();
+ tickCountdowns();loadLeaderboard();
  const inp=$("#daily-answer");if(inp&&st.attempts.length)inp.focus();
 }
 function finishDaily(c,ok,points,attempts){
+ const dayRes=S.game.results[c.day]&&Array.isArray(S.game.results[c.day].games)
+  ?S.game.results[c.day]:{games:[null,null],packsAwarded:false};
+ dayRes.games[c.slot]={ok,points,attempts,packs:0,answer:c.answer||""};
+ S.game.results[c.day]=dayRes;S.game.points+=points;
  let packs=0;
- if(ok){
-  S.game.streak=S.game.lastDay===madridDay(-1)?S.game.streak+1:1;
-  packs=S.game.streak>=3?3:S.game.streak;
-  S.packs+=packs;
- }else S.game.streak=0;
+ if(dayRes.games[0]&&dayRes.games[1]&&!dayRes.packsAwarded){
+  dayRes.packsAwarded=true;
+  if(dayRes.games.every(g=>g.ok)){
+   S.game.streak=S.game.lastDay===madridDay(-1)?S.game.streak+1:1;
+   packs=S.game.streak>=3?3:S.game.streak;S.packs+=packs;
+   dayRes.games[c.slot].packs=packs;
+  }else S.game.streak=0;
+  S.game.lastDay=c.day;
+ }
  S.game.bestStreak=Math.max(S.game.bestStreak||0,S.game.streak);
- S.game.lastDay=c.day;S.game.points+=points;
- S.game.results[c.day]={ok,points,attempts,packs,answer:c.answer||""};
- notify(ok?"🎉 Reto diario superado":"Reto diario completado",
-  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s)":"")+". Racha: "+S.game.streak+" 🔥");
+ notify(ok?"🎉 Juego superado":"Juego completado",
+  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s) por completar los dos":"")+".");
  checkBadges();save();renderDaily();
 }
 function answerDaily(){
- const c=dailyChallenge();if(S.game.results[c.day])return;
+ const c=dailyChallenge();if(dailyResult(c.day,c.slot))return;
  const inp=$("#daily-answer"),text=(inp?.value||"").trim();if(!text)return;
  const st=getDailyState(c);
  const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
@@ -1536,7 +1612,7 @@ function answerDaily(){
  renderDaily();
 }
 function answerMayor(id){
- const c=dailyChallenge();if(S.game.results[c.day])return;
+ const c=dailyChallenge();if(dailyResult(c.day,c.slot))return;
  const st=getDailyState(c),round=c.rounds[st.mayorAnswers.length];if(!round)return;
  st.mayorAnswers.push(id);
  const correct=st.mayorAnswers.filter((x,i)=>x===c.rounds[i].answer).length;
@@ -2064,16 +2140,39 @@ function renderDuoSearch(){
   <div id="duo-results" style="margin-top:18px"></div>
  </div>`;
 }
-function startDuoSearch(){
+async function startDuoSearch(){
  if(!needConnected("buscar dúo"))return;
  S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value;S.duo.wantRole=$("#duo-want").value;
- save();
- $("#duo-results").innerHTML=`<div class="card" style="text-align:center">
-  <div style="font-size:52px">💞</div><h3>Sin compatibles todavía</h3>
-  <p class="mut">En cuanto la comunidad tenga cuentas, aquí saldrán tarjetas deslizables de jugadores de tu servidor,
-  rango cercano y rol buscado, con % de compatibilidad, héroes, combos y horas coincidentes.
-  Al daros sí los dos, se revelan el BattleTag completo y el Discord.</p>
+ save();syncPublicProfile(true);
+ const box=$("#duo-results");box.innerHTML='<div class="card"><p class="mut">Buscando compatibles…</p></div>';
+ try{await fetchMembers()}catch(e){}
+ const me=S.profile.name.toLowerCase();
+ const list=(membersData||[]).filter(m=>m.name.toLowerCase()!==me&&m.key)
+  .filter(m=>S.duo.wantRole==="Me da igual"||m.role===S.duo.wantRole)
+  .sort((a,b)=>(b.flashUntil>Date.now())-(a.flashUntil>Date.now()));
+ box.innerHTML=list.length?`<div class="grid">${list.map(m=>`<div class="card hoverable">
+  <h3>${esc(m.name)} ${m.flashUntil>Date.now()?'⚡':''}</h3>
+  <p class="mut">${rankImg(m.rank)} ${esc(m.rank)} · ${esc(m.role||"")} · ${esc(m.server||"")}<br>
+  ${(m.heroes||[]).join(", ")}</p>
+  <button class="btn pink" onclick="duoLike('${esc(m.key)}','${esc(m.name).replace(/'/g,"\'")}')">💞 Quiero jugar</button></div>`).join("")}</div>`
+ :`<div class="card" style="text-align:center"><div style="font-size:52px">💞</div><h3>Sin compatibles todavía</h3>
+  <p class="mut">Cuando entre gente registrada con el rol que buscas, saldrá aquí. Al daros sí los dos, hay match.</p>
   <button class="btn green" onclick="flashDuo()">${S.duo.flashUntil>Date.now()?"⚡ Flash activo · pulsa para salir":"⚡ Flash · Busco ya"}</button></div>`;
+}
+async function duoLike(key,name){
+ try{const r=await fetch("/api/duo/like",{method:"POST",credentials:"same-origin",
+  headers:{"content-type":"application/json"},body:JSON.stringify({key})});
+  const d=await r.json().catch(()=>null);
+  if(d?.match){notify("💞 ¡Match con "+name+"!","Ya podéis escribiros desde Matches.");loadDuoMatches()}
+  else notify("💞 Te gusta "+name,"Si también te da sí, habrá match.");
+ }catch(e){}
+}
+async function loadDuoMatches(){
+ if(!AUTH.user)return;
+ try{const r=await fetch("/api/duo/matches",{credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){S.duo.matches=d.matches;localStorage.setItem("maykzzzplay",JSON.stringify(S));
+   if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();renderChrome()}}catch(e){}
 }
 function saveDuoFilters(){startDuoSearch()}
 function renderDuoFlash(){
@@ -2274,8 +2373,8 @@ VIEWS.miembros=function(){
    <option value="">Todos los roles</option>
    ${["Tanque","DPS","Support"].map(r=>`<option ${r===membersRole?"selected":""}>${r}</option>`).join("")}
   </select>
- </div><div id="membersBody"><div class="card"><p class="mut">Cargando miembros…</p></div></div>`;
- loadMembers(!!membersData);
+ </div><div id="friendsBody"></div><div id="membersBody"><div class="card"><p class="mut">Cargando miembros…</p></div></div>`;
+ loadMembers(!!membersData);loadFriends();
 };
 async function loadMembers(force){
  if(membersData&&!force){renderMembersList();return}
@@ -2444,6 +2543,7 @@ function openPublicProfile(m){
   <div class="row" style="margin-top:18px">
    ${isMe?'<button class="btn" onclick="openProfile()">Editar mi perfil</button>'
      :S.profile?`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}','${esc(m.key||"")}')">💬 Escribirle</button>`:""}
+   ${!isMe&&m.key?`<button class="btn green" onclick="friendAction('${esc(m.key)}','request')">👥 Añadir amigo</button>`:""}
    <button class="btn ghost" onclick="closeModal();go('duo')">Buscar dúo</button>
    <button class="btn ghost" onclick="closeModal()">Cerrar</button>
   </div>
@@ -2650,9 +2750,124 @@ VIEWS.panel=function(){
  window._panelCd=setInterval(()=>{if(tab==="panel")loadAdminPanel();else clearInterval(window._panelCd)},30000);
 };
 
+
+/* ---------- COMPARTIDO REAL (D1) + AMIGOS ---------- */
+let sharedVersions={},sharedHashes={},sharedTimer=null,sharedPullTimer=null,sharedApplying=false;
+function sharedData(name){
+ if(name==="notices")return S.notices.filter(n=>n.scope==="Comunidad");
+ if(name==="challenges")return S.challenges.map(({progress,done,...c})=>c);
+ return S[name]||[];
+}
+function applyShared(name,data){
+ if(!Array.isArray(data))return;
+ if(name==="notices"){
+  const personal=S.notices.filter(n=>n.scope!=="Comunidad");
+  const readIds=new Set(S.notices.filter(n=>n.read).map(n=>n.id));
+  S.notices=[...data.map(n=>({...n,read:readIds.has(n.id)})),...personal]
+   .sort((a,b)=>(b.at||0)-(a.at||0));return;
+ }
+ if(name==="challenges"){
+  const mine=new Map(S.challenges.map(c=>[c.id,c]));
+  S.challenges=data.map(c=>({...c,progress:mine.get(c.id)?.progress||0,done:!!mine.get(c.id)?.done}));
+  return;
+ }
+ S[name]=data;
+}
+async function pushShared(name){
+ if(!AUTH.user||sharedApplying)return;
+ if(["giveaways","challenges","notices"].includes(name)&&!isAdmin())return;
+ const data=sharedData(name),hash=JSON.stringify(data);
+ if(hash===sharedHashes[name])return;
+ sharedHashes[name]=hash;
+ try{const r=await fetch("/api/shared",{method:"POST",credentials:"same-origin",
+  headers:{"content-type":"application/json"},body:JSON.stringify({name,data})});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok)sharedVersions[name]=d.version;else sharedHashes[name]="";
+ }catch(e){sharedHashes[name]=""}
+}
+function scheduleSharedSync(){
+ if(!AUTH.user)return;
+ clearTimeout(sharedTimer);
+ sharedTimer=setTimeout(()=>{["teams","tournaments","giveaways","challenges","notices"].forEach(pushShared)},900);
+}
+async function pullShared(){
+ try{const r=await fetch("/api/shared",{cache:"no-store",credentials:"same-origin"});
+  const d=await r.json().catch(()=>null);if(!d?.ok)return;
+  let changed=false;sharedApplying=true;
+  for(const name of["teams","tournaments","giveaways","challenges","notices"]){
+   const col=d.collections?.[name];
+   if(col&&col.version>(sharedVersions[name]||0)){
+    sharedVersions[name]=col.version;
+    const hash=JSON.stringify(col.data);
+    if(hash!==sharedHashes[name]){applyShared(name,col.data);sharedHashes[name]=JSON.stringify(sharedData(name));changed=true}
+   }else if(!col&&AUTH.user&&sharedData(name).length){
+    sharedApplying=false;pushShared(name);sharedApplying=true;
+   }
+  }
+  sharedApplying=false;
+  if(changed){localStorage.setItem("maykzzzplay",JSON.stringify(S));renderChrome();
+   if(!$("#modal").classList.contains("on"))(VIEWS[tab]||VIEWS.inicio)()}
+ }catch(e){sharedApplying=false}
+}
+async function syncTier(){
+ if(!AUTH.user)return;
+ try{await fetch("/api/tier",{method:"POST",credentials:"same-origin",
+  headers:{"content-type":"application/json"},body:JSON.stringify({tier:S.tier})})}catch(e){}
+}
+async function loadCommunityTier(){
+ try{const r=await fetch("/api/tier/community",{cache:"no-store"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){communityTierVotes=d.votes;
+   if(tab==="tier"&&sub.tier!=="mia")renderCommunityTier()}}catch(e){}
+}
+async function loadLeaderboard(){
+ const box=$("#lb-community");if(!box)return;
+ try{await fetchMembers();
+  const list=[...(membersData||[])].sort((a,b)=>(b.gamePoints||0)-(a.gamePoints||0)).slice(0,10);
+  if(list.length)box.innerHTML=list.map((m,i)=>`<div class="lb-row ${S.profile&&m.name===S.profile.name?"me":""}">
+   <span class="lb-pos p${i+1}">${i+1}</span>
+   <span style="min-width:0"><span class="lb-name">${esc(m.name)}</span>
+   <span class="lb-meta">${rankImg(m.rank)} ${esc(m.rank)} · 🔥 ${m.gameStreak||0}</span></span>
+   <span class="lb-pts"><span class="n">${m.gamePoints||0}</span> <span class="s">pts</span></span></div>`).join("");
+ }catch(e){}
+}
+let friendsData={friends:[],incoming:[],outgoing:[]};
+async function loadFriends(){
+ if(!AUTH.user)return;
+ try{const r=await fetch("/api/friends",{credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>null);if(d?.ok)friendsData=d}catch(e){}
+ const box=$("#friendsBody");if(box)renderFriends();
+}
+function renderFriends(){
+ const box=$("#friendsBody");if(!box)return;
+ const row=(f,btns)=>`<div class="card" style="margin-bottom:8px"><div class="spread">
+  <b><span class="presence-dot ${f.online?"on":"off"}"></span> ${esc(f.name)}</b>
+  <span class="small">${f.online?"Conectado":"Desconectado"} · ${esc(f.rank||"")} ${esc(f.role||"")}</span></div>
+  <div class="row" style="margin-top:8px">${btns}</div></div>`;
+ box.innerHTML=`<h2>👥 Mis amigos (${friendsData.friends.length})</h2>
+ ${friendsData.incoming.length?`<h3>Solicitudes recibidas</h3>${friendsData.incoming.map(f=>row(f,
+  `<button class="btn green" onclick="friendAction('${esc(f.key)}','accept')">Aceptar</button>
+   <button class="btn ghost" onclick="friendAction('${esc(f.key)}','reject')">Rechazar</button>`)).join("")}`:""}
+ ${friendsData.friends.map(f=>row(f,
+  `<button class="btn pink" onclick="openThread('${esc(f.name).replace(/'/g,"\\\\'")}','${esc(f.key)}')">💬 Escribirle</button>
+   <button class="btn ghost" onclick="friendAction('${esc(f.key)}','remove')">Eliminar amigo</button>`)).join("")
+  ||'<p class="mut">Aún no tienes amigos. Pulsa el nombre de un miembro y «Añadir amigo».</p>'}
+ ${friendsData.outgoing.length?`<p class="small">Solicitudes enviadas: ${friendsData.outgoing.map(f=>esc(f.name)).join(", ")}</p>`:""}`;
+}
+async function friendAction(key,action){
+ if(!AUTH.user){openLogin();return}
+ try{const r=await fetch("/api/friends",{method:"POST",credentials:"same-origin",
+  headers:{"content-type":"application/json"},body:JSON.stringify({key,action})});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){friendsData=d;renderFriends();
+   notify("👥 Amigos",action==="request"?"Solicitud de amistad enviada.":action==="accept"?"Solicitud aceptada.":"Hecho.")}
+ }catch(e){}
+}
+
 /* ---------------- ARRANQUE ---------------- */
 renderChrome();
 VIEWS.inicio();
-loadAuth();
+loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
+sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},20000);
 tickCountdowns();
 addEventListener("resize",()=>renderChrome());

@@ -317,6 +317,12 @@ async function getDb(env) {
            body TEXT NOT NULL,
            created_at INTEGER NOT NULL
          )`).run();
+      for (const q of [
+        `CREATE TABLE IF NOT EXISTS shared_collections (name TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '[]', version INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
+        `CREATE TABLE IF NOT EXISTS friends (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
+        `CREATE TABLE IF NOT EXISTS duo_likes (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
+        `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
+      ]) await env.DB.prepare(q).run();
       await env.DB.prepare(
         `CREATE INDEX IF NOT EXISTS idx_chat_created
            ON chat_messages (created_at)`).run();
@@ -1105,6 +1111,133 @@ async function deleteChatMessage(env, request, id) {
   return json({ ok: true });
 }
 
+
+/* ---------- Compartido real + amigos + dúo + tier comunidad ---------- */
+const SHARED_ADMIN_ONLY=new Set(["tournaments","giveaways","challenges","notices"]);
+const SHARED_OK=new Set(["teams","tournaments","giveaways","challenges","notices"]);
+async function getShared(env){
+ const db=await getDb(env); if(!db)return json({ok:false,error:"db_no_conectada"},503);
+ const {results}=await db.prepare("SELECT name,data,version FROM shared_collections").all();
+ const collections={}; for(const r of results||[])collections[r.name]={data:parseJsonArray(r.data),version:r.version};
+ return json({ok:true,collections});
+}
+async function putShared(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const name=String(body?.name||""); if(!SHARED_OK.has(name))return json({ok:false,error:"coleccion_no_valida"},400);
+ if(SHARED_ADMIN_ONLY.has(name)&&!auth.user.isAdmin&&name!=="tournaments")return json({ok:false,error:"solo_admin"},403);
+ // Torneos: crear/borrar/editar es admin, pero apuntarse lo hace cualquiera;
+ // se acepta la colección de usuarios con sesión (la UI ya limita crear).
+ if(!Array.isArray(body.data)||body.data.length>500)return json({ok:false,error:"datos_no_validos"},400);
+ const data=JSON.stringify(body.data).slice(0,900000);
+ const cur=await auth.db.prepare("SELECT version FROM shared_collections WHERE name=?").bind(name).first();
+ const version=(cur?.version||0)+1;
+ await auth.db.prepare(`INSERT INTO shared_collections(name,data,version,updated_at) VALUES(?,?,?,?)
+  ON CONFLICT(name) DO UPDATE SET data=excluded.data,version=excluded.version,updated_at=excluded.updated_at`)
+  .bind(name,data,version,Date.now()).run();
+ return json({ok:true,version});
+}
+async function friendInfo(env,db,account,online){
+ const info=await otherInfo(env,db,account);
+ return {...info,online:!!online};
+}
+async function listFriends(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ const me=auth.account;
+ const {results}=await auth.db.prepare(
+  `SELECT * FROM friends WHERE (from_provider=? AND from_id=?) OR (to_provider=? AND to_id=?)`)
+  .bind(me.provider,String(me.id),me.provider,String(me.id)).all();
+ const friends=[],incoming=[],outgoing=[];
+ for(const r of results||[]){
+  const iAmFrom=r.from_provider===me.provider&&r.from_id===String(me.id);
+  const other=iAmFrom?{provider:r.to_provider,id:r.to_id}:{provider:r.from_provider,id:r.from_id};
+  const row=await auth.db.prepare("SELECT last_seen FROM users WHERE provider=? AND provider_id=?")
+   .bind(other.provider,String(other.id)).first();
+  const info=await friendInfo(env,auth.db,other,row&&Date.now()-row.last_seen<=ONLINE_MS);
+  if(r.status==="accepted")friends.push(info);
+  else if(iAmFrom)outgoing.push({...info,online:false});
+  else incoming.push({...info,online:false});
+ }
+ return json({ok:true,friends,incoming,outgoing});
+}
+async function friendAction(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const target=await resolveRecipient(env,auth.db,body?.key,body?.name);
+ if(!target||target.ambiguous)return json({ok:false,error:"no_registrado"},404);
+ const me=auth.account;
+ if(target.provider===me.provider&&String(target.id)===String(me.id))return json({ok:false,error:"tu_mismo"},400);
+ const action=String(body?.action||"request");
+ if(action==="request"){
+  const rev=await auth.db.prepare("SELECT status FROM friends WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+   .bind(target.provider,String(target.id),me.provider,String(me.id)).first();
+  if(rev?.status==="pending")
+   await auth.db.prepare("UPDATE friends SET status='accepted' WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+    .bind(target.provider,String(target.id),me.provider,String(me.id)).run();
+  else if(!rev)
+   await auth.db.prepare("INSERT OR IGNORE INTO friends VALUES(?,?,?,?,?,?)")
+    .bind(me.provider,String(me.id),target.provider,String(target.id),"pending",Date.now()).run();
+ }else if(action==="accept"){
+  await auth.db.prepare("UPDATE friends SET status='accepted' WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+   .bind(target.provider,String(target.id),me.provider,String(me.id)).run();
+ }else if(action==="reject"||action==="remove"){
+  await auth.db.prepare(`DELETE FROM friends WHERE
+   (from_provider=? AND from_id=? AND to_provider=? AND to_id=?) OR
+   (from_provider=? AND from_id=? AND to_provider=? AND to_id=?)`)
+   .bind(me.provider,String(me.id),target.provider,String(target.id),
+         target.provider,String(target.id),me.provider,String(me.id)).run();
+ }else return json({ok:false,error:"accion_no_valida"},400);
+ return listFriends(env,request);
+}
+async function duoLike(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const target=await resolveRecipient(env,auth.db,body?.key,body?.name);
+ if(!target||target.ambiguous)return json({ok:false,error:"no_registrado"},404);
+ const me=auth.account;
+ await auth.db.prepare("INSERT OR IGNORE INTO duo_likes VALUES(?,?,?,?,?)")
+  .bind(me.provider,String(me.id),target.provider,String(target.id),Date.now()).run();
+ const back=await auth.db.prepare("SELECT 1 AS x FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+  .bind(target.provider,String(target.id),me.provider,String(me.id)).first();
+ return json({ok:true,match:!!back});
+}
+async function duoMatches(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ const me=auth.account;
+ const {results}=await auth.db.prepare(
+  `SELECT l.to_provider AS p,l.to_id AS id FROM duo_likes l
+   JOIN duo_likes r ON r.from_provider=l.to_provider AND r.from_id=l.to_id
+    AND r.to_provider=l.from_provider AND r.to_id=l.from_id
+   WHERE l.from_provider=? AND l.from_id=?`).bind(me.provider,String(me.id)).all();
+ const matches=[];
+ for(const r of results||[]){
+  const row=await auth.db.prepare("SELECT * FROM users WHERE provider=? AND provider_id=?").bind(r.p,r.id).first();
+  matches.push({key:await memberKey(env,r.p,r.id),name:publicNameOf(row),
+   battletag:row?.profile_battletag||row?.battletag||"",discord:row?.discord||""});
+ }
+ return json({ok:true,matches});
+}
+async function putTier(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const data={}; for(const L of["S","A","B","C","D"])
+  data[L]=Array.isArray(body?.tier?.[L])?body.tier[L].filter(x=>typeof x==="string").slice(0,55):[];
+ await auth.db.prepare(`INSERT INTO tier_lists VALUES(?,?,?,?)
+  ON CONFLICT(provider,provider_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`)
+  .bind(auth.account.provider,String(auth.account.id),JSON.stringify(data),Date.now()).run();
+ return json({ok:true});
+}
+async function getTierCommunity(env){
+ const db=await getDb(env); if(!db)return json({ok:false,error:"db_no_conectada"},503);
+ const {results}=await db.prepare("SELECT data FROM tier_lists").all();
+ const votes={};
+ for(const r of results||[]){let t={};try{t=JSON.parse(r.data||"{}")}catch{}
+  for(const L of["S","A","B","C","D"])for(const id of(t[L]||[])){
+   votes[id]=votes[id]||{total:0,by:{S:0,A:0,B:0,C:0,D:0}};
+   votes[id].by[L]++;votes[id].total++;}}
+ return json({ok:true,votes,lists:(results||[]).length});
+}
+
 async function adminPanel(env, request) {
   const sessionUser = await readSession(env, request);
   const user = await resolveUser(env, sessionUser);
@@ -1333,6 +1466,14 @@ export default {
     if (path === "/api/chat" && request.method === "POST") return sendChatMessage(env, request);
     if (path.startsWith("/api/chat/") && request.method === "DELETE")
       return deleteChatMessage(env, request, Number(path.split("/").pop()) || 0);
+    if (path === "/api/shared" && request.method === "GET") return getShared(env);
+    if (path === "/api/shared" && request.method === "POST") return putShared(env, request);
+    if (path === "/api/friends" && request.method === "GET") return listFriends(env, request);
+    if (path === "/api/friends" && request.method === "POST") return friendAction(env, request);
+    if (path === "/api/duo/like" && request.method === "POST") return duoLike(env, request);
+    if (path === "/api/duo/matches" && request.method === "GET") return duoMatches(env, request);
+    if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
+    if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");

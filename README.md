@@ -433,3 +433,16 @@ naranja e invisible). Privados y chat general comparten el aspecto
 del prototipo: sin burbuja, avatar hexagonal, nombre, medalla de
 rango, rol, hora (con día si no es hoy) y texto. El hilo privado
 recibe del servidor los datos de ambas personas (`me` y `other`).
+
+## Compartido real, amigos y dos juegos (22 dic 2026)
+Equipos+solicitudes, torneos+inscripciones, tabla (victorias de equipos),
+sorteos, avisos de comunidad y retos semanales se guardan en D1
+(`shared_collections`) y se ven igual para todos; crear sorteos/retos/avisos
+sigue siendo solo admin. Buscar dúo lista miembros reales y el match mutuo
+se guarda en `duo_likes`. Tier list de comunidad suma las listas guardadas
+en `tier_lists`; clasificación del juego sale de los puntos sincronizados.
+Amigos (`friends`): solicitud, aceptar/rechazar y conectado/desconectado
+solo entre amigos (en Miembros no se ve). Dos juegos diarios alternando
+pistas/ulti/mapa/mayor/Habilidades (recuadros sobre icono en
+`assets/abilities/`)/Siluetas/Categorías verde-rojo; sobres solo al
+completar los dos. Extensión de Chrome: más adelante.

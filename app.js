@@ -2557,7 +2557,7 @@ async function renderDuoFlash(){
  const box=$("#flashList");if(!box||tab!=="duo"||sub.duo!=="flash")return;
  const me=(S.profile?.name||"").toLowerCase();
  const flash=(membersData||[]).filter(m=>m.flashUntil>Date.now()&&m.name.toLowerCase()!==me);
- box.innerHTML=flash.length?`<div class="members-grid">${flash.map(m=>{
+ box.innerHTML=flash.length?`<div class="members-grid flash-grid">${flash.map(m=>{
    const idx=membersData.indexOf(m);return memberCard(m,idx,true)}).join("")}</div>`
   :'<div class="card"><p class="mut">Nadie más tiene el Flash activo en este momento. Actívalo y saldrás aquí dos horas.</p></div>';
  tickCountdowns();
@@ -2828,9 +2828,10 @@ async function loadMembers(force){
 }
 function memberCard(m,idx,showFlashCountdown=false){
  const flash=m.flashUntil>Date.now();
+ const compact=showFlashCountdown;
  const av=m.avatar?`<img class="member-av" src="${esc(m.avatar)}" alt="">`
-  :`<span class="hex" style="width:52px;height:52px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
- return `<article class="card hoverable member-card" onclick="openPublicProfileByIndex(${idx})"
+  :`<span class="hex" style="width:${compact?36:52}px;height:${compact?36:52}px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+ return `<article class="card hoverable member-card${compact?" flash-card":""}" onclick="openPublicProfileByIndex(${idx})"
    title="Ver perfil de ${esc(m.name)}">
   <div class="member-head">${av}
    <div style="flex:1;min-width:0">

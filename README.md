@@ -541,3 +541,12 @@ lista, esta se refresca y esa tarjeta desaparece. Solo en esa lista,
 no en Todos los miembros. Subir `app.js`, `style.css`, `index.html` y
 `README.md` a GitHub sustituyendo; Cloudflare publica solo, caché
 `v=20261223m`. `_worker.js` no cambia.
+
+## Tarjeta Flash más pequeña (23 dic 2026)
+Las tarjetas de Buscar dúo > Flash > Buscando dúo ahora son compactas
+(clases `flash-grid`/`flash-card`): rejilla de 205px, menos padding,
+avatar de 36px, nombre y etiquetas más pequeños y márgenes reducidos.
+Se mantiene toda la información (nombre, rango, rol, servidor, equipo y
+cuenta atrás visible) y las tarjetas de Miembros no cambian. Subir
+`app.js`, `style.css`, `index.html` y `README.md` a GitHub sustituyendo;
+Cloudflare publica solo, caché `v=20261223n`. `_worker.js` no cambia.

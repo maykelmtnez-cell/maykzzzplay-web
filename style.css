@@ -856,6 +856,19 @@ footer .socials{margin:0 0 0 auto}
 .member-team{margin-top:10px}
 .member-flash{margin-top:8px;color:#2fd6a3;font-size:13px;font-weight:800}
 .member-flash b{font-variant-numeric:tabular-nums}
+/* Tarjeta compacta solo en Buscar dúo > Flash > Buscando dúo ahora */
+.members-grid.flash-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+.member-card.flash-card{padding:10px 12px}
+.flash-card .member-head{gap:10px}
+.flash-card .member-av{width:36px;height:36px;border-width:1px}
+.flash-card .member-name{font-size:19px}
+.flash-card .small{font-size:12px}
+.flash-card .rankimg{width:19px;height:19px;vertical-align:-5px}
+.flash-card .member-meta{gap:6px;margin-top:7px}
+.flash-card .rolechip{font-size:12px;padding:1px 8px}
+.flash-card .tag{font-size:12px;padding:1px 8px}
+.flash-card .member-team{margin-top:5px}
+.flash-card .member-flash{margin-top:4px;font-size:12px}
 .member-profile h3{margin:18px 0 8px}
 .member-socials{justify-content:flex-start}
 .member-discord{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;color:#fff;font-weight:800}
@@ -868,7 +881,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .member-stats span{font-size:12px;color:var(--dim)}
 .linked-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
 .linked-row .soc-ic{width:20px;height:20px;vertical-align:-4px}
-@media(max-width:640px){.members-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.members-grid{grid-template-columns:1fr}.members-grid.flash-grid{grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr))}}
 
 /* Juegos nuevos + amigos */
 .ability-box{position:relative;width:220px;height:220px;margin:14px auto;border-radius:10px;overflow:hidden;background:#10182e}

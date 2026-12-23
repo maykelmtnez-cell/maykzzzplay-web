@@ -125,6 +125,9 @@ if(!Array.isArray(S.duo.received))S.duo.received=[];
 if(S.profile)S.profile.server=normServer(S.profile.server);
 S.duo.server=normServer(S.duo.server);
 for(const t of[...(S.teams||[]),...(S.tournaments||[])])if(t)t.server=normServer(t.server);
+const TEAM_ROLES=["Tanque","DPS","DPS","Support","Support","Suplente","Suplente"];
+function padTeam(t){if(t&&Array.isArray(t.members))t.members=[...t.members.slice(0,7),...Array(7).fill(null)].slice(0,7);return t}
+for(const t of S.teams||[])padTeam(t);
 S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
 function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set(),out={S:[],A:[],B:[],C:[],D:[]};
  const src=(S.tier&&typeof S.tier==="object"&&!Array.isArray(S.tier))?S.tier:{};
@@ -402,6 +405,7 @@ function renderChrome(){
     </div>
    </div>
   </div>
+  <div class="live-schedule">🔴 Todos los días en directo a las 00:00 CET</div>
   <div class="socials">${SOCIALS}</div>
   <div class="kicker">COMPETITIVO 5V5 · 1 TANQUE · 2 DPS · 2 SUPPORTS</div>
   <div class="headline">MONTA TU EQUIPO<br><span class="org">Y A COMPETIR</span></div>
@@ -414,7 +418,7 @@ function renderChrome(){
    ${g?`<a class="giveaway-link" href="#" onclick="go('sorteos');return false">🎁 ${g} sorteo para subs</a>`:""}
   </div>
   ${t?`<div class="myteam-strip">${emblemHtml(t,44)}
-    <span>Tu equipo: <b>${esc(t.name)}</b> (${teamCount(t)}/5 · ${esc(t.server)})</span>
+    <span>Tu equipo: <b>${esc(t.name)}</b> (${teamCount(t)}/7 · ${esc(t.server)})</span>
     <a href="#" onclick="go('miequipo');return false">Gestionarlo en Mi equipo</a></div>`:""}
  </div>`;
  ensureMembersCount();
@@ -444,7 +448,7 @@ function emblemHtml(t,size=52){
 }
 function zoomTeamImg(id){const t=S.teams.find(x=>x.id===id);if(!t||!t.img)return;
  modal(`<div style="text-align:center"><img src="${t.img}" style="max-width:100%;border-radius:6px" alt="${esc(t.name)}">
- <h2 style="margin:12px 0 4px">${esc(t.name)}</h2><p class="mut">${esc(t.server)} · ${teamCount(t)}/5 jugadores</p>
+ <h2 style="margin:12px 0 4px">${esc(t.name)}</h2><p class="mut">${esc(t.server)} · ${teamCount(t)}/7 jugadores</p>
  <button class="btn" onclick="closeModal()">Cerrar</button></div>`)}
 function openBell(){
  const list=S.notices.slice(0,12);
@@ -482,7 +486,7 @@ VIEWS.inicio=function(){
  const today=madridDay(),done=!!S.game.results[today];
  const my=myTeam();
  const open=S.teams.filter(x=>teamCount(x)<5);
- const holes=S.teams.reduce((a,x)=>a+(5-teamCount(x)),0);
+ const holes=S.teams.reduce((a,x)=>a+(7-teamCount(x)),0);
  const sTier=(S.tier.S||[]).slice(0,6);
  const cards=Object.keys(S.collection).length;
  const got=badges().filter(b=>b.got).length;
@@ -578,8 +582,8 @@ VIEWS.inicio=function(){
  tickCountdowns();
 };
 function missingRoles(t){
- const roles=["Tanque","DPS","DPS","Support","Support"],need={};
- roles.forEach((r,i)=>{if(!t.members[i])need[r]=(need[r]||0)+1});
+ const need={};
+ TEAM_ROLES.forEach((r,i)=>{if(!t.members[i])need[r]=(need[r]||0)+1});
  return Object.entries(need);
 }
 function teamMini(t){
@@ -595,7 +599,7 @@ function teamMini(t){
       ?miss.map(([r,n])=>`<span class="rolechip role-${r}">BUSCA ${n} ${r.toUpperCase()}</span>`).join("")
       :'<span class="rolechip" style="background:var(--gold)">EQUIPO COMPLETO</span>'}</div>
    </div>
-   <div style="text-align:center"><div class="cond" style="font-size:32px;color:var(--accent)">${teamCount(t)}/5</div>
+   <div style="text-align:center"><div class="cond" style="font-size:32px;color:var(--accent)">${teamCount(t)}/7</div>
    <div class="small" style="font-size:11px">jugadores</div></div>
   </div></div>`;
 }
@@ -609,7 +613,7 @@ VIEWS.equipos=function(){
    <option value="">Todos los servidores (${S.teams.length})</option>
    ${SERVERS.map(s=>`<option value="${s}">${s} (${S.teams.filter(t=>t.server===s).length})</option>`).join("")}</select>
   <select id="f-role" style="max-width:220px" onchange="filterTeams()">
-   <option value="">Cualquier hueco</option><option>Tanque</option><option>DPS</option><option>Support</option></select>
+   <option value="">Cualquier hueco</option><option>Tanque</option><option>DPS</option><option>Support</option><option>Suplente</option></select>
   <input id="f-q" style="max-width:260px" placeholder="Buscar equipo…" oninput="filterTeams()">
  </div><div id="teamlist"></div>`;
  filterTeams();
@@ -623,16 +627,17 @@ function filterTeams(){
     <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>`;
 }
 function teamCard(t){
- const roles=["Tanque","DPS","DPS","Support","Support"];
  const mine=S.profile&&t.members.some(m=>m&&m.name===S.profile.name);
- const slots=roles.map((r,i)=>{const m=t.members[i];
+ const slotHtml=i=>{const r=TEAM_ROLES[i],m=t.members[i];
   const pending=(t.requests||[]).some(x=>x.slot===i&&x.name===S.profile?.name&&x.status==="pendiente");
   return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
    ${m?` <button type="button" class="name-link" data-name="${esc(m.name)}" data-rank="${esc(m.rank||"")}" data-role="${r}" data-server="${esc(t.server)}" data-team="${esc(t.name)}" onclick="openPublicProfileByName(this.dataset.name,this.dataset)" title="Ver perfil de ${esc(m.name)}"><b>${esc(m.name)}</b></button> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
       :' <span class="mut">Hueco libre</span>'}</span>
    ${!m&&!mine?(pending?'<span class="tag gold">Solicitud enviada</span>'
       :`<button class="btn" style="font-size:16px;padding:7px 18px" onclick="requestJoin('${t.id}',${i})">Solicitar unirme</button>`):""}
-  </div>`}).join("");
+  </div>`};
+ const slots=[0,1,2,3,4].map(slotHtml).join("")+
+  `<div class="subsrow">${slotHtml(5)}${slotHtml(6)}</div>`;
  return `<details class="card team" style="margin-bottom:12px">
   <summary><div class="teammini">${emblemHtml(t,38)}
    <div style="flex:1;min-width:0">
@@ -640,9 +645,9 @@ function teamCard(t){
      <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:3px">${esc(t.server)}</span>
      ${mine?'<span class="tag org">Tu equipo</span>':""}</div>
     <div class="team-desc">${esc(t.desc||"Sin descripción")}</div>
-    <div class="small">${5-teamCount(t)} huecos libres <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span></div>
+    <div class="small">${7-teamCount(t)} huecos libres <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span></div>
    </div>
-   <div style="text-align:center"><div class="cond" style="font-size:30px;color:var(--accent)">${teamCount(t)}/5</div>
+   <div style="text-align:center"><div class="cond" style="font-size:30px;color:var(--accent)">${teamCount(t)}/7</div>
    <div class="small" style="font-size:11px">jugadores</div></div>
   </div></summary>
   <div class="team-body">${slots}
@@ -652,7 +657,7 @@ function teamCard(t){
 function requestJoin(id,slot){
  if(!needProfile())return;
  if(myTeam()){alert("Ya estás en un equipo. Sal primero si quieres cambiar.");return}
- const t=S.teams.find(x=>x.id===id),roles=["Tanque","DPS","DPS","Support","Support"];
+ const t=S.teams.find(x=>x.id===id),roles=TEAM_ROLES;
  modal(`<h2>Solicitar unirme a ${esc(t.name)}</h2>
  <p class="mut">Pides el hueco de <b>${roles[slot]}</b>. Solo el capitán verá tu solicitud.</p>
  <label>Mensaje para el capitán (opcional)</label>
@@ -734,7 +739,7 @@ function saveTeam(id){
  const data={name,tag:$("#tm-tag").value.trim().toUpperCase(),desc:$("#tm-desc").value.trim(),
    server:$("#tm-server").value,img:teamImgDraft.img,imgScale:teamImgDraft.scale,imgX:teamImgDraft.x,imgY:teamImgDraft.y};
  if(id){Object.assign(S.teams.find(t=>t.id===id),data)}
- else{const members=[null,null,null,null,null];
+ else{const members=[null,null,null,null,null,null,null];
   members[+$("#tm-slot").value]={name:S.profile.name,rank:S.profile.rank};
   S.teams.unshift({id:uid(),...data,captain:S.profile.name,members,wins:0,losses:0,requests:[]});
   notify("Equipo creado","Tu equipo «"+name+"» ya está en la lista. Comparte la página para llenar los huecos.");}
@@ -824,7 +829,7 @@ VIEWS.miequipo=function(){
   <div class="row"><button class="btn" onclick="editTeam()">+ Crear equipo</button>
   <button class="btn ghost" onclick="go('equipos')">Ver equipos con huecos</button></div></div>`;return}
  const captain=t.captain===S.profile.name;
- const roles=["Tanque","DPS","DPS","Support","Support"];
+ const roles=TEAM_ROLES;
  const reqs=(t.requests||[]).filter(r=>r.status==="pendiente");
  const myTours=S.tournaments.filter(x=>x.signups.some(s=>s.name===t.name||s.name===S.profile.name));
  $("#main").innerHTML=`<div class="spread"><h1>🛡️ Mi equipo</h1>
@@ -833,13 +838,13 @@ VIEWS.miequipo=function(){
   <div style="flex:1"><div class="cond" style="font-size:32px">[${esc(t.tag||"—")}] ${esc(t.name)}
    <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:5px">${esc(t.server)}</span></div>
    <div class="mut">${esc(t.desc||"Sin descripción")}</div>
-   <div class="small">${teamCount(t)}/5 jugadores <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span> · Capitán: ${esc(t.captain)}</div></div></div>
-  <div style="margin-top:12px">${roles.map((r,i)=>{const m=t.members[i];
+   <div class="small">${teamCount(t)}/7 jugadores <span class="vd">· <span class="v">${t.wins||0}V</span> · <span class="d">${t.losses||0}D</span></span> · Capitán: ${esc(t.captain)}</div></div></div>
+  <div style="margin-top:12px">${(()=>{const sh=i=>{const r=roles[i],m=t.members[i];
    return `<div class="slotrow"><span><span class="rolechip role-${r}">${r}</span>
     ${m?` <button type="button" class="name-link" data-name="${esc(m.name)}" data-rank="${esc(m.rank||"")}" data-role="${r}" data-server="${esc(t.server)}" data-team="${esc(t.name)}" onclick="openPublicProfileByName(this.dataset.name,this.dataset)" title="Ver perfil de ${esc(m.name)}"><b>${esc(m.name)}</b></button> ${rankImg(m.rank)} <span class="small">${esc(m.rank||"")}${m.name===t.captain?" · 👑 Capitán":""}</span>`
        :' <span class="mut">Hueco libre</span>'}</span>
     ${captain&&m&&m.name!==S.profile.name?`<button class="btn ghost" onclick="kickMember('${t.id}',${i})">Expulsar</button>`:""}
-   </div>`}).join("")}</div>
+   </div>`};return [0,1,2,3,4].map(sh).join("")+`<div class="subsrow">${sh(5)}${sh(6)}</div>`})()}</div>
   <div class="row" style="margin-top:14px">
    ${captain?`<button class="btn ghost" onclick="toggleRecordForm('${t.id}')">Anotar partida</button>
               <button class="btn red" onclick="deleteTeam('${t.id}')">Disolver equipo</button>`
@@ -1266,7 +1271,7 @@ VIEWS.tabla=function(){
     <span class="tabla-pos ${i===0?"first":""}">${i+1}</span>
     <span class="tabla-team">${emblemHtml(t,30)}
      <span style="min-width:0"><span class="team-name"><span style="color:${SERVER_COLOR[t.server]}">[${esc(t.tag||"—")}]</span> ${esc(t.name)}</span>
-     <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/5 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span>
+     <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/7 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span>
      ${isAdmin()?`<button class="btn ghost small-btn tabla-edit" onclick="editTeamScore('${t.id}')">✏️ Modificar V/D · admin</button>`:""}</span></span>
     <span class="tabla-num v">${w}</span><span class="tabla-num d">${l}</span>
     <span class="tabla-pct">${w+l?Math.round(w/(w+l)*100):0}%</span>
@@ -3247,6 +3252,7 @@ function sharedData(name){
 function applyShared(name,data){
  if(!Array.isArray(data))return;
  data=data.map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)}:x);
+ if(name==="teams")data.forEach(padTeam);
  if(name==="notices"){
   const personal=S.notices.filter(n=>n.scope!=="Comunidad");
   const readIds=new Set(S.notices.filter(n=>n.read).map(n=>n.id));

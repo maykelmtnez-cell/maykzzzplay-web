@@ -1184,12 +1184,19 @@ async function putShared(env,request){
  if(SHARED_ADMIN_ONLY.has(name)&&!auth.user.isAdmin&&name!=="tournaments")return json({ok:false,error:"solo_admin"},403);
  if(!Array.isArray(body.data)||body.data.length>500)return json({ok:false,error:"datos_no_validos"},400);
  body.data=body.data.map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)||x.server}:x);
+ // Equipos de 7 (5 titulares + 2 suplentes): rellenar huecos de
+ // equipos antiguos de 5 antes de comparar, para que el relleno
+ // solo no cuente como cambio ni lo rechace el anti-borrado.
+ const padMembers=t=>{if(t&&Array.isArray(t.members))
+  t.members=[...t.members.slice(0,7),...Array(7).fill(null)].slice(0,7);return t};
+ if(name==="teams")body.data.forEach(padMembers);
  const cur=await auth.db.prepare("SELECT data,version FROM shared_collections WHERE name=?").bind(name).first();
  const curVersion=cur?.version||0;
  // Sin la versión que viste no se sobrescribe: datos viejos/vacíos fuera.
  if(Number(body.baseVersion)!==curVersion)
   return json({ok:false,error:"version_conflicto",version:curVersion},409);
  const oldList=parseJsonArray(cur?.data);
+ if(name==="teams")oldList.forEach(padMembers);
  const isAdm=!!auth.user.isAdmin;
  const actorNames=actorNamesOf(auth);
  const actorKey=await memberKey(env,auth.account.provider,auth.account.id);

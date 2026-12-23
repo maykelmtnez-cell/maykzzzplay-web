@@ -107,7 +107,10 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
 .pill{position:absolute;top:2px;right:8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;
  background:#ff4655;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;z-index:2}
 .pill.green{background:#2fd6a3;color:#06251b}
-.socials{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 6px}
+.live-schedule{margin:20px 0 2px;font-family:"Barlow Condensed";font-style:italic;font-weight:800;
+ font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+.live-schedule::first-letter{color:#ff4655}
+.socials{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 6px}
 .socials a{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none;
  font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:16px;
  padding:8px 20px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
@@ -199,7 +202,7 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
 .rolechip{font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;
  font-size:14px;padding:2px 11px;color:#0b1220;
  clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
-.role-Tanque{background:#3fa9f5}.role-DPS{background:#ff4655}.role-Support{background:#2fd6a3}
+.role-Tanque{background:#3fa9f5}.role-DPS{background:#ff4655}.role-Support{background:#2fd6a3}.role-Suplente{background:#b388ff}
 .sidecard{border-radius:6px;padding:16px;color:#fff;margin-bottom:14px;transition:transform .15s,box-shadow .15s}
 .sidecard:hover{transform:scale(1.015)}
 .duo-side{background:linear-gradient(150deg,#9d174d,#2a0a1c);box-shadow:0 0 16px rgba(255,92,138,.3)}
@@ -215,6 +218,11 @@ details.team summary::-webkit-details-marker{display:none}
 .team-body{padding:0 16px 16px;border-top:1px solid var(--border)}
 .slotrow{display:flex;justify-content:space-between;align-items:center;gap:10px;
  border-bottom:1px solid var(--border);padding:8px 0;flex-wrap:wrap}
+.subsrow{display:flex}
+.subsrow .slotrow{flex:1 1 0;min-width:0}
+.subsrow .slotrow+.slotrow{border-left:1px solid var(--border);padding-left:14px;margin-left:14px}
+@media(max-width:560px){.subsrow{flex-direction:column}
+ .subsrow .slotrow+.slotrow{border-left:0;padding-left:0;margin-left:0}}
 .team-name{font-family:"Barlow Condensed";font-style:italic;font-weight:800;text-transform:uppercase;font-size:22px;line-height:1.1}
 .team-desc{font-size:13px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tabla-panel{padding:16px}

@@ -559,3 +559,15 @@ plataforma coinciden = turquesa verdoso; solo uno de los dos = naranja;
 ninguno = rojo. Al pasar el ratón, el título dice qué coincide. Subir
 `app.js`, `style.css`, `index.html` y `README.md` a GitHub sustituyendo;
 Cloudflare publica solo, caché `v=20261223o`. `_worker.js` no cambia.
+
+## Directo diario y suplentes (23 dic 2026)
+Entre el logo y las redes de la cabecera: «Todos los días en directo
+a las 00:00 CET». Equipos de 7: 5 titulares (Tanque, 2 DPS,
+2 Support) y 2 suplentes lado a lado debajo del último Support,
+separados por barra vertical (en móvil se apilan); se puede solicitar
+y aceptar hueco de suplente igual que los demás, filtro «Suplente» en
+Equipos y contadores /7. Equipos antiguos de 5 se rellenan a 7 en
+cliente y servidor antes de comparar, sin tocar el anti-borrado
+(baseVersion/captainKey). Subir `_worker.js`, `app.js`, `style.css`,
+`index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
+solo, caché `v=20261223p`.

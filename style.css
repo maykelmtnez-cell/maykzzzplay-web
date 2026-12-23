@@ -892,6 +892,8 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .fold[open] .fold-arrow{transform:rotate(90deg)}
 .fold-body{padding:8px 2px}.fold-body.compact{padding:4px 2px}
 .friend-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 10px;border-bottom:1px solid var(--border)}
+.friend-name{appearance:none;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.friend-name:hover,.friend-name:focus-visible{color:#ffd23f;text-decoration:underline;text-underline-offset:3px;outline:none}
 .small-btn{padding:5px 12px;font-size:14px}
 .duo-deck-wrap{display:flex;align-items:center;justify-content:center;gap:6px;max-width:560px;margin:0 auto}
 .duo-arrow{font-size:54px;font-weight:800;color:#ff5c8a;text-shadow:0 0 14px rgba(255,92,138,.7);transition:opacity .1s;user-select:none}
@@ -925,3 +927,6 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .msg-del{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--muted,#9fb3c8);cursor:pointer;font-size:15px}
 .msg-del:hover{color:#fff;border-color:#ff5a5a;background:rgba(255,90,90,.18)}
 .silhouette-box img{transform:scale(1.12)}
+.tabla-search{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.tabla-search input{flex:1;min-width:0}
+.tabla-edit{margin-top:6px}

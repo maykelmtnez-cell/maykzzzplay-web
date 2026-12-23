@@ -1169,6 +1169,8 @@ async function putShared(env,request){
   for(const[k,x]of oldMap)if(k&&!newMap.has(k))
    await auth.db.prepare("INSERT INTO history_log(action,kind,name,actor,created_at) VALUES(?,?,?,?,?)")
     .bind("eliminado",kinds[name]||name,labelOf(x),actor,Date.now()).run();
+  // Máximo 50 movimientos en el historial: los más antiguos se borran.
+  await auth.db.prepare("DELETE FROM history_log WHERE id NOT IN (SELECT id FROM history_log ORDER BY id DESC LIMIT 50)").run();
  }catch(e){}
  const version=(cur?.version||0)+1;
  await auth.db.prepare(`INSERT INTO shared_collections(name,data,version,updated_at) VALUES(?,?,?,?)
@@ -1363,8 +1365,9 @@ async function adminPanel(env, request) {
   const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM users").first();
   let history = [];
   try {
+    await db.prepare("DELETE FROM history_log WHERE id NOT IN (SELECT id FROM history_log ORDER BY id DESC LIMIT 50)").run();
     const h = await db.prepare(
-      "SELECT action,kind,name,actor,created_at FROM history_log ORDER BY id DESC LIMIT 100").all();
+      "SELECT action,kind,name,actor,created_at FROM history_log ORDER BY id DESC LIMIT 50").all();
     history = (h.results || []).map((x) => ({ action: x.action, kind: x.kind,
       name: x.name, actor: x.actor, at: x.created_at }));
   } catch (e) {}

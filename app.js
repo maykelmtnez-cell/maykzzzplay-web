@@ -1159,22 +1159,49 @@ function resetDaily(){
 }
 
 /* ---------------- TABLA ---------------- */
+let tablaQuery="";
+function editTeamScore(id){
+ if(!adminOnly())return;
+ const t=S.teams.find(x=>x.id===id);if(!t)return;
+ modal(`<h2>👑 Modificar puntuación</h2>
+ <p class="mut">${esc(t.name)} · solo administrador. Cambia las victorias y derrotas del equipo en la clasificación.</p>
+ <div class="formgrid">
+  <div><label>Victorias</label><input id="score-wins" type="number" min="0" step="1" inputmode="numeric" value="${t.wins||0}"></div>
+  <div><label>Derrotas</label><input id="score-losses" type="number" min="0" step="1" inputmode="numeric" value="${t.losses||0}"></div>
+ </div>
+ <div class="row" style="margin-top:16px"><button class="btn" onclick="saveTeamScore('${t.id}')">Guardar puntuación</button>
+ <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
+}
+function saveTeamScore(id){
+ if(!adminOnly())return;
+ const t=S.teams.find(x=>x.id===id);if(!t)return;
+ const w=Number($("#score-wins")?.value),l=Number($("#score-losses")?.value);
+ if(!Number.isInteger(w)||!Number.isInteger(l)||w<0||l<0){alert("Pon números enteros de 0 en adelante.");return}
+ t.wins=w;t.losses=l;save();closeModal();VIEWS.tabla();
+}
 VIEWS.tabla=function(){
- const rows=[...S.teams].sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
+ if(!isAdmin())loadAuth().then(()=>{if(tab==="tabla")VIEWS.tabla()});
+ const all=[...S.teams].sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
+ const q=tablaQuery.trim().toLowerCase();
+ const rows=all.map((t,i)=>({t,i})).filter(({t})=>!q||String(t.name||"").toLowerCase().includes(q)||String(t.tag||"").toLowerCase().includes(q));
  const mine=myTeam(),captain=mine&&S.profile&&mine.captain===S.profile.name;
  $("#main").innerHTML=`<h1 style="font-size:36px">⚔️ Clasificación</h1>
  <p class="mut">Equipos ordenados por victorias. El capitán anota cada partida aquí o desde Mi equipo.</p>
- <div class="card tabla-panel">${rows.length?`
+ <div class="card tabla-panel">
+  <div class="tabla-search"><span aria-hidden="true">🔎</span><input id="tabla-search" type="search" placeholder="Buscar equipo por nombre…" value="${esc(tablaQuery)}" oninput="tablaQuery=this.value;VIEWS.tabla();const el=document.getElementById('tabla-search');el.focus();el.setSelectionRange(el.value.length,el.value.length)" aria-label="Buscar equipo por nombre"></div>
+  ${all.length?(rows.length?`
   <div class="tabla-head"><span>#</span><span>Equipo</span><span class="hv">V</span><span class="hd">D</span><span class="hp">% Vic</span></div>
-  ${rows.map((t,i)=>{const w=t.wins||0,l=t.losses||0,cap=t.members.find(m=>m&&m.name===t.captain);
+  ${rows.map(({t,i})=>{const w=t.wins||0,l=t.losses||0,cap=t.members.find(m=>m&&m.name===t.captain);
    return `<div class="tabla-row">
     <span class="tabla-pos ${i===0?"first":""}">${i+1}</span>
     <span class="tabla-team">${emblemHtml(t,30)}
      <span style="min-width:0"><span class="team-name"><span style="color:${SERVER_COLOR[t.server]}">[${esc(t.tag||"—")}]</span> ${esc(t.name)}</span>
-     <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/5 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span></span></span>
+     <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/5 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span>
+     ${isAdmin()?`<button class="btn ghost small-btn tabla-edit" onclick="editTeamScore('${t.id}')">✏️ Modificar V/D · admin</button>`:""}</span></span>
     <span class="tabla-num v">${w}</span><span class="tabla-num d">${l}</span>
     <span class="tabla-pct">${w+l?Math.round(w/(w+l)*100):0}%</span>
    </div>`}).join("")}`
+  :`<p class="mut">Ningún equipo coincide con «${esc(tablaQuery)}».</p>`)
   :`<p class="mut">Aún no hay equipos en la clasificación. Crea el tuyo y anota vuestras partidas.</p>
     <button class="btn" onclick="editTeam()">+ Crear equipo</button>`}
   ${captain?`<div id="record-box">${recordState.teamId===mine.id?recordFormHtml(mine):""}</div>
@@ -2714,6 +2741,26 @@ function renderMembersList(){
 function openPublicProfileByIndex(idx){
  const m=membersData?.[idx];if(m)openPublicProfile(m);
 }
+async function openFriendProfile(key){
+ const f=[...(friendsData.friends||[]),...(friendsData.incoming||[]),...(friendsData.outgoing||[])]
+  .find(x=>x.key===key);
+ if(!f)return;
+ const find=()=>membersData?.find(m=>m.key===key)||
+  membersData?.find(m=>memberAliases(m).includes(String(f.name||"").toLowerCase()));
+ let m=find();
+ if(!m){
+  modal(`<h2>👤 ${esc(f.name)}</h2><p class="mut">Cargando su tarjeta…</p>
+   <div class="row"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+  try{await fetchMembers();m=find()}catch(e){}
+  if(!$("#modal").classList.contains("on"))return;
+ }
+ if(m){openPublicProfile(m);return}
+ openPublicProfile({key,name:f.name,rank:f.rank||"Sin rango",role:f.role||"",
+  server:normServer(f.server),team:f.team||"",heroes:[],badges:null,
+  instagram:"",twitch:"",discord:"",battletag:"",winsSolo:null,winsTeam:null,avatar:"",
+  gamePoints:null,gameStreak:null,bestStreak:null,cardsOwned:null,packsOpened:null,
+  platform:"",presentation:"",memberSince:0,providers:[]});
+}
 async function openPublicProfileByName(name,fallback){
  const wanted=String(name||"").toLowerCase();
  const find=()=>membersData?.find(m=>memberAliases(m).includes(wanted));
@@ -2975,6 +3022,16 @@ function adminUserRow(u){
  </div>`;
 }
 let panelOpen={online:true,all:false,history:false};
+let panelHistoryCache=[],panelHistoryPage=0;
+function renderPanelHistory(){
+ const box=$("#panelHistoryBody");if(!box)return;
+ const hist=panelHistoryCache.slice(0,50),pages=Math.max(1,Math.ceil(hist.length/5));
+ panelHistoryPage=Math.min(Math.max(0,panelHistoryPage),pages-1);
+ const page=hist.slice(panelHistoryPage*5,panelHistoryPage*5+5);
+ box.innerHTML=(page.length?page.map(h=>`<div class="admin-row"><span>${h.action==="eliminado"?"🗑️":"✨"}</span><span style="flex:1;min-width:150px"><b>${esc(h.kind)} ${esc(h.action)}:</b> ${esc(h.name)}<br><span class="small">${h.actor?"por "+esc(h.actor)+" · ":""}${new Date(h.at).toLocaleString("es-ES")}</span></span></div>`).join("")
+   :'<p class="mut">Todavía no hay movimientos. Aquí saldrá qué equipos, torneos, sorteos, retos y avisos se crean o se eliminan, quién y cuándo.</p>')
+  +(pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="btn ${i===panelHistoryPage?"":"ghost"} small-btn" onclick="panelHistoryPage=${i};renderPanelHistory()">${i+1}</button>`).join("")}</div>`:"");
+}
 async function loadAdminPanel(){
  const box=$("#panelBody");if(!box)return;
  let data=null;
@@ -2994,7 +3051,7 @@ async function loadAdminPanel(){
   box.innerHTML='<div class="card"><p class="mut">No se ha podido cargar el panel. Pulsa Actualizar para reintentarlo.</p></div>';
   return;
  }
- const online=data.users.filter(u=>u.online),hist=data.history||[];
+ const online=data.users.filter(u=>u.online),hist=(data.history||[]).slice(0,50);panelHistoryCache=hist;
  box.innerHTML=`
  <div class="grid2" style="margin-bottom:14px">
   <div class="card" style="text-align:center"><div class="count">${data.total}</div>
@@ -3009,9 +3066,9 @@ async function loadAdminPanel(){
  <div class="fold-body card">${data.users.length?data.users.map(adminUserRow).join("")
    :'<p class="mut">Todavía no hay nadie registrado. La gente aparece aquí al iniciar sesión con Twitch o Battle.net.</p>'}</div></details>
  <details class="fold" ${panelOpen.history?"open":""} ontoggle="panelOpen.history=this.open"><summary><span class="fold-arrow">▸</span> 🕘 Historial (${hist.length})</summary>
- <div class="fold-body card">${hist.length?hist.map(h=>`<div class="admin-row"><span>${h.action==="eliminado"?"🗑️":"✨"}</span><span style="flex:1;min-width:150px"><b>${esc(h.kind)} ${esc(h.action)}:</b> ${esc(h.name)}<br><span class="small">${h.actor?"por "+esc(h.actor)+" · ":""}${new Date(h.at).toLocaleString("es-ES")}</span></span></div>`).join("")
-   :'<p class="mut">Todavía no hay movimientos. Aquí saldrá qué equipos, torneos, sorteos, retos y avisos se crean o se eliminan, quién y cuándo.</p>'}</div></details>
+ <div class="fold-body card" id="panelHistoryBody"></div></details>
  <p class="small" style="margin-top:10px">Actualizado a las ${new Date().toLocaleTimeString("es-ES")}. Se refresca solo cada 30 segundos mientras estés en el panel. Conectado = ha dado señal en los últimos 2 minutos.</p>`;
+ renderPanelHistory();
 }
 VIEWS.panel=function(){
  if(!isAdmin()){
@@ -3121,7 +3178,7 @@ async function loadFriends(){
 function renderFriends(){
  const box=$("#friendsBody");if(!box)return;
  const row=(f,btns)=>`<div class="friend-row">
-  <b><span class="presence-dot ${f.online?"on":"off"}"></span> ${esc(f.name)}</b>
+  <b><span class="presence-dot ${f.online?"on":"off"}"></span><button type="button" class="friend-name" onclick="openFriendProfile('${esc(f.key)}')" title="Ver perfil de ${esc(f.name)}">${esc(f.name)}</button></b>
   <span class="small">${f.online?"Conectado":"Desconectado"} · ${esc(f.rank||"")} ${esc(f.role||"")}</span>
   <span class="row" style="margin:0">${btns}</span></div>`;
  box.innerHTML=`<details class="fold" open><summary><span class="fold-arrow">▸</span> 👥 Mis amigos (${friendsData.friends.length})</summary>
@@ -3133,7 +3190,7 @@ function renderFriends(){
   `<button class="btn pink small-btn" onclick="openThread('${esc(f.name).replace(/'/g,"\'")}','${esc(f.key)}')">💬 Escribirle</button>
    <button class="btn ghost small-btn" onclick="friendAction('${esc(f.key)}','remove')">Eliminar</button>`)).join("")
   ||'<p class="mut" style="margin:6px 0">Aún no tienes amigos. Pulsa el nombre de un miembro y «Añadir amigo».</p>'}
- ${friendsData.outgoing.length?`<p class="small">Solicitudes enviadas: ${friendsData.outgoing.map(f=>esc(f.name)).join(", ")}</p>`:""}
+ ${friendsData.outgoing.length?`<p class="small">Solicitudes enviadas: ${friendsData.outgoing.map(f=>`<button type="button" class="friend-name" onclick="openFriendProfile('${esc(f.key)}')" title="Ver perfil de ${esc(f.name)}">${esc(f.name)}</button>`).join(", ")}</p>`:""}
  </div></details>`;
 }
 async function friendAction(key,action){

@@ -453,3 +453,6 @@ Primer intento ya destapa 5 de 25 recuadros repartidos por el icono; cada fallo 
 
 ## Cambios 23 dic 2026
 Buscar dúo con tarjetas swipe (prioridad servidor > plataforma > horario > rango), Flash con lista real en Buscar dúo > Flash, matches pendientes/aceptados, tier comunidad por mayoría con votos reales, historial en Panel, avisos desplegables máx. 15, Miembros desplegable, Instagram con ñ, plataforma en perfil, Sombra support, botón de mensaje privado en perfil completo y sonidos sutiles. Subir _worker.js, app.js, style.css, index.html y README.md a GitHub sustituyendo; las columnas/tabla nuevas se crean solas en D1.
+
+## Cambios 23 dic (segunda tanda)
+Flash mini iluminado, borrar match, Todos los miembros cerrado por defecto (Mis amigos visible), Panel con Conectados/Registrados/Historial plegables, rol que buscas hasta 2 («Me da igual» excluyente), servidores Europa/América/Asia (Latinoamérica/Norteamérica migran a América), privados 7 por página con ✕ para borrar conversación (solo deja de salirte a ti), Siluetas deformada que se forma sin verse del todo.

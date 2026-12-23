@@ -916,3 +916,12 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .duo-round.yes{background:#ff5c8a;color:#fff;box-shadow:0 8px 28px rgba(255,92,138,.55)}
 .match-accepted{border:2px solid #2fd6a3!important;box-shadow:0 0 16px rgba(47,214,163,.45)}
 @media(max-width:560px){.duo-arrow{font-size:36px}.duo-deck{min-height:600px}.duo-vs-av{width:84px;height:84px}}
+
+.flash-mini{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px}
+.flash-mini .flash-ic{font-size:26px}
+.flash-mini.on{border:2px solid #2fd6a3;box-shadow:0 0 18px rgba(47,214,163,.55);background:rgba(47,214,163,.12)}
+.flash-cd{color:#2fd6a3;font-size:18px;white-space:nowrap}
+.pager{display:flex;gap:8px;justify-content:center;padding:14px 0 4px;flex-wrap:wrap}
+.msg-del{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--muted,#9fb3c8);cursor:pointer;font-size:15px}
+.msg-del:hover{color:#fff;border-color:#ff5a5a;background:rgba(255,90,90,.18)}
+.silhouette-box img{transform:scale(1.12)}

@@ -36,8 +36,9 @@ const HEROES=[
 const heroById=id=>HEROES.find(h=>h.id===id);
 const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
 const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon","Top 500":"top-500"};
-const SERVERS=["Europa","Latinoamérica","Norteamérica","Asia"];
-const SERVER_COLOR={"Europa":"#3fa9f5","Latinoamérica":"#2fd6a3","Norteamérica":"#ff5c8a","Asia":"#ffd23f"};
+const SERVERS=["Europa","América","Asia"];
+const SERVER_COLOR={"Europa":"#3fa9f5","América":"#ff5c8a","Asia":"#ffd23f"};
+const normServer=s=>["Latinoamérica","Norteamérica"].includes(s)?"América":(SERVERS.includes(s)?s:(s||""));
 const MAPS=["King's Row","Ruta 66","Dorado","Hollywood","Eichenwalde","Midtown","Blizzard World","Ilios","Lijiang Tower","Oasis","Colosseo","New Queen Street"];
 const TABS=[
 ["inicio","🏠","#ffd23f","Inicio"],["equipos","🛡️","#3fa9f5","Equipos"],["torneos","🏆","#ffb020","Torneos"],
@@ -106,7 +107,7 @@ const DEF={profile:null,teams:[],tournaments:[],tier:{},tierSaved:"",
 game:{points:0,streak:0,bestStreak:0,lastDay:"",results:{}},packs:0,collection:{},credits:0,opened:0,
 challenges:[{id:"c1",title:"Gana 5 partidas esta semana",goal:5,progress:0,reward:1,done:false}],
 giveaways:[],notices:[{id:"n1",title:"¡Bienvenido a MaykzzzPlay!",body:"Entra cada día: juego diario, cartas, tier list y buscar dúo. Los torneos y sorteos son lo especial.",at:Date.now(),read:false,scope:"Comunidad"}],
-chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],wantRole:"Me da igual",myRole:"",roles:["Tanque","DPS","Support"],modes:["5v5","Competitiva"],mode:"5v5",platform:"PC",voice:true,voiceMode:"Sí, con voz",presentation:"",showNumber:true,schedule:"",hours:{},server:"",rank:"",discord:"",battletag:"",hidden:false,cardSaved:false},
+chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],wantRole:"Me da igual",wantRoles:["Me da igual"],myRole:"",roles:["Tanque","DPS","Support"],modes:["5v5","Competitiva"],mode:"5v5",platform:"PC",voice:true,voiceMode:"Sí, con voz",presentation:"",showNumber:true,schedule:"",hours:{},server:"",rank:"",discord:"",battletag:"",hidden:false,cardSaved:false},
 wins:{solo:0,team:0},stats:{challengesDone:0,tournaments:0,community:0},seenBadges:[]};
 let S;
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem("maykzzzplay")||"{}"))}catch(e){S=structuredClone(DEF)}
@@ -114,6 +115,14 @@ for(const k in DEF)if(S[k]===undefined)S[k]=structuredClone(DEF[k]);
 S.game=Object.assign(structuredClone(DEF.game),S.game);S.duo=Object.assign(structuredClone(DEF.duo),S.duo);
 if(!["PC","Consola"].includes(S.duo.platform))S.duo.platform="Consola";
 if(S.duo.wantRole==="Cualquiera")S.duo.wantRole="Me da igual";
+if(!Array.isArray(S.duo.wantRoles)||!S.duo.wantRoles.length)S.duo.wantRoles=[S.duo.wantRole||"Me da igual"];
+S.duo.wantRoles=[...new Set(S.duo.wantRoles.filter(r=>["Me da igual","Tanque","DPS","Support"].includes(r)))];
+if(S.duo.wantRoles.includes("Me da igual")||!S.duo.wantRoles.length)S.duo.wantRoles=["Me da igual"];
+else S.duo.wantRoles=S.duo.wantRoles.slice(0,2);
+S.duo.wantRole=S.duo.wantRoles.join(" + ");
+if(S.profile)S.profile.server=normServer(S.profile.server);
+S.duo.server=normServer(S.duo.server);
+for(const t of[...(S.teams||[]),...(S.tournaments||[])])if(t)t.server=normServer(t.server);
 S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
 function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set(),out={S:[],A:[],B:[],C:[],D:[]};
  const src=(S.tier&&typeof S.tier==="object"&&!Array.isArray(S.tier))?S.tier:{};
@@ -138,7 +147,7 @@ let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false},chec
 let profileSyncTimer=null,profileSyncHash="";
 function publicProfilePayload(){
  const p=S.profile;if(!p||!AUTH.user)return null;
- return{name:p.name||"",rank:p.rank||"Sin rango",role:p.role||"",server:p.server||"",
+ return{name:p.name||"",rank:p.rank||"Sin rango",role:p.role||"",server:normServer(p.server),
   team:myTeam()?.name||"",heroes:p.heroes||[],instagram:p.instagram||"",
   twitch:p.twitch||"",discord:p.discord||"",
   battletag:S.duo.battletag||p.battletag||"",
@@ -847,7 +856,8 @@ function startUnreadPolling(){
  clearInterval(unreadTimer);refreshUnread();
  unreadTimer=setInterval(refreshUnread,20000);
 }
-VIEWS.mensajes=function(){
+let conversationsPage=0,conversationsCache=[];
+VIEWS.mensajes=function(){conversationsPage=0;
  if(!AUTH.user){$("#main").innerHTML=`<h1>💬 Mensajes</h1><div class="card">
   <p class="mut">Inicia sesión con Twitch o Battle.net para escribir mensajes privados a la comunidad. Los mensajes llegan de verdad a la otra persona.</p>
   <button class="btn" onclick="openLogin()">Iniciar sesión</button></div>`;return}
@@ -861,25 +871,43 @@ VIEWS.mensajes=function(){
   if(!$("#modal").classList.contains("on"))loadConversations();
  },10000);
 };
+function renderConversations(){
+ const box=$("#conversationsBody");if(!box)return;
+ const list=conversationsCache,pages=Math.max(1,Math.ceil(list.length/7));
+ conversationsPage=Math.min(Math.max(0,conversationsPage),pages-1);
+ const page=list.slice(conversationsPage*7,conversationsPage*7+7);
+ box.innerHTML=(page.length?page.map(c=>{
+   const av=c.avatar?`<img class="msg-av" src="${esc(c.avatar)}" alt="">`
+    :`<span class="hex" style="width:44px;height:44px">${esc((c.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
+   return `<div class="msgrow" onclick="openThread('${esc(c.name).replace(/'/g,"\\'")}','${esc(c.key||"")}')">
+    ${av}
+    <span style="flex:1;min-width:0">${presenceDot(c.name)}<b>${esc(c.name)}</b><br>
+    <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastFromMe?"Tú: ":""}${esc(c.lastText)}</span></span>
+    ${c.unread?`<span class="tag red">${c.unread} nuevo${c.unread>1?"s":""}</span>`:""}
+    <span class="small">${new Date(c.lastAt).toLocaleDateString("es-ES")}</span>
+    <button class="msg-del" title="Borrar conversación" aria-label="Borrar conversación con ${esc(c.name)}" onclick="event.stopPropagation();deleteConversation('${esc(c.key||"")}','${esc(c.name).replace(/'/g,"\\'")}')">✕</button></div>`}).join("")
+   :'<p class="mut">Sin conversaciones todavía. Escríbele a alguien desde Miembros o con «+ Nuevo mensaje».</p>')
+  +(pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="btn ${i===conversationsPage?"":"ghost"} small-btn" onclick="conversationsPage=${i};renderConversations()">${i+1}</button>`).join("")}</div>`:"");
+ watchPresenceStatus(page.map(c=>c.name));
+}
+async function deleteConversation(key,name){
+ if(!confirm("¿Borrar tu conversación con "+name+"? Dejará de salir en tus mensajes."))return;
+ let r,data;
+ try{({r,data}=await apiJson("/api/messages/conversation",{method:"DELETE",body:JSON.stringify({key,name})}))}
+ catch(e){alert("No se ha podido borrar.");return}
+ if(!r.ok||!data?.ok){alert(msgErrorText(data,r.status));return}
+ conversationsCache=conversationsCache.filter(c=>key?c.key!==key:c.name!==name);
+ renderConversations();refreshUnread();
+}
 async function loadConversations(){
  const box=$("#conversationsBody");if(!box||!AUTH.user)return;
  try{
   const{r,data}=await apiJson("/api/messages");
   if(!r.ok||!data?.ok)throw new Error(msgErrorText(data,r.status));
   serverUnread=data.unread||0;renderChrome();
-  const list=data.conversations||[];
-  box.innerHTML=list.length?list.map(c=>{
-   presenceOnline[c.name]=c.online===true;
-   const av=c.avatar?`<img class="msg-av" src="${esc(c.avatar)}" alt="">`
-    :`<span class="hex" style="width:44px;height:44px">${esc((c.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
-   return `<div class="msgrow" onclick="openThread('${esc(c.name).replace(/'/g,"\'")}','${esc(c.key||"")}')">
-    ${av}
-    <span style="flex:1;min-width:0">${presenceDot(c.name)}<b>${esc(c.name)}</b><br>
-    <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastFromMe?"Tú: ":""}${esc(c.lastText)}</span></span>
-    ${c.unread?`<span class="tag red">${c.unread} nuevo${c.unread>1?"s":""}</span>`:""}
-    <span class="small">${new Date(c.lastAt).toLocaleDateString("es-ES")}</span></div>`}).join("")
-   :'<p class="mut">Sin conversaciones todavía. Escríbele a alguien desde Miembros o con «+ Nuevo mensaje».</p>';
-  watchPresenceStatus(list.map(c=>c.name));
+  conversationsCache=data.conversations||[];
+  conversationsCache.forEach(c=>presenceOnline[c.name]=c.online===true);
+  renderConversations();
  }catch(e){
   if(box&&!box.dataset.loaded)
    box.innerHTML=`<p class="mut">${esc(e.message||"No se han podido cargar las conversaciones.")}</p>
@@ -1573,8 +1601,9 @@ function renderDaily(){
      <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${abilityRevealed.has(i)?"off":""}"></span>`).join("")}</div></div>
      <p class="small">Ya se ve una parte del icono. Cada fallo retira más recuadros.</p>`
    :c.type==="siluetas"
-   ?`<div class="silhouette-box"><img src="assets/heroes/${c.hero.id}.png" alt="Silueta" style="filter:blur(${Math.max(0,18-st.attempts.length*4)}px) brightness(${.15+st.attempts.length*.18})"></div>
-     <p class="small">Cada fallo aclara la silueta.</p>`
+   ?(()=>{const lv=Math.min(4,st.attempts.length),warp=[58,44,31,19,9][lv],blur=[14,11,8,5,3][lv],bri=[.55,.66,.76,.86,.93][lv];
+     return `<div class="silhouette-box"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="silWarp"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${warp}"/></filter></defs></svg><img src="assets/heroes/${c.hero.id}.png" alt="Silueta deformada" style="filter:url(#silWarp) blur(${blur}px) brightness(${bri}) saturate(1.25)"></div>
+     <p class="small">Cada fallo forma un poco más la silueta y deja ver sus colores, sin verla del todo.</p>`})()
    :c.type==="categorias"?categoryRowsHtml(c,st):"";
   body=`<div class="quote">${esc(c.quote)}</div>${visual}
    ${c.hints.map((hint,i)=>i<shown
@@ -2295,6 +2324,14 @@ async function duoAct(like){
  if(like)await duoLike(m.key,m.name);
  setTimeout(()=>{duoDeckIdx++;duoActing=false;renderDuoDeck()},240);
 }
+function toggleWantRole(role,rerender){
+ let arr=[...(S.duo.wantRoles||["Me da igual"])];
+ if(role==="Me da igual")arr=["Me da igual"];
+ else if(arr.includes(role)){arr=arr.filter(r=>r!==role);if(!arr.length)arr=["Me da igual"]}
+ else{arr=arr.filter(r=>r!=="Me da igual");if(arr.length>=2){alert("Solo puedes buscar dos roles. Para los tres, pulsa «Me da igual».");return}arr.push(role)}
+ S.duo.wantRoles=arr;S.duo.wantRole=arr.join(" + ");save();
+ if(rerender)renderDuoSearch();
+}
 function renderDuoSearch(){
  if(duoSearching){renderDuoDeck();return}
  const d=S.duo;
@@ -2302,7 +2339,7 @@ function renderDuoSearch(){
  <div class="duo-filters">
   <label>Modo<select id="duo-mode">${["5v5","6v6","3v3","1v1"].map(m=>`<option ${m===d.mode?"selected":""}>${m}</option>`).join("")}</select></label>
   <label>Juegas de<select id="duo-myrole">${["Tanque","DPS","Support"].map(m=>`<option ${m===(d.myRole||S.profile?.role)?"selected":""}>${m}</option>`).join("")}</select></label>
-  <label>Buscas<select id="duo-want">${["Me da igual","Tanque","DPS","Support"].map(m=>`<option ${m===d.wantRole?"selected":""}>${m}</option>`).join("")}</select></label>
+  <label>Buscas (máx. 2)<span class="duo-chiprow" style="margin-top:6px">${["Me da igual","Tanque","DPS","Support"].map(m=>`<button type="button" class="duo-chip ${(d.wantRoles||[]).includes(m)?"on":""}" onclick="toggleWantRole('${m}',true)">${(d.wantRoles||[]).includes(m)?"✓ ":""}${m}</button>`).join("")}</span></label>
  </div>
  ${duoCardMe()}
  <div style="text-align:center;margin-top:18px">
@@ -2312,7 +2349,7 @@ function renderDuoSearch(){
 }
 async function startDuoSearch(){
  if(!needConnected("buscar dúo"))return;
- if($("#duo-mode")){S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value;S.duo.wantRole=$("#duo-want").value}
+ if($("#duo-mode")){S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value}
  save();await syncPublicProfile(true);
  $("#duobody").innerHTML='<div class="card"><p class="mut">Buscando compatibles…</p></div>';
  try{await fetchMembers()}catch(e){}
@@ -2320,7 +2357,7 @@ async function startDuoSearch(){
  const seen=S.duo.seen||{};
  duoDeck=duoSortDeck((membersData||[])
   .filter(m=>m.key&&m.name.toLowerCase()!==me&&!seen[m.key])
-  .filter(m=>S.duo.wantRole==="Me da igual"||m.role===S.duo.wantRole));
+  .filter(m=>(S.duo.wantRoles||[]).includes("Me da igual")||(S.duo.wantRoles||[]).includes(m.role)||(m.duoRoles||[]).some(r=>(S.duo.wantRoles||[]).includes(r))));
  duoDeckIdx=0;duoSearching=true;renderDuoDeck();
 }
 async function duoLike(key,name){
@@ -2342,13 +2379,12 @@ async function loadDuoMatches(){
 function saveDuoFilters(){startDuoSearch()}
 async function renderDuoFlash(){
  const on=S.duo.flashUntil>Date.now();
- $("#duobody").innerHTML=`<div class="card" style="text-align:center">
- <div style="font-size:52px">⚡</div><h2 style="margin-top:0">Flash «Busco ya»</h2>
- <p class="mut">Te pone disponible dos horas y sales primero en Buscar dúo.
- Pulsa otra vez para salir.</p>
- ${on?`<p class="count" data-cd="${S.duo.flashUntil}">${countdown(S.duo.flashUntil)}</p>
-      <button class="btn ghost" onclick="flashDuo()">Salir</button>`
-    :`<button class="btn green" style="font-size:20px" onclick="flashDuo()">Activar Flash 2 horas</button>`}
+ $("#duobody").innerHTML=`<div class="card flash-mini ${on?"on":""}">
+ <span class="flash-ic">⚡</span><span style="flex:1;min-width:0"><b>Flash «Busco ya»</b>
+ <span class="small" style="display:block">${on?"Visible 2 h y sales primero. Pulsa para salir.":"Disponible 2 h y sales primero."}</span></span>
+ ${on?`<b class="flash-cd" data-cd="${S.duo.flashUntil}">${countdown(S.duo.flashUntil)}</b>
+      <button class="btn ghost small-btn" onclick="flashDuo()">Salir</button>`
+    :`<button class="btn green small-btn" onclick="flashDuo()">Activar</button>`}
  </div>
  <h2>⚡ Buscando dúo ahora</h2><div id="flashList"><div class="card"><p class="mut">Mirando quién tiene el Flash activo…</p></div></div>`;
  tickCountdowns();
@@ -2390,9 +2426,20 @@ function renderDuoMatches(){
     <h3>💞 ${esc(m.name)} ${m.accepted?'<span class="tag grn">✅ Match aceptado</span>':'<span class="tag org">⏳ Aún no te ha aceptado</span>'}</h3>
     <p class="mut">${m.accepted&&m.battletag?`BattleTag: <b>${esc(m.battletag)}</b><br>`:""}
     ${m.accepted&&m.discord?`Discord: ${esc(m.discord)}`:"Puedes escribirle aunque aún no te haya aceptado."}</p>
-    <button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\'")}','${esc(m.key||"")}')">💬 Escribirle</button></div>`).join("")}</div>`
+    <div class="row"><button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\'")}','${esc(m.key||"")}')">💬 Escribirle</button>
+    <button class="btn ghost" onclick="deleteMatch('${esc(m.key||"")}','${esc(m.name).replace(/'/g,"\'")}')">✕ Borrar match</button></div></div>`).join("")}</div>`
   :`<div class="card"><p class="mut">Aún no tienes matches. Desliza a la derecha o pulsa el corazón en Buscar dúo
      y aparecerán aquí, aceptados con borde verde o pendientes.</p></div>`;
+}
+async function deleteMatch(key,name){
+ if(!confirm("¿Borrar tu match con "+name+"?"))return;
+ let r,data;
+ try{({r,data}=await apiJson("/api/duo/matches",{method:"DELETE",body:JSON.stringify({key,name})}))}
+ catch(e){alert("No se ha podido borrar el match.");return}
+ if(!r.ok||!data?.ok){alert("No se ha podido borrar el match.");return}
+ S.duo.matches=(S.duo.matches||[]).filter(m=>key?m.key!==key:m.name!==name);
+ if(key&&S.duo.seen)delete S.duo.seen[key];
+ save();renderDuoMatches();
 }
 let duoDraft=null;
 function duoChip(group,value,label,cls=""){
@@ -2406,6 +2453,13 @@ function toggleDuoChip(group,value){
  renderDuoSettings(true);
 }
 function setDuoField(k,v){duoDraft[k]=v;renderDuoSettings(true)}
+function toggleDraftWantRole(role){
+ let arr=[...(duoDraft.wantRoles||["Me da igual"])];
+ if(role==="Me da igual")arr=["Me da igual"];
+ else if(arr.includes(role)){arr=arr.filter(r=>r!==role);if(!arr.length)arr=["Me da igual"]}
+ else{arr=arr.filter(r=>r!=="Me da igual");if(arr.length>=2){alert("Solo puedes buscar dos roles. Para los tres, pulsa «Me da igual».");return}arr.push(role)}
+ duoDraft.wantRoles=arr;renderDuoSettings(true);
+}
 function toggleDuoHour(day,slot){
  duoDraft.hours=duoDraft.hours||{};
  const arr=duoDraft.hours[day]||(duoDraft.hours[day]=[]);
@@ -2424,7 +2478,7 @@ function renderDuoSettings(keep){
  if(!keep||!duoDraft){
   const d=duoProfile();
   duoDraft={roles:[...(S.duo.roles||[d.role])],myRole:d.role,modes:[...(S.duo.modes||["5v5","Competitiva"])],
-   wantRole:S.duo.wantRole||"Me da igual",server:d.server,platform:S.duo.platform||"PC",rank:d.rank,
+   wantRoles:[...(S.duo.wantRoles||["Me da igual"])],server:d.server,platform:S.duo.platform||"PC",rank:d.rank,
    hours:structuredClone(S.duo.hours||{}),voiceMode:S.duo.voiceMode||"Sí, con voz",
    presentation:S.duo.presentation||"",discord:d.discord,battletag:d.battletag,showNumber:S.duo.showNumber!==false};
  }
@@ -2440,8 +2494,9 @@ function renderDuoSettings(keep){
  <h4>Modos que juegas</h4>
  <div class="duo-chiprow">${["5v5","6v6","3v3","1v1","Rápida","Competitiva"].map(m=>duoChip("modes",m,m.toUpperCase())).join("")}</div>
  <h4>Rol que buscas</h4>
+ <p class="small">Puedes marcar dos roles. Para los tres, «Me da igual».</p>
  <div class="duo-chiprow">${["Me da igual","Tanque","DPS","Support"].map(r=>
-   `<button type="button" class="duo-chip ${d.wantRole===r?"on":""}" onclick="setDuoField('wantRole','${r}')">${d.wantRole===r?"✓ ":""}${r.toUpperCase()}</button>`).join("")}</div>
+   `<button type="button" class="duo-chip ${(d.wantRoles||[]).includes(r)?"on":""}" onclick="toggleDraftWantRole('${r}')">${(d.wantRoles||[]).includes(r)?"✓ ":""}${r.toUpperCase()}</button>`).join("")}</div>
  <div class="grid2">
   <div><h4>Servidor</h4><div class="duo-chiprow">${SERVERS.map(sv=>
    `<button type="button" class="duo-chip ${d.server===sv?"on":""}" onclick="setDuoField('server','${sv}')">${d.server===sv?"✓ ":""}${sv.toUpperCase()}</button>`).join("")}</div></div>
@@ -2490,7 +2545,7 @@ function saveDuoCard(){
  if(!needConnected("guardar tu tarjeta de Buscar dúo"))return;
  const d=duoDraft;
  S.duo.roles=d.roles;S.duo.myRole=$("#ds-mainrole").value;S.duo.modes=d.modes;
- S.duo.wantRole=d.wantRole;S.duo.server=d.server;S.duo.platform=d.platform;S.duo.rank=d.rank;
+ S.duo.wantRoles=[...(d.wantRoles||["Me da igual"])];S.duo.wantRole=S.duo.wantRoles.join(" + ");S.duo.server=d.server;S.duo.platform=d.platform;S.duo.rank=d.rank;
  S.duo.hours=d.hours;S.duo.voiceMode=d.voiceMode;S.duo.voice=d.voiceMode!=="Sin voz";
  S.duo.presentation=censor(($("#ds-pres").value||"").trim());
  S.duo.discord=$("#ds-discord").value.trim();S.duo.battletag=$("#ds-bt").value.trim();
@@ -2541,7 +2596,7 @@ async function fetchMembers(){
   cache:"no-store",credentials:"same-origin"});
  const data=await r.json().catch(()=>null);
  if(!r.ok||!data?.ok)throw new Error(data?.error||"miembros");
- membersData=mergeLocalMember(Array.isArray(data.members)?data.members:[]);
+ membersData=mergeLocalMember((Array.isArray(data.members)?data.members:[]).map(m=>({...m,server:normServer(m.server)})));
  membersError="";
  return membersData;
 }
@@ -2595,6 +2650,7 @@ function memberCard(m,idx){
   <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
  </article>`;
 }
+let membersAllOpen=false;
 function renderMembersList(){
  const box=$("#membersBody");if(!box||!membersData)return;
  const q=membersQ.trim().toLowerCase();
@@ -2609,7 +2665,7 @@ function renderMembersList(){
   membersTimer=setTimeout(()=>{if(tab==="miembros")renderMembersList()},
    Math.min(60000,Math.max(1000,nextExpiry-Date.now()+500)));
  box.innerHTML=`
- <details class="fold" open><summary><span class="fold-arrow">▸</span> 👥 Todos los miembros (${filtered.length}${filtered.length!==membersData.length?" de "+membersData.length:""})</summary>
+ <details class="fold" ${membersAllOpen?"open":""} ontoggle="membersAllOpen=this.open"><summary><span class="fold-arrow">▸</span> 👥 Todos los miembros (${filtered.length}${filtered.length!==membersData.length?" de "+membersData.length:""})</summary>
  <div class="fold-body">
  ${filtered.length?`<div class="members-grid">${filtered.map(({m,idx})=>memberCard(m,idx)).join("")}</div>`
   :'<div class="card"><p class="mut">No hay miembros así todavía. Prueba con otro nombre o rol.</p></div>'}
@@ -2633,7 +2689,7 @@ async function openPublicProfileByName(name,fallback){
  if(m){openPublicProfile(m);return}
  if(S.profile&&S.profile.name===name){openPublicProfile(localMember());return}
  openPublicProfile({name,rank:fallback?.rank||"Sin rango",role:fallback?.role||"",
-  server:fallback?.server||"",team:fallback?.team||"",heroes:[],badges:null,
+  server:normServer(fallback?.server),team:fallback?.team||"",heroes:[],badges:null,
   instagram:"",twitch:"",discord:"",battletag:"",winsSolo:null,winsTeam:null,avatar:"",
   gamePoints:null,gameStreak:null,bestStreak:null,cardsOwned:null,packsOpened:null,
   platform:"",presentation:"",memberSince:0,providers:[]});
@@ -2748,7 +2804,7 @@ VIEWS.info=function(){
   <p><b>¿El sorteo es solo para subs?</b><br><span class="mut">Se ve para todo el mundo, pero participan automáticamente los suscriptores de Twitch, sin meter nombre.</span></p>
   <p><b>¿A qué hora se reinicia el juego diario?</b><br><span class="mut">A las 00:00 hora española, para todo el mundo. Sobres según racha: 1, 2 o 3.</span></p>
   <p><b>¿Cómo se verifican los retos de partidas?</b><br><span class="mut">Con tu perfil de carrera de Battle.net en público. Nunca te pediremos tu contraseña.</span></p>
-  <p><b>¿Qué servidores hay?</b><br><span class="mut">Europa, Latinoamérica, Norteamérica y Asia, para separar Europa de Latinoamérica.</span></p>
+  <p><b>¿Qué servidores hay?</b><br><span class="mut">Europa, América y Asia.</span></p>
   <p><b>¿Los mensajes llegan de verdad?</b><br><span class="mut">Sí: los privados y el chat general se guardan en el servidor y la otra persona los recibe. Para escribir tienes que iniciar sesión con Twitch o Battle.net.</span></p>
  </div>
  <div class="socials" style="margin-top:22px">${SOCIALS}</div>`;
@@ -2879,6 +2935,7 @@ function adminUserRow(u){
     :`<span class="small">Última conexión: ${haceCuanto(u.lastSeen)}</span>`}
  </div>`;
 }
+let panelOpen={online:true,all:false,history:false};
 async function loadAdminPanel(){
  const box=$("#panelBody");if(!box)return;
  let data=null;
@@ -2898,7 +2955,7 @@ async function loadAdminPanel(){
   box.innerHTML='<div class="card"><p class="mut">No se ha podido cargar el panel. Pulsa Actualizar para reintentarlo.</p></div>';
   return;
  }
- const online=data.users.filter(u=>u.online);
+ const online=data.users.filter(u=>u.online),hist=data.history||[];
  box.innerHTML=`
  <div class="grid2" style="margin-bottom:14px">
   <div class="card" style="text-align:center"><div class="count">${data.total}</div>
@@ -2906,12 +2963,15 @@ async function loadAdminPanel(){
   <div class="card" style="text-align:center"><div class="count" style="color:#2fd6a3">${data.onlineCount}</div>
    <div class="mut"><span class="online-dot"></span>Conectados ahora mismo</div></div>
  </div>
- <h2>🟢 Conectados ahora (${online.length})</h2>
- <div class="card" style="margin-bottom:14px">${online.length?online.map(adminUserRow).join("")
-   :'<p class="mut">Nadie conectado en este momento.</p>'}</div>
- <h2>👥 Todos los registrados (${data.total})</h2>
- <div class="card">${data.users.length?data.users.map(adminUserRow).join("")
-   :'<p class="mut">Todavía no hay nadie registrado. La gente aparece aquí al iniciar sesión con Twitch o Battle.net.</p>'}</div>
+ <details class="fold" ${panelOpen.online?"open":""} ontoggle="panelOpen.online=this.open"><summary><span class="fold-arrow">▸</span> 🟢 Conectados ahora (${online.length})</summary>
+ <div class="fold-body card">${online.length?online.map(adminUserRow).join("")
+   :'<p class="mut">Nadie conectado en este momento.</p>'}</div></details>
+ <details class="fold" ${panelOpen.all?"open":""} ontoggle="panelOpen.all=this.open"><summary><span class="fold-arrow">▸</span> 👥 Todos los registrados (${data.total})</summary>
+ <div class="fold-body card">${data.users.length?data.users.map(adminUserRow).join("")
+   :'<p class="mut">Todavía no hay nadie registrado. La gente aparece aquí al iniciar sesión con Twitch o Battle.net.</p>'}</div></details>
+ <details class="fold" ${panelOpen.history?"open":""} ontoggle="panelOpen.history=this.open"><summary><span class="fold-arrow">▸</span> 🕘 Historial (${hist.length})</summary>
+ <div class="fold-body card">${hist.length?hist.map(h=>`<div class="admin-row"><span>${h.action==="eliminado"?"🗑️":"✨"}</span><span style="flex:1;min-width:150px"><b>${esc(h.kind)} ${esc(h.action)}:</b> ${esc(h.name)}<br><span class="small">${h.actor?"por "+esc(h.actor)+" · ":""}${new Date(h.at).toLocaleString("es-ES")}</span></span></div>`).join("")
+   :'<p class="mut">Todavía no hay movimientos. Aquí saldrá qué equipos, torneos, sorteos, retos y avisos se crean o se eliminan, quién y cuándo.</p>'}</div></details>
  <p class="small" style="margin-top:10px">Actualizado a las ${new Date().toLocaleTimeString("es-ES")}. Se refresca solo cada 30 segundos mientras estés en el panel. Conectado = ha dado señal en los últimos 2 minutos.</p>`;
 }
 VIEWS.panel=function(){
@@ -2940,6 +3000,7 @@ function sharedData(name){
 }
 function applyShared(name,data){
  if(!Array.isArray(data))return;
+ data=data.map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)}:x);
  if(name==="notices"){
   const personal=S.notices.filter(n=>n.scope!=="Comunidad");
   const readIds=new Set(S.notices.filter(n=>n.read).map(n=>n.id));

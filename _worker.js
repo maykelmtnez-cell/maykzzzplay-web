@@ -327,9 +327,15 @@ async function getDb(env) {
         `CREATE TABLE IF NOT EXISTS history_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
       ]) await env.DB.prepare(q).run();
+const pmInfo = await env.DB.prepare("PRAGMA table_info(private_messages)").all();
+      const pmHave = new Set((pmInfo.results || []).map((r) => r.name));
+      for (const col of ["sender_deleted","recipient_deleted"])
+        if (!pmHave.has(col))
+          await env.DB.prepare(`ALTER TABLE private_messages ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`).run();
       await env.DB.prepare(
         `CREATE INDEX IF NOT EXISTS idx_chat_created
            ON chat_messages (created_at)`).run();
+      await env.DB.prepare("UPDATE users SET server='América' WHERE server IN ('Latinoamérica','Norteamérica')").run();
       return true;
     })().catch(() => { dbReady = null; return false; });
   }
@@ -663,7 +669,8 @@ async function presenceStatus(env, request) {
 const RANKS_OK = ["Sin rango", "Bronce", "Plata", "Oro", "Platino", "Diamante",
   "Esmeralda", "Maestro", "Gran Maestro", "Campeón", "Top 500"];
 const ROLES_OK = ["Tanque", "DPS", "Support"];
-const SERVERS_OK = ["Europa", "Latinoamérica", "Norteamérica", "Asia"];
+const SERVERS_OK = ["Europa", "América", "Asia"];
+const normServer = (s) => ["Latinoamérica","Norteamérica"].includes(s) ? "América" : (SERVERS_OK.includes(s) ? s : "");
 function cleanText(v, max) {
   return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
 }
@@ -731,7 +738,7 @@ async function syncProfile(env, request) {
       cleanText(body?.name, 60) || user.displayName || user.login || "",
       RANKS_OK.includes(body?.rank) ? body.rank : "Sin rango",
       ROLES_OK.includes(body?.role) ? body.role : "",
-      SERVERS_OK.includes(body?.server) ? body.server : "",
+      normServer(body?.server),
       cleanText(body?.team, 80),
       JSON.stringify(cleanHeroes(body?.heroes)),
       cleanHandle(body?.instagram),
@@ -804,7 +811,7 @@ async function members(env) {
       avatar: r.avatar || twIdent?.i_avatar || "",
       rank: r.rank || "Sin rango",
       role: r.role || "",
-      server: r.server || "",
+      server: normServer(r.server),
       team: r.team || "",
       heroes: parseJsonArray(r.heroes),
       instagram: r.instagram || "",
@@ -944,8 +951,8 @@ async function listConversations(env, request) {
   const { db, account } = auth;
   const { results } = await db.prepare(
     `SELECT * FROM private_messages
-     WHERE (sender_provider = ? AND sender_id = ?)
-        OR (recipient_provider = ? AND recipient_id = ?)
+     WHERE (sender_provider = ? AND sender_id = ? AND sender_deleted = 0)
+        OR (recipient_provider = ? AND recipient_id = ? AND recipient_deleted = 0)
      ORDER BY created_at DESC, id DESC LIMIT 1000`)
     .bind(account.provider, String(account.id),
           account.provider, String(account.id)).all();
@@ -992,10 +999,10 @@ async function getThread(env, request) {
     .bind(now, other.provider, other.id, account.provider, String(account.id)).run();
   const { results } = await db.prepare(
     `SELECT * FROM private_messages
-     WHERE (sender_provider = ? AND sender_id = ?
+     WHERE (sender_provider = ? AND sender_id = ? AND sender_deleted = 0
             AND recipient_provider = ? AND recipient_id = ?)
         OR (sender_provider = ? AND sender_id = ?
-            AND recipient_provider = ? AND recipient_id = ?)
+            AND recipient_provider = ? AND recipient_id = ? AND recipient_deleted = 0)
      ORDER BY created_at DESC, id DESC LIMIT 200`)
     .bind(account.provider, String(account.id), other.provider, other.id,
           other.provider, other.id, account.provider, String(account.id)).all();
@@ -1058,7 +1065,7 @@ async function unreadCount(env, request) {
   if (auth.error) return auth.error;
   const row = await auth.db.prepare(
     `SELECT COUNT(*) AS n FROM private_messages
-     WHERE recipient_provider = ? AND recipient_id = ? AND read_at IS NULL`)
+     WHERE recipient_provider = ? AND recipient_id = ? AND read_at IS NULL AND recipient_deleted = 0`)
     .bind(auth.account.provider, String(auth.account.id)).first();
   return json({ ok: true, unread: row?.n || 0 });
 }
@@ -1134,7 +1141,7 @@ const SHARED_OK=new Set(["teams","tournaments","giveaways","challenges","notices
 async function getShared(env){
  const db=await getDb(env); if(!db)return json({ok:false,error:"db_no_conectada"},503);
  const {results}=await db.prepare("SELECT name,data,version FROM shared_collections").all();
- const collections={}; for(const r of results||[])collections[r.name]={data:parseJsonArray(r.data),version:r.version};
+ const collections={}; for(const r of results||[])collections[r.name]={data:parseJsonArray(r.data).map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)||x.server}:x),version:r.version};
  return json({ok:true,collections});
 }
 async function putShared(env,request){
@@ -1145,6 +1152,7 @@ async function putShared(env,request){
  // Torneos: crear/borrar/editar es admin, pero apuntarse lo hace cualquiera;
  // se acepta la colección de usuarios con sesión (la UI ya limita crear).
  if(!Array.isArray(body.data)||body.data.length>500)return json({ok:false,error:"datos_no_validos"},400);
+ body.data=body.data.map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)||x.server}:x);
  const data=JSON.stringify(body.data).slice(0,900000);
  const cur=await auth.db.prepare("SELECT data,version FROM shared_collections WHERE name=?").bind(name).first();
  // Historial admin: qué se crea y qué se borra (equipos, torneos...).
@@ -1284,6 +1292,30 @@ async function getTierCommunity(env){
  return json({ok:true,votes,lists:(results||[]).length});
 }
 
+async function deleteConversation(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const other=await resolveRecipient(env,auth.db,body?.key,body?.name);
+ if(!other||other.ambiguous)return json({ok:false,error:"no_registrado"},404);
+ const me=auth.account;
+ await auth.db.prepare(`UPDATE private_messages SET sender_deleted=1
+  WHERE sender_provider=? AND sender_id=? AND recipient_provider=? AND recipient_id=?`)
+  .bind(me.provider,String(me.id),other.provider,String(other.id)).run();
+ await auth.db.prepare(`UPDATE private_messages SET recipient_deleted=1
+  WHERE recipient_provider=? AND recipient_id=? AND sender_provider=? AND sender_id=?`)
+  .bind(me.provider,String(me.id),other.provider,String(other.id)).run();
+ return json({ok:true});
+}
+async function deleteDuoMatch(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
+ const target=await resolveRecipient(env,auth.db,body?.key,body?.name);
+ if(!target||target.ambiguous)return json({ok:false,error:"no_registrado"},404);
+ const me=auth.account;
+ await auth.db.prepare("DELETE FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+  .bind(me.provider,String(me.id),target.provider,String(target.id)).run();
+ return json({ok:true});
+}
 async function adminPanel(env, request) {
   const sessionUser = await readSession(env, request);
   const user = await resolveUser(env, sessionUser);
@@ -1526,6 +1558,8 @@ export default {
     if (path === "/api/friends" && request.method === "POST") return friendAction(env, request);
     if (path === "/api/duo/like" && request.method === "POST") return duoLike(env, request);
     if (path === "/api/duo/matches" && request.method === "GET") return duoMatches(env, request);
+    if (path === "/api/duo/matches" && request.method === "DELETE") return deleteDuoMatch(env, request);
+    if (path === "/api/messages/conversation" && request.method === "DELETE") return deleteConversation(env, request);
     if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
     if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);

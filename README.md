@@ -450,3 +450,6 @@ completar los dos. Extensión de Chrome: más adelante.
 ## Habilidades (22 dic 2026, noche)
 
 Primer intento ya destapa 5 de 25 recuadros repartidos por el icono; cada fallo destapa 5 más. Al completar, «¡Reto superado!» muestra icono completo, héroe y nombre de la ulti. Sin reinicio ni borrado de cuentas.
+
+## Cambios 23 dic 2026
+Buscar dúo con tarjetas swipe (prioridad servidor > plataforma > horario > rango), Flash con lista real en Buscar dúo > Flash, matches pendientes/aceptados, tier comunidad por mayoría con votos reales, historial en Panel, avisos desplegables máx. 15, Miembros desplegable, Instagram con ñ, plataforma en perfil, Sombra support, botón de mensaje privado en perfil completo y sonidos sutiles. Subir _worker.js, app.js, style.css, index.html y README.md a GitHub sustituyendo; las columnas/tabla nuevas se crean solas en D1.

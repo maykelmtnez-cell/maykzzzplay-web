@@ -26,7 +26,7 @@ const HEROES=[
 ["roadhog","Roadhog","Tanque","Toda la carne en el asador"],["shion","Shion","DPS",""],
 ["sierra","Sierra","DPS",""],["sigma","Sigma","Tanque","Flujo gravitacional"],
 ["sojourn","Sojourn","DPS","Overclock"],["soldado-76","Soldado: 76","DPS","Visor táctico"],
-["sombra","Sombra","DPS","EMP"],["symmetra","Symmetra","DPS","Barrera de fotones"],
+["sombra","Sombra","Support","EMP"],["symmetra","Symmetra","DPS","Barrera de fotones"],
 ["torbjorn","Torbjörn","DPS","Núcleo de magma"],["tracer","Tracer","DPS","Bomba de pulsos"],
 ["vendetta","Vendetta","DPS",""],["venture","Venture","DPS","Sacudida tectónica"],
 ["widowmaker","Widowmaker","DPS","Infravisión"],["winston","Winston","Tanque","Furia primigenia"],
@@ -56,6 +56,29 @@ const SOCIALS=`
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
+/* Sonidos sutiles generados (sin archivos): sobre, abrir, girar, match/no */
+let _audioCtx=null;
+function playSound(kind){
+ try{
+  _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(_audioCtx.state==="suspended")_audioCtx.resume();
+  const t=_audioCtx.currentTime,notes={
+   pack:[[880,0,.12],[1318,.09,.18]],
+   open:[[523,0,.09],[784,.07,.12]],
+   flip:[[659,0,.07]],
+   match:[[784,0,.1],[1046,.08,.16]],
+   no:[[330,0,.1],[262,.07,.12]]}[kind]||[];
+  for(const[f,off,dur]of notes){
+   const o=_audioCtx.createOscillator(),g=_audioCtx.createGain();
+   o.type="sine";o.frequency.value=f;
+   g.gain.setValueAtTime(0.0001,t+off);
+   g.gain.exponentialRampToValueAtTime(0.045,t+off+0.015);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+off+dur);
+   o.connect(g).connect(_audioCtx.destination);o.start(t+off);o.stop(t+off+dur+0.02);
+  }
+ }catch(e){}
+}
+
 /* Admin SOLO si el servidor (/auth/me) lo confirma con la lista blanca
    ADMIN_TWITCH_LOGINS / ADMIN_BATTLETAGS. Nunca por nombre de perfil
    ni por localStorage: llamarse "Maykzzz" no da ningún permiso. */
@@ -123,7 +146,7 @@ function publicProfilePayload(){
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
   gamePoints:S.game.points||0,gameStreak:S.game.streak||0,
   bestStreak:S.game.bestStreak||0,cardsOwned:Object.keys(S.collection).length,
-  packsOpened:S.opened||0,platform:S.duo.platform||"",
+  packsOpened:S.opened||0,platform:p.platform||S.duo.platform||"",hours:S.duo.hours||{},duoRoles:S.duo.roles||[],duoModes:S.duo.modes||[],
   presentation:S.duo.presentation||"",
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
 }
@@ -1005,8 +1028,10 @@ function openProfile(){
  </div>
  <div class="grid2"><div><label>Rol principal</label>
   <select id="pf-role">${["Tanque","DPS","Support"].map(r=>`<option ${r===p.role?"selected":""}>${r}</option>`).join("")}</select></div>
- <div><label>Servidor</label>
-  <select id="pf-server">${SERVERS.map(s=>`<option ${s===p.server?"selected":""}>${s}</option>`).join("")}</select></div></div>
+ ><div><label>Servidor</label>
+  <select id="pf-server">${SERVERS.map(s=>`<option ${s===p.server?"selected":""}>${s}</option>`).join("")}</select></div>
+ <div><label>Plataforma</label>
+  <select id="pf-platform">${["PC","Consola"].map(s=>`<option ${s===(p.platform||S.duo.platform)?"selected":""}>${s}</option>`).join("")}</select></div></div>
  <label>Héroes principales (toca para elegir)</label>
  <div class="heropick" id="pf-heroes">${HEROES.map(h=>
    `<div class="pickchip ${profileDraft.heroes.includes(h.name)?"sel":""}" data-name="${esc(h.name)}" onclick="toggleHero('${esc(h.name).replace(/'/g,"\\'")}')">
@@ -1038,9 +1063,10 @@ function saveProfile(){
  const name=$("#pf-name").value.trim();if(!name){alert("Pon tu nombre");return}
  const old=S.profile?.name;
  S.profile={...(S.profile||{}),name,battletag:$("#pf-bt").value.trim(),rank:profileDraft.rank,role:$("#pf-role").value,
-  server:$("#pf-server").value,heroes:profileDraft.heroes,
+  server:$("#pf-server").value,platform:$("#pf-platform").value,heroes:profileDraft.heroes,
   instagram:$("#pf-ig").value.trim(),twitch:$("#pf-tw").value.trim(),discord:$("#pf-dc").value.trim()};
  delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;
+ S.duo.platform=S.profile.platform;
  if(old&&old!==name)S.teams.forEach(t=>{if(t.captain===old)t.captain=name;
    t.members.forEach(m=>{if(m&&m.name===old)m.name=name})});
  save();closeModal();VIEWS[tab]();
@@ -1218,7 +1244,7 @@ let tierSaveState="idle",tierClearConfirm=false,tierVoteSel=null;
 const TIER_COLORS={S:"#ff7f7f",A:"#ffbf7f",B:"#ffdf7f",C:"#bfff7f",D:"#7fbfff"};
 VIEWS.tier=function(){
  normalizeTier();
- const lists=Object.values(S.tier).flat().length?1:0;
+ const lists=communityTierLists||(Object.values(S.tier).flat().length?1:0);loadCommunityTier();
  $("#main").innerHTML=`<h1 class="tier-title"><span class="ic">📋</span> Tier list del meta</h1>
  <p class="mut" style="margin:0">Coloca a los 55 héroes según cómo está el meta. Se guarda sola y cuenta en la de la comunidad.</p>
  <div class="tier-switch">
@@ -1239,8 +1265,16 @@ function heroFicha(id,opts={}){
   <div class="nm" style="font-size:${fichaNameSize(h.name)}px">${esc(h.name)}</div></div>`;
 }
 function tierBoardHtml(mode){
+ const voteData=mode==="comunidad"?tierVoteData():null;
+ const communityIds={S:[],A:[],B:[],C:[],D:[]};
+ if(voteData)for(const id of Object.keys(voteData)){
+  const d=voteData[id];
+  const major=["S","A","B","C","D"].reduce((best,L)=>d.by[L]>d.by[best]?L:best,"S");
+  communityIds[major].push(id);
+ }
+ for(const L of["S","A","B","C","D"])communityIds[L].sort((a,b)=>voteData[b].total-voteData[a].total);
  return `<div class="tier-board">${["S","A","B","C","D"].map(L=>{
-  const ids=S.tier[L]||[];
+  const ids=mode==="comunidad"?communityIds[L]:(S.tier[L]||[]);
   return `<div class="tier-row">
    <button class="tier-letter tier-${L}" ${mode==="mia"?`onclick="clickTier('${L}')" title="Colocar aquí el héroe elegido"`:""}>
     <span class="L">${L}</span><span class="n">${ids.length} héroe${ids.length===1?"":"s"}</span></button>
@@ -1250,7 +1284,7 @@ function tierBoardHtml(mode){
      onclick="clickTier('${L}')"`:""}>
     ${ids.map(id=>mode==="mia"
       ?heroFicha(id,{drag:true,sel:tierSel===id,onclick:`event.stopPropagation();pickHero('${id}')`})
-      :heroFicha(id,{sel:tierVoteSel===id,votes:1,onclick:`selectTierVote('${id}')`})).join("")}
+      :heroFicha(id,{sel:tierVoteSel===id,votes:voteData[id].total,onclick:`selectTierVote('${id}')`})).join("")}
    </div></div>`}).join("")}</div>`;
 }
 function tierSavedHtml(){
@@ -1335,7 +1369,7 @@ function clearTier(){
  tierSaveState="saving";save();renderMyTier();
  setTimeout(()=>{tierSaveState="saved";if(tab==="tier"&&sub.tier==="mia")renderMyTier()},500);
 }
-let communityTierVotes=null;
+let communityTierVotes=null,communityTierLists=0;
 function tierVoteData(){
  if(communityTierVotes&&Object.keys(communityTierVotes).length)return communityTierVotes;
  const data={};
@@ -1602,7 +1636,7 @@ function finishDaily(c,ok,points,attempts){
  S.game.bestStreak=Math.max(S.game.bestStreak||0,S.game.streak);
  notify(ok?"🎉 Juego superado":"Juego completado",
   "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s) por completar los dos":"")+".");
- checkBadges();save();renderDaily();
+ checkBadges();save();if(packs>0)playSound("pack");renderDaily();
 }
 function answerDaily(){
  const c=dailyChallenge();if(dailyResult(c.day,c.slot))return;
@@ -1752,7 +1786,7 @@ function startOpenPack(){
 }
 function tearPack(){
  if(!packState||packState.phase!=="sealed")return;
- packState.phase="tearing";
+ packState.phase="tearing";playSound("open");
  const pack=document.querySelector(".pack-mbox .pack");
  if(pack)pack.classList.add("tearing");
  setTimeout(dealPack,640);
@@ -1816,7 +1850,7 @@ function renderPackReveal(){
 function revealNextCard(){
  if(!packState||packState.revealed>=5)return;
  const i=packState.revealed,c=packState.cards[i];
- packState.revealed++;
+ playSound("flip");packState.revealed++;
  const wrap=document.querySelector(`.flip-wrap[data-i="${i}"]`);
  if(!wrap){renderPackReveal();return}
  const flip=wrap.querySelector(".flip");
@@ -2061,7 +2095,13 @@ function deleteGiveaway(id){
 
 /* ---------------- AVISOS ---------------- */
 VIEWS.avisos=function(){
- const news=S.notices.filter(n=>!n.read),read=S.notices.filter(n=>n.read);
+ // Máximo 15 nuevos y 15 leídos; de los leídos se borra el más antiguo.
+ const sorted=[...S.notices].sort((a,b)=>(b.at||0)-(a.at||0));
+ let news=sorted.filter(n=>!n.read).slice(0,15);
+ let read=sorted.filter(n=>n.read).slice(0,15);
+ const keep=new Set([...news,...read].map(n=>n.id));
+ if(S.notices.length!==keep.size){S.notices=S.notices.filter(n=>keep.has(n.id));
+  try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}}
  const item=n=>`<div class="card ${n.read?"":"notice-new"}" style="margin-bottom:10px">
   <div class="spread"><b>${esc(n.title)}</b>
   <span class="chiprow"><span class="tag ${n.scope==="Comunidad"?"blue":"org"}">${esc(n.scope||"Para ti")}</span>
@@ -2069,9 +2109,13 @@ VIEWS.avisos=function(){
   <p class="mut" style="margin:6px 0">${esc(n.body)}</p>
   <div class="small">${new Date(n.at).toLocaleString("es-ES")}</div></div>`;
  $("#main").innerHTML=`<h1>🔔 Avisos</h1>
- <h2>Nuevos (${news.length})</h2>${news.map(item).join("")||'<p class="mut">Nada nuevo.</p>'}
- <h2>Ya leídos</h2>${read.map(item).join("")||'<p class="mut">Nada por aquí.</p>'}`;
- setTimeout(()=>{if(tab==="avisos"){S.notices.forEach(n=>n.read=true);save()}},900);
+ <details class="fold" open><summary><span class="fold-arrow">▸</span> Nuevos (${news.length})</summary>
+  <div class="fold-body">${news.map(item).join("")||'<p class="mut">Nada nuevo.</p>'}</div></details>
+ <details class="fold"><summary><span class="fold-arrow">▸</span> Ya leídos (${read.length})</summary>
+  <div class="fold-body">${read.map(item).join("")||'<p class="mut">Nada por aquí.</p>'}</div></details>`;
+ setTimeout(()=>{if(tab==="avisos"){S.notices.forEach(n=>n.read=true);
+  const rd=[...S.notices].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,15);
+  S.notices=rd;save()}},900);
 };
 
 /* ---------------- BUSCAR DÚO ---------------- */
@@ -2130,7 +2174,129 @@ function duoCardMe(){
    ${flash?'<span class="tag grn">🟢 Jugando ahora · Flash activo</span>':""}
   </div></div>`;
 }
+let duoDeck=[],duoDeckIdx=0,duoSearching=false,duoActing=false;
+function duoRoleEs(r){return r==="Support"?"Apoyo":r==="Tanque"?"Tanque":"Daño"}
+function duoHoursOverlap(m){
+ const mine=S.duo.hours||{},theirs=m.hours||{};let n=0;
+ for(const d of DUO_DAYS)for(const s of DUO_SLOTS)
+  if((mine[d]||[]).includes(s)&&(theirs[d]||[]).includes(s))n++;
+ return n;
+}
+function duoRankDiff(m){
+ const a=RANKS.indexOf(S.duo.rank||S.profile?.rank),b=RANKS.indexOf(m.rank);
+ return a<0||b<0?9:Math.abs(a-b);
+}
+function duoCompat(m){
+ const d=duoProfile();let pct=20;
+ if(m.server===d.server)pct+=30;
+ if(m.platform&&m.platform===S.duo.platform)pct+=20;
+ pct+=Math.min(20,duoHoursOverlap(m)*4);
+ pct+=Math.max(0,10-duoRankDiff(m)*3);
+ return Math.min(99,pct);
+}
+function duoSortDeck(list){
+ const d=duoProfile();
+ // Prioridad pedida: servidor > plataforma > horario > rango.
+ return list.sort((a,b)=>
+  ((b.server===d.server)-(a.server===d.server))||
+  ((b.platform===S.duo.platform)-(a.platform===S.duo.platform))||
+  (duoHoursOverlap(b)-duoHoursOverlap(a))||
+  (duoRankDiff(a)-duoRankDiff(b))||
+  ((b.flashUntil>Date.now())-(a.flashUntil>Date.now())));
+}
+function duoHeroImg(name,cls){
+ const h=HEROES.find(x=>x.name.toLowerCase()===String(name||"").toLowerCase());
+ return `<img class="${cls}" src="assets/${h?"heroes/"+h.id:"logo"}.png" alt="">`;
+}
+function duoSwipeCard(m,behind){
+ const d=duoProfile(),pct=duoCompat(m),overlap=duoHoursOverlap(m);
+ const myHero=(d.heroes||[])[0],theirHero=(m.heroes||[])[0];
+ const combos=(d.role!==m.role)?"Vuestros roles se complementan: "+duoRoleEs(d.role)+" + "+duoRoleEs(m.role)
+  :"Sin combos claros entre vuestros héroes";
+ return `<article class="duo-swipe-card ${behind?"behind":"top"}" ${behind?"":'id="duoTopCard"'}>
+  <div class="duo-vs">${duoHeroImg(myHero,"duo-vs-av")}
+   <span class="duo-pct">${pct}%</span>${duoHeroImg(theirHero,"duo-vs-av")}
+   <span class="duo-vs-name left">${esc((d.battletag||d.name).split("#")[0])}</span>
+   <span class="duo-vs-name right">${esc((m.battletag||m.name).split("#")[0])}</span></div>
+  <h3 class="duo-swipe-name">${esc((m.battletag||m.name).split("#")[0].toUpperCase())}</h3>
+  <p class="duo-swipe-role">(${esc(duoRoleEs(m.role||""))})</p>
+  <p class="duo-swipe-meta"><span>◎ ${esc(m.server||"")}</span>
+   ${m.platform?`<span class="duo-plat">${esc(m.platform)}</span>`:""}
+   <span>${rankImg(m.rank)} ${esc(m.rank||"Sin rango")}</span>
+   ${m.flashUntil>Date.now()?'<span class="tag grn">⚡ Flash</span>':""}</p>
+  ${m.presentation?`<p class="duo-quote">“${esc(m.presentation)}”</p>`:""}
+  ${(m.heroes||[]).length?`<div class="chiprow" style="justify-content:center">${m.heroes.slice(0,3).map(n=>{
+    const hh=HEROES.find(x=>x.name.toLowerCase()===String(n).toLowerCase());
+    return `<span class="schip">${hh?`<img src="assets/heroes/${hh.id}.png" alt="">`:""}★ ${esc(n)}</span>`}).join("")}</div>`:""}
+  <div class="duo-combos"><b>Vuestros combos</b><p>${esc(combos)}</p></div>
+  <p class="duo-overlap">♥ ${overlap?"Coincidís en "+overlap+" franja(s) de horario":"Sin horario en común marcado"}</p>
+ </article>`;
+}
+function renderDuoDeck(){
+ const box=$("#duobody");if(!box)return;
+ const cur=duoDeck[duoDeckIdx],next=duoDeck[duoDeckIdx+1];
+ if(!cur){
+  box.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:52px">💞</div>
+   <h3>No queda nadie por ver</h3>
+   <p class="mut">Has pasado todas las tarjetas compatibles. Tus matches están en la pestaña Matches.</p>
+   <div class="row" style="justify-content:center">
+    <button class="btn pink" onclick="sub.duo='matches';VIEWS.duo()">Ver Matches</button>
+    <button class="btn ghost" onclick="S.duo.seen={};save();startDuoSearch()">Volver a ver tarjetas</button>
+    <button class="btn ghost" onclick="duoSearching=false;renderDuoSearch()">Volver</button></div></div>`;
+  return;
+ }
+ box.innerHTML=`<div style="text-align:center;margin-bottom:8px"><button class="btn ghost small-btn" onclick="duoSearching=false;renderDuoSearch()">← Mi tarjeta</button></div><div class="duo-deck-wrap">
+  <span class="duo-arrow left" id="duoArrowL">‹</span>
+  <div class="duo-deck">
+   ${next?duoSwipeCard(next,true):""}
+   ${duoSwipeCard(cur,false)}
+  </div>
+  <span class="duo-arrow right" id="duoArrowR">›</span>
+ </div>
+ <div class="duo-actions">
+  <button class="duo-round no" onclick="duoAct(false)" aria-label="No quiero jugar">✕</button>
+  <button class="duo-round yes" onclick="duoAct(true)" aria-label="Quiero jugar">♥</button>
+ </div>
+ <p class="mut" style="text-align:center">Arrastra a la izquierda para pasar y a la derecha para hacer match.</p>`;
+ bindDuoSwipe();
+}
+function bindDuoSwipe(){
+ const card=$("#duoTopCard");if(!card)return;
+ let startX=0,dx=0,dragging=false;
+ card.addEventListener("pointerdown",e=>{dragging=true;startX=e.clientX;dx=0;
+  card.setPointerCapture(e.pointerId);card.style.transition="none"});
+ card.addEventListener("pointermove",e=>{
+  if(!dragging)return;dx=e.clientX-startX;
+  card.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;
+  const behind=card.parentElement.querySelector(".behind");
+  if(behind){const p=Math.min(1,Math.abs(dx)/160);
+   behind.style.filter=`blur(${6*(1-p)}px)`;behind.style.transform=`scale(${.94+.06*p})`;behind.style.opacity=.55+.45*p}
+  const al=$("#duoArrowL"),ar=$("#duoArrowR");
+  if(ar)ar.style.opacity=dx>0?String(Math.max(0,1-dx/110)):"1";
+  if(al)al.style.opacity=dx<0?String(Math.max(0,1+dx/110)):"1";
+ });
+ const end=()=>{
+  if(!dragging)return;dragging=false;card.style.transition="transform .25s";
+  if(dx>90)duoAct(true);else if(dx<-90)duoAct(false);
+  else{card.style.transform="";
+   const behind=card.parentElement.querySelector(".behind");
+   if(behind){behind.style.filter="";behind.style.transform="";behind.style.opacity=""}
+   const al=$("#duoArrowL"),ar=$("#duoArrowR");
+   if(al)al.style.opacity="1";if(ar)ar.style.opacity="1";}
+ };
+ card.addEventListener("pointerup",end);card.addEventListener("pointercancel",end);
+}
+async function duoAct(like){
+ if(duoActing)return;const m=duoDeck[duoDeckIdx];if(!m)return;
+ duoActing=true;playSound(like?"match":"no");
+ const card=$("#duoTopCard");
+ if(card)card.style.transform=`translateX(${like?520:-520}px) rotate(${like?14:-14}deg)`;
+ S.duo.seen=S.duo.seen||{};S.duo.seen[m.key]=like?"like":"pass";save();
+ if(like)await duoLike(m.key,m.name);
+ setTimeout(()=>{duoDeckIdx++;duoActing=false;renderDuoDeck()},240);
+}
 function renderDuoSearch(){
+ if(duoSearching){renderDuoDeck();return}
  const d=S.duo;
  $("#duobody").innerHTML=`
  <div class="duo-filters">
@@ -2142,34 +2308,28 @@ function renderDuoSearch(){
  <div style="text-align:center;margin-top:18px">
   <button class="btn duo-start" onclick="startDuoSearch()">Empezar a buscar</button>
   <div style="margin-top:12px"><a href="#" class="duo-complete" onclick="sub.duo='ajustes';VIEWS.duo();return false">Completa tu tarjeta (opcional)</a></div>
-  <div id="duo-results" style="margin-top:18px"></div>
  </div>`;
 }
 async function startDuoSearch(){
  if(!needConnected("buscar dúo"))return;
- S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value;S.duo.wantRole=$("#duo-want").value;
- save();syncPublicProfile(true);
- const box=$("#duo-results");box.innerHTML='<div class="card"><p class="mut">Buscando compatibles…</p></div>';
+ if($("#duo-mode")){S.duo.mode=$("#duo-mode").value;S.duo.myRole=$("#duo-myrole").value;S.duo.wantRole=$("#duo-want").value}
+ save();await syncPublicProfile(true);
+ $("#duobody").innerHTML='<div class="card"><p class="mut">Buscando compatibles…</p></div>';
  try{await fetchMembers()}catch(e){}
- const me=S.profile.name.toLowerCase();
- const list=(membersData||[]).filter(m=>m.name.toLowerCase()!==me&&m.key)
-  .filter(m=>S.duo.wantRole==="Me da igual"||m.role===S.duo.wantRole)
-  .sort((a,b)=>(b.flashUntil>Date.now())-(a.flashUntil>Date.now()));
- box.innerHTML=list.length?`<div class="grid">${list.map(m=>`<div class="card hoverable">
-  <h3>${esc(m.name)} ${m.flashUntil>Date.now()?'⚡':''}</h3>
-  <p class="mut">${rankImg(m.rank)} ${esc(m.rank)} · ${esc(m.role||"")} · ${esc(m.server||"")}<br>
-  ${(m.heroes||[]).join(", ")}</p>
-  <button class="btn pink" onclick="duoLike('${esc(m.key)}','${esc(m.name).replace(/'/g,"\'")}')">💞 Quiero jugar</button></div>`).join("")}</div>`
- :`<div class="card" style="text-align:center"><div style="font-size:52px">💞</div><h3>Sin compatibles todavía</h3>
-  <p class="mut">Cuando entre gente registrada con el rol que buscas, saldrá aquí. Al daros sí los dos, hay match.</p>
-  <button class="btn green" onclick="flashDuo()">${S.duo.flashUntil>Date.now()?"⚡ Flash activo · pulsa para salir":"⚡ Flash · Busco ya"}</button></div>`;
+ const me=(S.profile?.name||"").toLowerCase();
+ const seen=S.duo.seen||{};
+ duoDeck=duoSortDeck((membersData||[])
+  .filter(m=>m.key&&m.name.toLowerCase()!==me&&!seen[m.key])
+  .filter(m=>S.duo.wantRole==="Me da igual"||m.role===S.duo.wantRole));
+ duoDeckIdx=0;duoSearching=true;renderDuoDeck();
 }
 async function duoLike(key,name){
  try{const r=await fetch("/api/duo/like",{method:"POST",credentials:"same-origin",
   headers:{"content-type":"application/json"},body:JSON.stringify({key})});
   const d=await r.json().catch(()=>null);
-  if(d?.match){notify("💞 ¡Match con "+name+"!","Ya podéis escribiros desde Matches.");loadDuoMatches()}
-  else notify("💞 Te gusta "+name,"Si también te da sí, habrá match.");
+  if(d?.match)notify("💞 ¡Match con "+name+"!","Habéis coincidido en Buscar dúo. Ya podéis escribiros desde Matches.");
+  else notify("💞 Match enviado a "+name,"Le ha llegado tu match. Si te acepta, saldrá con borde verde en Matches.");
+  loadDuoMatches();
  }catch(e){}
 }
 async function loadDuoMatches(){
@@ -2180,40 +2340,59 @@ async function loadDuoMatches(){
    if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();renderChrome()}}catch(e){}
 }
 function saveDuoFilters(){startDuoSearch()}
-function renderDuoFlash(){
+async function renderDuoFlash(){
  const on=S.duo.flashUntil>Date.now();
  $("#duobody").innerHTML=`<div class="card" style="text-align:center">
  <div style="font-size:52px">⚡</div><h2 style="margin-top:0">Flash «Busco ya»</h2>
- <p class="mut">Te pone disponible dos horas y sales primero en Buscar dúo con distintivo verde «Jugando ahora».
+ <p class="mut">Te pone disponible dos horas y sales primero en Buscar dúo.
  Pulsa otra vez para salir.</p>
  ${on?`<p class="count" data-cd="${S.duo.flashUntil}">${countdown(S.duo.flashUntil)}</p>
       <button class="btn ghost" onclick="flashDuo()">Salir</button>`
     :`<button class="btn green" style="font-size:20px" onclick="flashDuo()">Activar Flash 2 horas</button>`}
- </div>`;
+ </div>
+ <h2>⚡ Buscando dúo ahora</h2><div id="flashList"><div class="card"><p class="mut">Mirando quién tiene el Flash activo…</p></div></div>`;
  tickCountdowns();
+ try{await fetchMembers()}catch(e){}
+ const box=$("#flashList");if(!box||tab!=="duo"||sub.duo!=="flash")return;
+ const me=(S.profile?.name||"").toLowerCase();
+ const flash=(membersData||[]).filter(m=>m.flashUntil>Date.now()&&m.name.toLowerCase()!==me);
+ box.innerHTML=flash.length?`<div class="members-grid">${flash.map(m=>{
+   const idx=membersData.indexOf(m);return memberCard(m,idx)}).join("")}</div>`
+  :'<div class="card"><p class="mut">Nadie más tiene el Flash activo en este momento. Actívalo y saldrás aquí dos horas.</p></div>';
 }
-function flashDuo(){
+async function flashDuo(){
  if(!needConnected("activar el Flash de Buscar dúo"))return;
  const wasOn=S.duo.flashUntil>Date.now();
- if(wasOn){S.duo.flashUntil=0;save();syncPublicProfile(true);closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();return}
- S.duo.flashUntil=Date.now()+2*3600e3;save();syncPublicProfile(true);
+ if(wasOn){S.duo.flashUntil=0;save();await syncPublicProfile(true);closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();return}
+ S.duo.flashUntil=Date.now()+2*3600e3;save();await syncPublicProfile(true);
+ try{await fetchMembers()}catch(e){}
+ const me=(S.profile?.name||"").toLowerCase();
+ const others=(membersData||[]).filter(m=>m.flashUntil>Date.now()&&m.name.toLowerCase()!==me);
  modal(`<div style="text-align:center"><div style="font-size:52px">⚡</div>
  <h2 style="margin:6px 0">Flash activo</h2>
  <p>Estás visible como «Busco ya» durante <b>${hms(S.duo.flashUntil)}</b>.</p>
- <p class="mut">No se ha encontrado a nadie conectado en este momento. En cuanto entre gente de la comunidad,
- saldrán aquí para darles «Quiero jugar».</p>
- <div class="row" style="justify-content:center">
-  <button class="btn ghost" onclick="closeModal()">Salir</button>
- </div></div>`);
- tickCountdowns();
+ ${others.length?`<p class="mut">También están buscando ahora: <b>${others.map(m=>esc(m.name)).join(", ")}</b>.
+   Están en Buscar dúo &gt; Flash para darles «Quiero jugar».</p>
+   <div class="row" style="justify-content:center">
+    <button class="btn pink" onclick="closeModal();sub.duo='flash';go('duo')">Ver quién busca</button>
+    <button class="btn ghost" onclick="closeModal()">Salir</button></div>`
+  :`<p class="mut">No se ha encontrado a nadie conectado en este momento. En cuanto entre gente de la comunidad,
+   saldrán en Buscar dúo &gt; Flash para darles «Quiero jugar».</p>
+   <div class="row" style="justify-content:center">
+    <button class="btn ghost" onclick="closeModal()">Salir</button></div>`}
+ </div>`);
+ tickCountdowns();if(tab==="duo")renderDuoFlash();
 }
 function renderDuoMatches(){
- $("#duobody").innerHTML=S.duo.matches.length
-  ?`<div class="grid">${S.duo.matches.map(m=>`<div class="card hoverable"><h3>💞 ${esc(m.name)}</h3>
-    <p class="mut">BattleTag: <b>${esc(m.battletag)}</b><br>Discord: ${esc(m.discord||"sin poner")}</p>
-    <button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}')">Escribirle</button></div>`).join("")}</div>`
-  :`<div class="card"><p class="mut">Aún no tienes matches. Cuando os deis sí los dos en Buscar dúo,
-     aparecerán aquí con su BattleTag completo y su Discord.</p></div>`;
+ const list=[...(S.duo.matches||[])].sort((a,b)=>(b.accepted===true)-(a.accepted===true));
+ $("#duobody").innerHTML=list.length
+  ?`<div class="grid">${list.map(m=>`<div class="card hoverable ${m.accepted?"match-accepted":""}">
+    <h3>💞 ${esc(m.name)} ${m.accepted?'<span class="tag grn">✅ Match aceptado</span>':'<span class="tag org">⏳ Aún no te ha aceptado</span>'}</h3>
+    <p class="mut">${m.accepted&&m.battletag?`BattleTag: <b>${esc(m.battletag)}</b><br>`:""}
+    ${m.accepted&&m.discord?`Discord: ${esc(m.discord)}`:"Puedes escribirle aunque aún no te haya aceptado."}</p>
+    <button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\'")}','${esc(m.key||"")}')">💬 Escribirle</button></div>`).join("")}</div>`
+  :`<div class="card"><p class="mut">Aún no tienes matches. Desliza a la derecha o pulsa el corazón en Buscar dúo
+     y aparecerán aquí, aceptados con borde verde o pendientes.</p></div>`;
 }
 let duoDraft=null;
 function duoChip(group,value,label,cls=""){
@@ -2336,7 +2515,7 @@ function localMember(){
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
   gamePoints:S.game.points||0,gameStreak:S.game.streak||0,bestStreak:S.game.bestStreak||0,
   cardsOwned:Object.keys(S.collection).length,packsOpened:S.opened||0,
-  platform:S.duo.platform||"",presentation:S.duo.presentation||"",
+  platform:p.platform||S.duo.platform||"",presentation:S.duo.presentation||"",hours:S.duo.hours||{},duoRoles:S.duo.roles||[],duoModes:S.duo.modes||[],
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
  const providers=[AUTH.user?.linked?.twitch?"twitch":null,
   AUTH.user?.linked?.battlenet?"battlenet":null].filter(Boolean);
@@ -2369,8 +2548,7 @@ async function fetchMembers(){
 VIEWS.miembros=function(){
  $("#main").innerHTML=`<div class="spread"><h1 style="margin:0">👥 Miembros</h1>
  <button class="btn ghost" onclick="loadMembers(true)">↻ Actualizar</button></div>
- <p class="mut">Toda la gente registrada en la página. Arriba, quien está buscando dúo ahora con el Flash activo.
- Pulsa un nombre para ver su tarjeta. Aquí no se ve quién está conectado.</p>
+ <p class="mut">Toda la gente registrada en la página. Pulsa un nombre para ver su tarjeta. Aquí no se ve quién está conectado; quien busca dúo ahora sale en Buscar dúo &gt; Flash.</p>
  <div class="row" style="margin-bottom:14px">
   <input id="mb-q" style="max-width:280px" placeholder="Buscar miembro…" value="${esc(membersQ)}"
    oninput="membersQ=this.value;renderMembersList()">
@@ -2409,14 +2587,12 @@ function memberCard(m,idx){
     <div class="member-name">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Admin</span>':""}</div>
     <div class="small">${rankImg(m.rank)} ${esc(m.rank||"Sin rango")}</div>
    </div>
-   ${flash?'<span class="tag grn">⚡ Flash</span>':""}
   </div>
   <div class="member-meta">
    ${m.role?`<span class="rolechip role-${esc(m.role)}">${esc(m.role)}</span>`:'<span class="small">Sin rol</span>'}
    ${m.server?`<span class="tag" style="background:${SERVER_COLOR[m.server]||"#3fa9f5"};color:#0b1220">${esc(m.server)}</span>`:""}
   </div>
   <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
-  ${flash?`<div class="small" style="color:#2fd6a3;font-weight:800">⚡ Buscando dúo · le quedan ${hms(m.flashUntil)}</div>`:""}
  </article>`;
 }
 function renderMembersList(){
@@ -2433,13 +2609,12 @@ function renderMembersList(){
   membersTimer=setTimeout(()=>{if(tab==="miembros")renderMembersList()},
    Math.min(60000,Math.max(1000,nextExpiry-Date.now()+500)));
  box.innerHTML=`
- <h2>⚡ Buscando dúo ahora (${flash.length})</h2>
- ${flash.length?`<div class="members-grid">${flash.map(({m,idx})=>memberCard(m,idx)).join("")}</div>`
-  :'<div class="card"><p class="mut">Nadie tiene el Flash activo en este momento. Actívalo en Buscar dúo y saldrás aquí arriba dos horas.</p><button class="btn green" onclick="go(\'duo\')">Ir a Buscar dúo</button></div>'}
- <h2>👥 Todos los miembros (${filtered.length}${filtered.length!==membersData.length?" de "+membersData.length:""})</h2>
+ <details class="fold" open><summary><span class="fold-arrow">▸</span> 👥 Todos los miembros (${filtered.length}${filtered.length!==membersData.length?" de "+membersData.length:""})</summary>
+ <div class="fold-body">
  ${filtered.length?`<div class="members-grid">${filtered.map(({m,idx})=>memberCard(m,idx)).join("")}</div>`
   :'<div class="card"><p class="mut">No hay miembros así todavía. Prueba con otro nombre o rol.</p></div>'}
- <p class="small" style="margin-top:12px">La lista sale de la gente que ha iniciado sesión con Twitch o Battle.net y ha guardado su perfil. No se muestra quién está conectado.</p>`;
+ <p class="small" style="margin-top:12px">La lista sale de la gente que ha iniciado sesión con Twitch o Battle.net y ha guardado su perfil. No se muestra quién está conectado.</p>
+ </div></details>`;
 }
 function openPublicProfileByIndex(idx){
  const m=membersData?.[idx];if(m)openPublicProfile(m);
@@ -2482,7 +2657,7 @@ async function copyDiscord(btn){
 function cleanSocialHandle(v){
  const h=String(v||"").replace(/^https?:\/\/(www\.)?(instagram\.com|twitch\.tv)\//i,"")
   .split(/[/?#\s]/)[0].replace(/^@+/,"");
- return /^[A-Za-z0-9._-]{1,40}$/.test(h)?h:"";
+ return /^[\p{L}\p{N}._-]{1,40}$/u.test(h)?h:"";
 }
 function openPublicProfile(m){
  if(!m)return;
@@ -2534,8 +2709,8 @@ function openPublicProfile(m){
      ?"Sus insignias saldrán aquí cuando entre en la página y se sincronice su perfil."
      :"Todavía no ha conseguido ninguna insignia. Se ganan con retos, racha, colección, torneos y victorias."}</p>`}
   ${(ig||tw||m.discord)?`<h3>Redes</h3><div class="socials member-socials">
-   ${ig?`<a class="soc-ig" href="https://www.instagram.com/${ig}" target="_blank" rel="noopener">${SOC_IG} @${esc(ig)}</a>`:""}
-   ${tw?`<a class="soc-tw" href="https://www.twitch.tv/${tw}" target="_blank" rel="noopener">${SOC_TW} ${esc(tw)}</a>`:""}
+   ${ig?`<a class="soc-ig" href="https://www.instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">${SOC_IG} @${esc(ig)}</a>`:""}
+   ${tw?`<a class="soc-tw" href="https://www.twitch.tv/${encodeURIComponent(tw)}" target="_blank" rel="noopener">${SOC_TW} ${esc(tw)}</a>`:""}
    ${m.discord?`<button type="button" class="soc-dc member-discord" data-discord="${esc(m.discord)}"
      onclick="copyDiscord(this)" title="Pulsa para copiar su Discord">${SOC_DC}
      <span class="dc-label">${esc(m.discord)} · copiar</span></button>`:""}
@@ -2547,7 +2722,7 @@ function openPublicProfile(m){
    Solo se ven si su perfil de carrera está en público (Opciones &gt; Social &gt; Perfil de carrera).</span></p>`:""}
   <div class="row" style="margin-top:18px">
    ${isMe?'<button class="btn" onclick="openProfile()">Editar mi perfil</button>'
-     :S.profile?`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}','${esc(m.key||"")}')">💬 Escribirle</button>`:""}
+     :`<button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\\'")}','${esc(m.key||"")}')">💬 Enviar mensaje privado</button>`}
    ${!isMe&&m.key?`<button class="btn green" onclick="friendAction('${esc(m.key)}','request')">👥 Añadir amigo</button>`:""}
    <button class="btn ghost" onclick="closeModal();go('duo')">Buscar dúo</button>
    <button class="btn ghost" onclick="closeModal()">Cerrar</button>
@@ -2822,7 +2997,7 @@ async function syncTier(){
 async function loadCommunityTier(){
  try{const r=await fetch("/api/tier/community",{cache:"no-store"});
   const d=await r.json().catch(()=>null);
-  if(d?.ok){communityTierVotes=d.votes;
+  if(d?.ok){communityTierVotes=d.votes;communityTierLists=d.lists||0;
    if(tab==="tier"&&sub.tier!=="mia")renderCommunityTier()}}catch(e){}
 }
 async function loadLeaderboard(){
@@ -2845,19 +3020,21 @@ async function loadFriends(){
 }
 function renderFriends(){
  const box=$("#friendsBody");if(!box)return;
- const row=(f,btns)=>`<div class="card" style="margin-bottom:8px"><div class="spread">
+ const row=(f,btns)=>`<div class="friend-row">
   <b><span class="presence-dot ${f.online?"on":"off"}"></span> ${esc(f.name)}</b>
-  <span class="small">${f.online?"Conectado":"Desconectado"} · ${esc(f.rank||"")} ${esc(f.role||"")}</span></div>
-  <div class="row" style="margin-top:8px">${btns}</div></div>`;
- box.innerHTML=`<h2>👥 Mis amigos (${friendsData.friends.length})</h2>
- ${friendsData.incoming.length?`<h3>Solicitudes recibidas</h3>${friendsData.incoming.map(f=>row(f,
-  `<button class="btn green" onclick="friendAction('${esc(f.key)}','accept')">Aceptar</button>
-   <button class="btn ghost" onclick="friendAction('${esc(f.key)}','reject')">Rechazar</button>`)).join("")}`:""}
+  <span class="small">${f.online?"Conectado":"Desconectado"} · ${esc(f.rank||"")} ${esc(f.role||"")}</span>
+  <span class="row" style="margin:0">${btns}</span></div>`;
+ box.innerHTML=`<details class="fold" open><summary><span class="fold-arrow">▸</span> 👥 Mis amigos (${friendsData.friends.length})</summary>
+ <div class="fold-body compact">
+ ${friendsData.incoming.length?`<h3 style="margin:6px 0">Solicitudes recibidas</h3>${friendsData.incoming.map(f=>row(f,
+  `<button class="btn green small-btn" onclick="friendAction('${esc(f.key)}','accept')">Aceptar</button>
+   <button class="btn ghost small-btn" onclick="friendAction('${esc(f.key)}','reject')">Rechazar</button>`)).join("")}`:""}
  ${friendsData.friends.map(f=>row(f,
-  `<button class="btn pink" onclick="openThread('${esc(f.name).replace(/'/g,"\\\\'")}','${esc(f.key)}')">💬 Escribirle</button>
-   <button class="btn ghost" onclick="friendAction('${esc(f.key)}','remove')">Eliminar amigo</button>`)).join("")
-  ||'<p class="mut">Aún no tienes amigos. Pulsa el nombre de un miembro y «Añadir amigo».</p>'}
- ${friendsData.outgoing.length?`<p class="small">Solicitudes enviadas: ${friendsData.outgoing.map(f=>esc(f.name)).join(", ")}</p>`:""}`;
+  `<button class="btn pink small-btn" onclick="openThread('${esc(f.name).replace(/'/g,"\'")}','${esc(f.key)}')">💬 Escribirle</button>
+   <button class="btn ghost small-btn" onclick="friendAction('${esc(f.key)}','remove')">Eliminar</button>`)).join("")
+  ||'<p class="mut" style="margin:6px 0">Aún no tienes amigos. Pulsa el nombre de un miembro y «Añadir amigo».</p>'}
+ ${friendsData.outgoing.length?`<p class="small">Solicitudes enviadas: ${friendsData.outgoing.map(f=>esc(f.name)).join(", ")}</p>`:""}
+ </div></details>`;
 }
 async function friendAction(key,action){
  if(!AUTH.user){openLogin();return}

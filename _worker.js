@@ -241,6 +241,9 @@ const PROFILE_COLUMNS = {
   packs_opened: "INTEGER NOT NULL DEFAULT 0",
   platform: "TEXT NOT NULL DEFAULT ''",
   presentation: "TEXT NOT NULL DEFAULT ''",
+  duo_hours: "TEXT NOT NULL DEFAULT '{}'",
+  duo_roles: "TEXT NOT NULL DEFAULT '[]'",
+  duo_modes: "TEXT NOT NULL DEFAULT '[]'",
 };
 async function getDb(env) {
   if (!env.DB) return null;
@@ -321,6 +324,7 @@ async function getDb(env) {
         `CREATE TABLE IF NOT EXISTS shared_collections (name TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '[]', version INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
         `CREATE TABLE IF NOT EXISTS friends (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
         `CREATE TABLE IF NOT EXISTS duo_likes (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
+        `CREATE TABLE IF NOT EXISTS history_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
       ]) await env.DB.prepare(q).run();
       await env.DB.prepare(
@@ -668,7 +672,7 @@ function cleanHandle(v) {
   let h = cleanText(v, 200);
   h = h.replace(/^https?:\/\/(www\.)?(instagram\.com|twitch\.tv)\//i, "");
   h = h.split(/[/?#\s]/)[0].replace(/^@+/, "");
-  return /^[A-Za-z0-9._-]{1,40}$/.test(h) ? h : "";
+  return /^[\p{L}\p{N}._-]{1,40}$/u.test(h) ? h : "";
 }
 function cleanBattletag(v) {
   const bt = cleanText(v, 60);
@@ -689,6 +693,12 @@ function cleanBadges(v) {
     icon: cleanText(b?.icon, 8),
     level: ["Bronce", "Plata", "Oro"].includes(b?.level) ? b.level : "",
   })).filter((b) => b.name);
+}
+function cleanHours(v){
+ const days=["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"],slots=["Mañana","Tarde","Noche","Madrugada"],out={};
+ if(v&&typeof v==="object")for(const d of days)
+  out[d]=Array.isArray(v[d])?v[d].filter(s=>slots.includes(s)):[] ;
+ return out;
 }
 async function syncProfile(env, request) {
   const user = await readSession(env, request);
@@ -715,7 +725,7 @@ async function syncProfile(env, request) {
        profile_battletag = ?, wins_solo = ?, wins_team = ?, badges = ?,
        flash_until = ?, profile_updated = ?, last_seen = ?,
        game_points = ?, game_streak = ?, best_streak = ?,
-       cards_owned = ?, packs_opened = ?, platform = ?, presentation = ?
+       cards_owned = ?, packs_opened = ?, platform = ?, presentation = ?, duo_hours = ?, duo_roles = ?, duo_modes = ?
      WHERE provider = ? AND provider_id = ?`)
     .bind(
       cleanText(body?.name, 60) || user.displayName || user.login || "",
@@ -741,6 +751,9 @@ async function syncProfile(env, request) {
       cleanCount(body?.packsOpened),
       ["PC", "Consola"].includes(body?.platform) ? body.platform : "",
       cleanText(body?.presentation, 100),
+      JSON.stringify(cleanHours(body?.hours)),
+      JSON.stringify(Array.isArray(body?.duoRoles)?body.duoRoles.filter(r=>ROLES_OK.includes(r)).slice(0,3):[]),
+      JSON.stringify(Array.isArray(body?.duoModes)?body.duoModes.map(m=>cleanText(m,20)).filter(Boolean).slice(0,6):[]),
       account.provider, String(account.id)).run();
   return json({ ok: true });
 }
@@ -762,7 +775,7 @@ async function members(env) {
             u.profile_battletag, u.wins_solo, u.wins_team, u.badges,
             u.flash_until, u.created_at, u.game_points, u.game_streak,
             u.best_streak, u.cards_owned, u.packs_opened, u.platform,
-            u.presentation,
+            u.presentation, u.duo_hours, u.duo_roles, u.duo_modes,
             i.provider AS i_provider, i.login AS i_login,
             i.battletag AS i_battletag, i.avatar AS i_avatar
      FROM users u
@@ -810,6 +823,9 @@ async function members(env) {
       packsOpened: r.packs_opened || 0,
       platform: r.platform || "",
       presentation: r.presentation || "",
+      hours: (() => { try { return JSON.parse(r.duo_hours || "{}"); } catch { return {}; } })(),
+      duoRoles: parseJsonArray(r.duo_roles),
+      duoModes: parseJsonArray(r.duo_modes),
       memberSince: r.created_at || 0,
       providers,
       isAdmin: identities.length
@@ -1130,7 +1146,22 @@ async function putShared(env,request){
  // se acepta la colección de usuarios con sesión (la UI ya limita crear).
  if(!Array.isArray(body.data)||body.data.length>500)return json({ok:false,error:"datos_no_validos"},400);
  const data=JSON.stringify(body.data).slice(0,900000);
- const cur=await auth.db.prepare("SELECT version FROM shared_collections WHERE name=?").bind(name).first();
+ const cur=await auth.db.prepare("SELECT data,version FROM shared_collections WHERE name=?").bind(name).first();
+ // Historial admin: qué se crea y qué se borra (equipos, torneos...).
+ try{
+  const oldList=parseJsonArray(cur?.data);
+  const keyOf=x=>String(x?.id||x?.name||x?.title||"");
+  const labelOf=x=>cleanText(x?.name||x?.title||x?.prize||keyOf(x),80);
+  const kinds={teams:"equipo",tournaments:"torneo",giveaways:"sorteo",challenges:"reto",notices:"aviso"};
+  const oldMap=new Map(oldList.map(x=>[keyOf(x),x])),newMap=new Map(body.data.map(x=>[keyOf(x),x]));
+  const actor=publicNameOf(auth.row,auth.user?.displayName||auth.user?.login||"");
+  for(const[k,x]of newMap)if(k&&!oldMap.has(k))
+   await auth.db.prepare("INSERT INTO history_log(action,kind,name,actor,created_at) VALUES(?,?,?,?,?)")
+    .bind("creado",kinds[name]||name,labelOf(x),actor,Date.now()).run();
+  for(const[k,x]of oldMap)if(k&&!newMap.has(k))
+   await auth.db.prepare("INSERT INTO history_log(action,kind,name,actor,created_at) VALUES(?,?,?,?,?)")
+    .bind("eliminado",kinds[name]||name,labelOf(x),actor,Date.now()).run();
+ }catch(e){}
  const version=(cur?.version||0)+1;
  await auth.db.prepare(`INSERT INTO shared_collections(name,data,version,updated_at) VALUES(?,?,?,?)
   ON CONFLICT(name) DO UPDATE SET data=excluded.data,version=excluded.version,updated_at=excluded.updated_at`)
@@ -1195,8 +1226,18 @@ async function duoLike(env,request){
  const target=await resolveRecipient(env,auth.db,body?.key,body?.name);
  if(!target||target.ambiguous)return json({ok:false,error:"no_registrado"},404);
  const me=auth.account;
+ const existed=await auth.db.prepare("SELECT 1 AS x FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+  .bind(me.provider,String(me.id),target.provider,String(target.id)).first();
  await auth.db.prepare("INSERT OR IGNORE INTO duo_likes VALUES(?,?,?,?,?)")
   .bind(me.provider,String(me.id),target.provider,String(target.id),Date.now()).run();
+ if(!existed){
+  const myName=publicNameOf(auth.row,auth.user?.displayName||"Alguien");
+  try{await auth.db.prepare(`INSERT INTO private_messages
+    (sender_provider,sender_id,recipient_provider,recipient_id,body,created_at)
+    VALUES(?,?,?,?,?,?)`).bind(me.provider,String(me.id),target.provider,String(target.id),
+    "💞 "+myName+" ha hecho match contigo en Buscar dúo. Si le das tú también, saldréis como match aceptado.",
+    Date.now()).run()}catch(e){}
+ }
  const back=await auth.db.prepare("SELECT 1 AS x FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
   .bind(target.provider,String(target.id),me.provider,String(me.id)).first();
  return json({ok:true,match:!!back});
@@ -1205,15 +1246,20 @@ async function duoMatches(env,request){
  const auth=await requireAccount(env,request); if(auth.error)return auth.error;
  const me=auth.account;
  const {results}=await auth.db.prepare(
-  `SELECT l.to_provider AS p,l.to_id AS id FROM duo_likes l
-   JOIN duo_likes r ON r.from_provider=l.to_provider AND r.from_id=l.to_id
-    AND r.to_provider=l.from_provider AND r.to_id=l.from_id
-   WHERE l.from_provider=? AND l.from_id=?`).bind(me.provider,String(me.id)).all();
+  `SELECT l.to_provider AS p,l.to_id AS id,l.created_at AS at,
+    EXISTS(SELECT 1 FROM duo_likes r WHERE r.from_provider=l.to_provider
+      AND r.from_id=l.to_id AND r.to_provider=l.from_provider
+      AND r.to_id=l.from_id) AS accepted
+   FROM duo_likes l WHERE l.from_provider=? AND l.from_id=?
+   ORDER BY accepted DESC,l.created_at DESC`)
+  .bind(me.provider,String(me.id)).all();
  const matches=[];
  for(const r of results||[]){
   const row=await auth.db.prepare("SELECT * FROM users WHERE provider=? AND provider_id=?").bind(r.p,r.id).first();
   matches.push({key:await memberKey(env,r.p,r.id),name:publicNameOf(row),
-   battletag:row?.profile_battletag||row?.battletag||"",discord:row?.discord||""});
+   accepted:!!r.accepted,at:r.at||0,
+   battletag:r.accepted?(row?.profile_battletag||row?.battletag||""):"",
+   discord:r.accepted?(row?.discord||""):""});
  }
  return json({ok:true,matches});
 }
@@ -1283,11 +1329,19 @@ async function adminPanel(env, request) {
     };
   });
   const totalRow = await db.prepare("SELECT COUNT(*) AS n FROM users").first();
+  let history = [];
+  try {
+    const h = await db.prepare(
+      "SELECT action,kind,name,actor,created_at FROM history_log ORDER BY id DESC LIMIT 100").all();
+    history = (h.results || []).map((x) => ({ action: x.action, kind: x.kind,
+      name: x.name, actor: x.actor, at: x.created_at }));
+  } catch (e) {}
   return json({
     ok: true,
     total: totalRow ? totalRow.n : users.length,
     onlineCount: users.filter((u) => u.online).length,
     users,
+    history,
     now,
   });
 }

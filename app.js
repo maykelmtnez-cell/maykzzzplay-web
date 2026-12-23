@@ -2558,8 +2558,12 @@ async function renderDuoFlash(){
  const me=(S.profile?.name||"").toLowerCase();
  const flash=(membersData||[]).filter(m=>m.flashUntil>Date.now()&&m.name.toLowerCase()!==me);
  box.innerHTML=flash.length?`<div class="members-grid">${flash.map(m=>{
-   const idx=membersData.indexOf(m);return memberCard(m,idx)}).join("")}</div>`
+   const idx=membersData.indexOf(m);return memberCard(m,idx,true)}).join("")}</div>`
   :'<div class="card"><p class="mut">Nadie más tiene el Flash activo en este momento. Actívalo y saldrás aquí dos horas.</p></div>';
+ tickCountdowns();
+ clearTimeout(window._flashExpiry);
+ if(flash.length)window._flashExpiry=setTimeout(()=>{if(tab==="duo"&&sub.duo==="flash")renderDuoFlash()},
+  Math.max(1000,Math.min(...flash.map(m=>m.flashUntil))-Date.now()+500));
 }
 async function flashDuo(){
  if(!needConnected("activar el Flash de Buscar dúo"))return;
@@ -2822,7 +2826,7 @@ async function loadMembers(force){
  }
  if(tab==="miembros")renderMembersList();
 }
-function memberCard(m,idx){
+function memberCard(m,idx,showFlashCountdown=false){
  const flash=m.flashUntil>Date.now();
  const av=m.avatar?`<img class="member-av" src="${esc(m.avatar)}" alt="">`
   :`<span class="hex" style="width:52px;height:52px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
@@ -2839,6 +2843,7 @@ function memberCard(m,idx){
    ${m.server?`<span class="tag" style="background:${SERVER_COLOR[m.server]||"#3fa9f5"};color:#0b1220">${esc(m.server)}</span>`:""}
   </div>
   <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
+  ${showFlashCountdown&&flash?`<div class="member-flash">⚡ Visible <b data-cd="${m.flashUntil}">${countdown(m.flashUntil)}</b></div>`:""}
  </article>`;
 }
 let membersAllOpen=false;

@@ -531,3 +531,13 @@ pantalla de reto completado de Siluetas también se ve el render a color
 con el nombre. Subir `app.js`, `style.css`, `index.html`, `README.md` y
 la carpeta `assets/renders/` a GitHub sustituyendo; Cloudflare publica
 solo, caché `v=20261223l`. `_worker.js` no cambia.
+
+
+## Cuenta atrás en Buscando dúo ahora (23 dic 2026)
+Las tarjetas de Buscar dúo > Flash vuelven a enseñar el tiempo visible
+restante de cada persona («⚡ Visible 1:59:59»), actualizándose cada
+segundo con `data-cd`/`tickCountdowns`; al caducar el primero de la
+lista, esta se refresca y esa tarjeta desaparece. Solo en esa lista,
+no en Todos los miembros. Subir `app.js`, `style.css`, `index.html` y
+`README.md` a GitHub sustituyendo; Cloudflare publica solo, caché
+`v=20261223m`. `_worker.js` no cambia.

@@ -199,7 +199,7 @@ async function loadAuth(){
  if(authLoading)return authLoading;
  authLoading=(async()=>{
  try{const r=await fetch("/auth/me",{headers:{accept:"application/json"},cache:"no-store",credentials:"same-origin"});
-  if(r.ok){AUTH=await r.json();AUTH.checked=true;AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){AUTH.checked=true}
+  if(r.ok){AUTH=await r.json();AUTH.checked=true;AUTH.isAdmin=AUTH.isAdmin===true||AUTH.user?.isAdmin===true}}catch(e){}AUTH.checked=true;
  const u=AUTH.user;
  const params=new URLSearchParams(location.search);
  if(!u){AUTH.isAdmin=false;
@@ -1249,7 +1249,7 @@ function saveTeamScore(id){
  t.wins=w;t.losses=l;save();closeModal();VIEWS.tabla();
 }
 VIEWS.tabla=function(){
- if(!isAdmin())loadAuth().then(()=>{if(tab==="tabla")VIEWS.tabla()});
+ if(!AUTH.checked)loadAuth().then(()=>{if(tab==="tabla")VIEWS.tabla()});
  const all=[...S.teams].sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
  const q=tablaQuery.trim().toLowerCase();
  const rows=all.map((t,i)=>({t,i})).filter(({t})=>!q||String(t.name||"").toLowerCase().includes(q)||String(t.tag||"").toLowerCase().includes(q));
@@ -1281,7 +1281,7 @@ VIEWS.tabla=function(){
 
 /* ---------------- TORNEOS ---------------- */
 VIEWS.torneos=function(){
- if(!isAdmin())loadAuth();
+ if(!AUTH.checked)loadAuth();
  $("#main").innerHTML=`<div class="spread"><h1>🏆 Torneos</h1>
  ${isAdmin()?'<button class="btn" style="font-size:20px" onclick="editTournament()">+ Crear torneo</button>':""}</div>
  <p class="mut">Lo especial de la comunidad. Formatos <b>1v1</b>, <b>3v3</b>, <b>5v5</b> y <b>6v6</b>, con cupo y lista de espera. Los crea el administrador; tú solo tienes que apuntarte.</p>
@@ -1736,9 +1736,9 @@ function renderDaily(){
      <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${abilityRevealed.has(i)?"off":""}"></span>`).join("")}</div></div>
      <p class="small">Ya se ve una parte del icono. Cada fallo retira más recuadros.</p>`
    :c.type==="siluetas"
-   ?(()=>{const lv=Math.min(4,st.attempts.length),warp=[58,44,31,19,9][lv],blur=[14,11,8,5,3][lv],bri=[.55,.66,.76,.86,.93][lv];
-     return `<div class="silhouette-box"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="silWarp"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${warp}"/></filter></defs></svg><img src="assets/heroes/${c.hero.id}.png" alt="Silueta deformada" style="filter:url(#silWarp) blur(${blur}px) brightness(${bri}) saturate(1.25)"></div>
-     <p class="small">Cada fallo forma un poco más la silueta y deja ver sus colores, sin verla del todo.</p>`})()
+   ?(()=>{const lv=Math.min(4,st.attempts.length),blur=[18,13,9,5,2][lv];
+     return `<div class="silhouette-box"><img src="assets/silhouettes/${c.hero.id}.png" alt="Silueta negra de cuerpo entero" style="filter:blur(${blur}px)"></div>
+     <p class="small">Silueta negra de cuerpo entero. Cada fallo quita un poco de desenfoque.</p>`})()
    :c.type==="categorias"?categoryRowsHtml(c,st):"";
   body=`<div class="quote">${esc(c.quote)}</div>${visual}
    ${c.hints.map((hint,i)=>i<shown
@@ -2152,7 +2152,7 @@ let giveawayClosing="",giveawayDeleting="",finishedOpen=false,giveawayImgDraft="
 const TWITCH_ICON=`<svg class="tw-ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.3 2 2 6.6v13.2h5.4V22h3l2.2-2.2h4.1L22 14.5V2H4.3zm15.9 11.4-3 3h-5.1l-2.3 2.3v-2.3H4.6V3.8h15.6v9.6zM16.9 7.4h-2v5h2v-5zm-5.2 0h-2v5h2v-5z"/></svg>`;
 function giveawayAdmin(){return isAdmin()}
 VIEWS.sorteos=function(){
- if(!isAdmin())loadAuth();
+ if(!AUTH.checked)loadAuth();
  const active=S.giveaways.filter(g=>!g.winner),done=S.giveaways.filter(g=>g.winner);
  $("#main").innerHTML=`<div class="giveaway-panel"><div class="giveaway-in">
   <div class="giveaway-head">

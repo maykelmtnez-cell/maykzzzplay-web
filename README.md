@@ -28,6 +28,7 @@ Tier List, Buscar dúo); torneos y sorteos son lo especial.
   que se sirve; las imágenes de `assets/` sí se suben.
 - `assets/logo.png` — logo de MaykzzzPlay.
 - `assets/heroes/` — 55 retratos de héroes.
+- `assets/silhouettes/` — 55 siluetas negras de cuerpo entero (renders de Overwatch Wiki, sin color) para el juego diario.
 - `assets/rangos/` — 9 medallas de rango transparentes.
 
 Todo lo que hace el usuario se guarda en su navegador (`localStorage`):
@@ -498,3 +499,12 @@ naranja, resumen moderno); al cerrarla se guarda la marca
 (otro móvil o borrar datos la vuelve a mostrar). Subir `_worker.js`,
 `app.js`, `style.css`, `index.html` y `README.md` a GitHub
 sustituyendo; Cloudflare publica solo, caché `v=20261223h`.
+
+## Arreglo Tabla sin cuenta (23 dic 2026)
+Sin cuenta (o sin ser admin), Tabla entraba en bucle: cada render
+pedía la sesión otra vez y al responder se re-renderizaba, dejando
+los botones pillados. Ahora la sesión solo se comprueba una vez
+(`AUTH.checked`, también si la petición falla) y Tabla/Torneos/
+Sorteos ya no la vuelven a pedir en cada render. Subir `app.js`,
+`index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
+solo, caché `v=20261223j`. `_worker.js` y `style.css` no cambian.

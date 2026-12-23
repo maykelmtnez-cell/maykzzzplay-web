@@ -426,7 +426,7 @@ function renderChrome(){
    if(id==="juego"&&gamePending)b=`<span class="badge">${gamePending}</span>`;
    if(id==="avisos"&&un)b=`<span class="badge">${un}</span>`;
    if(id==="torneos"&&invites)b=`<span class="badge">${invites}</span>`;
-   if(id==="duo"&&(S.duo.matches.length+(S.duo.received||[]).length))b=`<span class="badge">${S.duo.matches.length+(S.duo.received||[]).length}</span>`;
+   if(id==="duo"&&(S.duo.received||[]).length)b=`<span class="badge" title="Matches recibidos pendientes">${(S.duo.received||[]).length}</span>`;
    const shown=id==="duo"&&innerWidth<560?"Dúo":label;
    return `<button class="${tab===id?"on":""}" onclick="go('${id}')"><span class="ic" style="color:${color}">${ic}</span>${shown}${b}</button>`}).join("")+"</div>";
  $("#foot").innerHTML=`<div class="foot-in">
@@ -907,7 +907,7 @@ async function acceptMatch(el){
   notify("💞 ¡Match con "+name+"!","Has aceptado su match en Buscar dúo. Ya salís como match aceptado.");
   await loadDuoMatches();
  }catch(e){alert("No se ha podido aceptar el match.");el.disabled=false;return}
- save();
+ save();renderChrome();refreshDuoMatchesBadge();
  if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
  if($("#threadMsgs")&&$("#modal").classList.contains("on"))loadThread();
 }
@@ -922,6 +922,7 @@ async function cancelReceivedMatch(el){
   S.duo.received=(S.duo.received||[]).filter(m=>!samePerson(m,key,name));
   save();await loadDuoMatches();
  }catch(e){alert("No se ha podido cancelar el match.");el.disabled=false;return}
+ renderChrome();refreshDuoMatchesBadge();
  if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
  if($("#threadMsgs")&&$("#modal").classList.contains("on"))loadThread();
 }
@@ -1703,7 +1704,10 @@ function renderDaily(){
  if(res){
   const abilityAnswer=c.type==="habilidades"&&c.hero
    ?`<div class="ability-answer"><img src="assets/abilities/${c.hero.id}.png" alt="Icono completo de la habilidad de ${esc(c.hero.name)}" onerror="this.src='assets/heroes/${c.hero.id}.png'">
-     <div><b>${esc(c.hero.name)}</b><span>${c.hero.ulti?"Ulti: "+esc(c.hero.ulti):"Ulti de "+esc(c.hero.name)}</span></div></div>`:"";
+     <div><b>${esc(c.hero.name)}</b><span>${c.hero.ulti?"Ulti: "+esc(c.hero.ulti):"Ulti de "+esc(c.hero.name)}</span></div></div>`
+   :c.type==="siluetas"&&c.hero
+   ?`<div class="silhouette-answer"><img src="assets/renders/${c.hero.id}.png" alt="${esc(c.hero.name)} a color, cuerpo entero">
+     <div><b>${esc(c.hero.name)}</b></div></div>`:"";
   body=`<div class="game-done">${res.ok?"🎉 ¡Reto superado!":"💪 Hoy no ha podido ser"}${abilityAnswer}
    <div style="font-size:17px;font-weight:600" class="mut">${res.ok
      ?"Has ganado "+res.points+" puntos"+(res.packs?" y "+res.packs+" sobre(s) de cartas":"")+"."
@@ -1736,9 +1740,11 @@ function renderDaily(){
      <div class="ability-tiles">${Array.from({length:25},(_,i)=>`<span class="${abilityRevealed.has(i)?"off":""}"></span>`).join("")}</div></div>
      <p class="small">Ya se ve una parte del icono. Cada fallo retira más recuadros.</p>`
    :c.type==="siluetas"
-   ?(()=>{const lv=Math.min(4,st.attempts.length),blur=[18,13,9,5,2][lv];
-     return `<div class="silhouette-box"><img src="assets/silhouettes/${c.hero.id}.png" alt="Silueta negra de cuerpo entero" style="filter:blur(${blur}px)"></div>
-     <p class="small">Silueta negra de cuerpo entero. Cada fallo quita un poco de desenfoque.</p>`})()
+   ?(()=>{const lv=Math.min(4,st.attempts.length),blur=[30,22,15,8,3][lv];
+     return `<div class="silhouette-box${st.revealStarted?" revealing":""}">
+      <img class="sil-color" src="assets/renders/${c.hero.id}.png" alt="${st.revealing?esc(c.hero.name)+" a color, cuerpo entero":""}">
+      <img class="sil-black" src="assets/silhouettes/${c.hero.id}.png" alt="Silueta negra de cuerpo entero" style="filter:blur(${blur}px)"></div>
+     <p class="small">${st.revealing?"¡Correcto! Era <b>"+esc(c.hero.name)+"</b>.":"Silueta negra de cuerpo entero. Cada fallo quita un poco de desenfoque."}</p>`})()
    :c.type==="categorias"?categoryRowsHtml(c,st):"";
   body=`<div class="quote">${esc(c.quote)}</div>${visual}
    ${c.hints.map((hint,i)=>i<shown
@@ -1747,14 +1753,14 @@ function renderDaily(){
    <div class="attempts">${[0,1,2,3,4].map(i=>{
      const a=st.attempts[i];
      return `<span class="attempt ${a?(a.ok?"ok":"bad"):""}">${a?esc(a.text):"Intento "+(i+1)}</span>`}).join("")}</div>
-   ${st.feedback?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
-   <div class="answer-row">
+   ${st.feedback&&!st.revealing?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
+   ${st.revealing?"":`<div class="answer-row">
     <input id="daily-answer" list="daily-options" placeholder="${c.type==="mapa"?"Escribe el mapa…":"Escribe el héroe…"}"
      autocomplete="off" onkeydown="if(event.key==='Enter')answerDaily()">
     <datalist id="daily-options">${(c.type==="mapa"?MAPS:HEROES.map(h=>h.name)).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
     <button class="btn" onclick="answerDaily()">Probar</button>
    </div>
-   <p class="small">Tienes 5 intentos. Cada fallo desbloquea una pista.</p>`;
+   <p class="small">Tienes 5 intentos. Cada fallo desbloquea una pista.</p>`}`;
  }
  $("#gamebody").innerHTML=`
  <div class="game-stats">
@@ -1808,7 +1814,20 @@ function answerDaily(){
  const st=getDailyState(c);
  const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
  const ok=norm(text)===norm(c.answer);
+ if(st.revealing)return;
  st.attempts.push({text,ok});
+ if(ok&&c.type==="siluetas"){
+  /* Primero la transición silueta -> render a color; después reto superado y sobre */
+  st.revealing=true;st.revealStarted=false;renderDaily();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   st.revealStarted=true;
+   const box=document.querySelector(".silhouette-box");if(box)box.classList.add("revealing");
+  }));
+  const tries=st.attempts.length;
+  setTimeout(()=>{st.revealing=false;st.revealStarted=false;
+   if(!dailyResult(c.day,c.slot))finishDaily(c,true,Math.max(60,110-tries*10),tries)},1900);
+  return;
+ }
  if(ok){finishDaily(c,true,Math.max(60,110-st.attempts.length*10),st.attempts.length);return}
  if(st.attempts.length>=5){finishDaily(c,false,10,5);return}
  st.feedback={ok:false,text:"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos y una pista nueva."};
@@ -2283,12 +2302,17 @@ VIEWS.avisos=function(){
 };
 
 /* ---------------- BUSCAR DÚO ---------------- */
+function duoPendingCount(){return (S.duo.received||[]).length}
+function duoMatchesBadgeHtml(){const n=duoPendingCount();
+ return `<span class="badge" id="duoMatchesBadge" title="Matches recibidos pendientes"${n?"":' style="display:none"'}>${n}</span>`}
+function refreshDuoMatchesBadge(){const b=document.querySelector("#duoMatchesBadge");
+ if(b){const n=duoPendingCount();b.textContent=n;b.style.display=n?"":"none"}}
 VIEWS.duo=function(){
  $("#main").innerHTML=`<h1>💞 Buscar dúo</h1>
  <div class="tabs">
   <button class="${sub.duo==="buscar"?"on":""}" onclick="sub.duo='buscar';VIEWS.duo()">Buscar dúo</button>
   <button class="${sub.duo==="flash"?"on":""}" onclick="sub.duo='flash';VIEWS.duo()">⚡ Flash</button>
-  <button class="${sub.duo==="matches"?"on":""}" onclick="sub.duo='matches';VIEWS.duo()">Matches (${S.duo.matches.length+(S.duo.received||[]).length})</button>
+  <button class="${sub.duo==="matches"?"on":""}" onclick="sub.duo='matches';VIEWS.duo()">Matches${duoMatchesBadgeHtml()}</button>
   <button class="${sub.duo==="ajustes"?"on":""}" onclick="sub.duo='ajustes';VIEWS.duo()">Ajustes</button>
  </div><div id="duobody"></div>`;
  ({buscar:renderDuoSearch,flash:renderDuoFlash,matches:renderDuoMatches,ajustes:renderDuoSettings})[sub.duo]();
@@ -2515,7 +2539,7 @@ async function loadDuoMatches(){
    if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
    if(before!==JSON.stringify([S.duo.matches,S.duo.received])
      &&$("#threadMsgs")&&$("#modal")?.classList.contains("on"))loadThread();
-   renderChrome()}}catch(e){}
+   renderChrome();refreshDuoMatchesBadge()}}catch(e){}
 }
 function saveDuoFilters(){startDuoSearch()}
 async function renderDuoFlash(){
@@ -2585,14 +2609,14 @@ function matchCard(m,kind){
 function renderDuoMatches(){
  const all=S.duo.matches||[],received=S.duo.received||[];
  const accepted=all.filter(m=>m.accepted),sent=all.filter(m=>!m.accepted);
- const fold=(title,list,kind,empty)=>`<details class="fold">
+ const fold=(title,list,kind,empty,open=false)=>`<details class="fold"${open?" open":""}>
   <summary><span class="fold-arrow">▸</span> ${title}</summary>
   <div class="fold-body compact">${list.length
    ?`<div class="match-grid">${list.map(m=>matchCard(m,kind)).join("")}</div>`
    :`<div class="card"><p class="mut">${empty}</p></div>`}</div></details>`;
  $("#duobody").innerHTML=
   fold(`💞 Matches (${accepted.length})`,accepted,"accepted",
-   "Aún no tienes matches aceptados. Cuando coincidáis los dos, saldrán aquí con borde verde.")
+   "Aún no tienes matches aceptados. Cuando coincidáis los dos, saldrán aquí con borde verde.",true)
  +fold(`📥 Matches recibidos (${received.length} pendientes)`,received,"received",
    "Nadie te ha hecho match pendiente ahora mismo.")
  +fold(`📤 Matches enviados (${sent.length} pendientes)`,sent,"sent",

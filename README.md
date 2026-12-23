@@ -29,6 +29,7 @@ Tier List, Buscar dúo); torneos y sorteos son lo especial.
 - `assets/logo.png` — logo de MaykzzzPlay.
 - `assets/heroes/` — 55 retratos de héroes.
 - `assets/silhouettes/` — 55 siluetas negras de cuerpo entero (renders de Overwatch Wiki, sin color) para el juego diario.
+- `assets/renders/` — los mismos 55 renders a color, alineados con su silueta, para la revelación al acertar.
 - `assets/rangos/` — 9 medallas de rango transparentes.
 
 Todo lo que hace el usuario se guarda en su navegador (`localStorage`):
@@ -508,3 +509,25 @@ los botones pillados. Ahora la sesión solo se comprueba una vez
 Sorteos ya no la vuelven a pedir en cada render. Subir `app.js`,
 `index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
 solo, caché `v=20261223j`. `_worker.js` y `style.css` no cambian.
+
+## Numerito de matches recibidos (23 dic 2026)
+El círculo rojo de Buscar dúo en la barra principal cuenta solo los
+matches recibidos pendientes (`S.duo.received`), no los aceptados ni
+los enviados; el mismo círculo aparece en el subapartado Matches
+dentro de Buscar dúo y desaparece al llegar a cero (aceptar/cancelar
+refresca ambos). En Matches, el desplegable de aceptados entra
+desplegado y recibidos/enviados entran plegados. Subir `app.js`,
+`style.css`, `index.html` y `README.md` a GitHub sustituyendo;
+Cloudflare publica solo, caché `v=20261223k`. `_worker.js` no cambia.
+
+## Siluetas: más desenfoque y revelación a color (23 dic 2026)
+Nivel 1 aún más desenfocado (30px; 30/22/15/8/3 por fallo). Al acertar,
+antes del «¡Reto superado!» y del sobre, la silueta negra hace transición
+(1,2 s, se mantiene ~1,9 s) al render original a color de cuerpo entero
+con «¡Correcto! Era X»; después se cierra el reto como siempre. Nueva
+carpeta `assets/renders/` con los 55 renders a color (Overwatch Wiki),
+alineados píxel a píxel con su silueta (mismo lienzo y alfa). En la
+pantalla de reto completado de Siluetas también se ve el render a color
+con el nombre. Subir `app.js`, `style.css`, `index.html`, `README.md` y
+la carpeta `assets/renders/` a GitHub sustituyendo; Cloudflare publica
+solo, caché `v=20261223l`. `_worker.js` no cambia.

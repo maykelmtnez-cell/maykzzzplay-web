@@ -1144,24 +1144,165 @@ async function getShared(env){
  const collections={}; for(const r of results||[])collections[r.name]={data:parseJsonArray(r.data).map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)||x.server}:x),version:r.version};
  return json({ok:true,collections});
 }
+/* --- Protección anti-borrado de colecciones compartidas ---
+   Antes, cualquier usuario con sesión podía sustituir la colección
+   entera de equipos/torneos (POST /api/shared con data:[] o con su
+   copia local vieja) y el servidor lo aceptaba sin mirar versión ni
+   capitán: así desaparecieron todos los equipos dos veces, en el
+   mismo segundo, cuando un navegador con datos vacíos/viejos hizo
+   cualquier guardado y empujó todas las colecciones.
+   Ahora: (1) hay que enviar la versión que viste (baseVersion) y si
+   el servidor ya va por otra, 409 y no se toca nada; (2) el servidor
+   compara viejo/nuevo y solo deja borrar/editar un equipo a su
+   capitán (sellado por cuenta, captainKey) o al admin; un no capitán
+   solo puede pedir unirse, salir él o renombrarse; (3) torneos:
+   crear/borrar/editar es admin, los demás solo apuntarse/desapuntarse
+   ellos o su equipo; (4) vaciar una colección solo pasa si cada
+   elemento borrado lo podía borrar quien lo pide. */
+function canonJson(v){
+ if(Array.isArray(v))return "["+v.map(canonJson).join(",")+"]";
+ if(v&&typeof v==="object")return "{"+Object.keys(v).sort()
+  .map(k=>JSON.stringify(k)+":"+canonJson(v[k])).join(",")+"}";
+ return JSON.stringify(v??null);
+}
+const sameJson=(a,b)=>canonJson(a)===canonJson(b);
+const normName=v=>String(v||"").trim().toLowerCase();
+function actorNamesOf(auth){
+ const r=auth.row||{},u=auth.user||{},l=u.linked||{};
+ return new Set([r.profile_name,r.display_name,r.login,
+  String(r.battletag||"").split("#")[0],r.profile_battletag,
+  String(r.profile_battletag||"").split("#")[0],
+  u.displayName,u.login,String(u.battletag||"").split("#")[0],
+  l.twitch?.login,l.twitch?.displayName,
+  String(l.battlenet?.battletag||"").split("#")[0],l.battlenet?.displayName]
+  .map(normName).filter(Boolean));
+}
 async function putShared(env,request){
  const auth=await requireAccount(env,request); if(auth.error)return auth.error;
  let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
  const name=String(body?.name||""); if(!SHARED_OK.has(name))return json({ok:false,error:"coleccion_no_valida"},400);
  if(SHARED_ADMIN_ONLY.has(name)&&!auth.user.isAdmin&&name!=="tournaments")return json({ok:false,error:"solo_admin"},403);
- // Torneos: crear/borrar/editar es admin, pero apuntarse lo hace cualquiera;
- // se acepta la colección de usuarios con sesión (la UI ya limita crear).
  if(!Array.isArray(body.data)||body.data.length>500)return json({ok:false,error:"datos_no_validos"},400);
  body.data=body.data.map(x=>x&&typeof x==="object"&&"server" in x?{...x,server:normServer(x.server)||x.server}:x);
- const data=JSON.stringify(body.data).slice(0,900000);
  const cur=await auth.db.prepare("SELECT data,version FROM shared_collections WHERE name=?").bind(name).first();
+ const curVersion=cur?.version||0;
+ // Sin la versión que viste no se sobrescribe: datos viejos/vacíos fuera.
+ if(Number(body.baseVersion)!==curVersion)
+  return json({ok:false,error:"version_conflicto",version:curVersion},409);
+ const oldList=parseJsonArray(cur?.data);
+ const isAdm=!!auth.user.isAdmin;
+ const actorNames=actorNamesOf(auth);
+ const actorKey=await memberKey(env,auth.account.provider,auth.account.id);
+ const deny=msg=>json({ok:false,error:msg},403);
+ // Sella el capitán de equipos antiguos resolviendo su nombre a una
+ // única cuenta; si hay dos cuentas con ese nombre, solo admin.
+ if(name==="teams")for(const t of oldList){
+  if(t&&!t.captainKey&&t.captain){
+   const found=await resolveRecipient(env,auth.db,"",t.captain);
+   if(found&&!found.ambiguous)
+    t.captainKey=await memberKey(env,found.provider,found.id);
+   else if(found?.ambiguous)t.captainKey="ambiguo";
+  }
+ }
+ const isCaptain=t=>!!t&&(t.captainKey
+  ?t.captainKey===actorKey
+  :actorNames.has(normName(t.captain)));
+ if(name==="teams"||name==="tournaments"){
+  const ids=new Set();
+  for(const x of body.data){
+   if(!x||typeof x!=="object"||!x.id||ids.has(String(x.id)))
+    return json({ok:false,error:"datos_no_validos"},400);
+   ids.add(String(x.id));
+  }
+ }
+ const oldMap=new Map(oldList.map(x=>[String(x?.id||x?.name||x?.title||""),x]));
+ const newMap=new Map(body.data.map(x=>[String(x?.id||x?.name||x?.title||""),x]));
+ if(name==="teams"){
+  for(const[k,old]of oldMap){
+   const neu=newMap.get(k);
+   if(!neu){ // disolver: solo su capitán o admin
+    if(!isAdm&&!isCaptain(old))return deny("solo_capitan_o_admin");
+    continue;
+   }
+   if(isAdm||isCaptain(old)){neu.captainKey=old.captainKey||actorKey;continue}
+   if(sameJson(old,neu))continue;
+   // No capitán: solo pedir unirse, salir él o renombrarse.
+   const strip=t=>{const{requests,members,captainKey,...rest}=t||{};return rest};
+   if(!sameJson(strip(old),strip(neu)))return deny("solo_capitan_o_admin");
+   const oldReq=new Map((old.requests||[]).map(r=>[String(r?.id||""),r]));
+   for(const r of neu.requests||[]){
+    const prev=oldReq.get(String(r?.id||""));
+    if(prev){if(!sameJson(prev,r))return deny("solo_capitan_o_admin");oldReq.delete(String(r?.id||""))}
+    else if(!actorNames.has(normName(r?.name))||r?.status!=="pendiente")
+     return deny("solo_capitan_o_admin");
+   }
+   if(oldReq.size)return deny("solo_capitan_o_admin");
+   const om=old.members||[],nm=neu.members||[];
+   if(om.length!==nm.length)return deny("solo_capitan_o_admin");
+   for(let i=0;i<om.length;i++){
+    if(sameJson(om[i]??null,nm[i]??null))continue;
+    const mine=om[i]&&actorNames.has(normName(om[i].name));
+    if(!mine||!(nm[i]===null||(nm[i]&&nm[i].rank===om[i].rank)))
+     return deny("solo_capitan_o_admin");
+   }
+   neu.captainKey=old.captainKey||"";
+  }
+  for(const[k,neu]of newMap)if(!oldMap.has(k)){
+   // Crear equipo: el capitán tienes que ser tú (o admin).
+   if(!isAdm&&!actorNames.has(normName(neu.captain)))
+    return deny("solo_capitan_o_admin");
+   neu.captainKey=isAdm&&!actorNames.has(normName(neu.captain))
+    ?neu.captainKey||"":actorKey;
+  }
+ }
+ if(name==="tournaments"&&!isAdm){
+  const teamsRow=await auth.db.prepare(
+   "SELECT data FROM shared_collections WHERE name='teams'").first();
+  const myTeams=new Set(parseJsonArray(teamsRow?.data)
+   .filter(t=>isCaptain(t)).map(t=>normName(t.name)));
+  const ownEntry=e=>actorNames.has(normName(e?.name))||myTeams.has(normName(e?.name));
+  for(const[k,old]of oldMap){
+   const neu=newMap.get(k);
+   if(!neu)return deny("solo_admin");
+   if(sameJson(old,neu))continue;
+   const strip=t=>{const{signups,waitlist,...rest}=t||{};return rest};
+   if(!sameJson(strip(old),strip(neu)))return deny("solo_admin");
+   const bag=list=>{const m=new Map();
+    for(const e of list||[])m.set(canonJson(e),(m.get(canonJson(e))||0)+1);return m};
+   const before=bag([...(old.signups||[]),...(old.waitlist||[])]);
+   const after=bag([...(neu.signups||[]),...(neu.waitlist||[])]);
+   for(const[entry,n]of before){
+    const gone=n-(after.get(entry)||0);
+    if(gone>0&&!ownEntry(JSON.parse(entry)))return deny("solo_admin");
+   }
+   for(const[entry,n]of after){
+    const added=n-(before.get(entry)||0);
+    if(added>0&&!ownEntry(JSON.parse(entry)))return deny("solo_admin");
+   }
+  }
+  for(const k of newMap.keys())if(!oldMap.has(k))return deny("solo_admin");
+ }
+ // Vaciar de golpe una colección con cosas: solo si todo lo borrado
+ // lo podía borrar quien lo pide (ya comprobado arriba); si no, fuera.
+ if(oldList.length&&!body.data.length&&!isAdm&&name!=="teams")
+  return deny("vaciar_no_permitido");
+ const data=JSON.stringify(body.data).slice(0,900000);
+ const version=curVersion+1;
+ // Escritura atómica condicionada a la versión vista.
+ const write=cur
+  ?await auth.db.prepare(
+    "UPDATE shared_collections SET data=?,version=?,updated_at=? WHERE name=? AND version=?")
+    .bind(data,version,Date.now(),name,curVersion).run()
+  :await auth.db.prepare(
+    "INSERT OR IGNORE INTO shared_collections(name,data,version,updated_at) VALUES(?,?,?,?)")
+    .bind(name,data,version,Date.now()).run();
+ if(!(write?.meta?.changes>0))
+  return json({ok:false,error:"version_conflicto",version:curVersion},409);
  // Historial admin: qué se crea y qué se borra (equipos, torneos...).
  try{
-  const oldList=parseJsonArray(cur?.data);
   const keyOf=x=>String(x?.id||x?.name||x?.title||"");
   const labelOf=x=>cleanText(x?.name||x?.title||x?.prize||keyOf(x),80);
   const kinds={teams:"equipo",tournaments:"torneo",giveaways:"sorteo",challenges:"reto",notices:"aviso"};
-  const oldMap=new Map(oldList.map(x=>[keyOf(x),x])),newMap=new Map(body.data.map(x=>[keyOf(x),x]));
   const actor=publicNameOf(auth.row,auth.user?.displayName||auth.user?.login||"");
   for(const[k,x]of newMap)if(k&&!oldMap.has(k))
    await auth.db.prepare("INSERT INTO history_log(action,kind,name,actor,created_at) VALUES(?,?,?,?,?)")
@@ -1169,13 +1310,8 @@ async function putShared(env,request){
   for(const[k,x]of oldMap)if(k&&!newMap.has(k))
    await auth.db.prepare("INSERT INTO history_log(action,kind,name,actor,created_at) VALUES(?,?,?,?,?)")
     .bind("eliminado",kinds[name]||name,labelOf(x),actor,Date.now()).run();
-  // Máximo 50 movimientos en el historial: los más antiguos se borran.
   await auth.db.prepare("DELETE FROM history_log WHERE id NOT IN (SELECT id FROM history_log ORDER BY id DESC LIMIT 50)").run();
  }catch(e){}
- const version=(cur?.version||0)+1;
- await auth.db.prepare(`INSERT INTO shared_collections(name,data,version,updated_at) VALUES(?,?,?,?)
-  ON CONFLICT(name) DO UPDATE SET data=excluded.data,version=excluded.version,updated_at=excluded.updated_at`)
-  .bind(name,data,version,Date.now()).run();
  return json({ok:true,version});
 }
 async function friendInfo(env,db,account,online){

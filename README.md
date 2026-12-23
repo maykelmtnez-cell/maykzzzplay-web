@@ -463,3 +463,21 @@ cuánta gente tiene el Flash activo en ese momento, sin contarte a ti
 (0 si no busca nadie más). Se refresca solo cada 20 segundos y al
 volver a la pestaña. Subir _worker.js, app.js, style.css, index.html
 y README.md a GitHub sustituyendo.
+
+## Arreglo urgente 23 dic: borrado de equipos/torneos
+
+Causa: `POST /api/shared` aceptaba la colección entera de cualquier
+usuario con sesión, sin comprobar versión ni capitán (la protección
+de capitán era solo visual en el navegador). Cuando un navegador con
+datos locales vacíos/viejos hacía cualquier guardado, empujaba todas
+las colecciones y pisaba equipos y torneos de todos en el mismo
+segundo (pasó dos veces). Ahora el servidor exige la versión vista
+(`baseVersion`, si no 409 y no toca nada), compara viejo/nuevo y solo
+deja borrar/editar un equipo a su capitán (sellado por cuenta con
+`captainKey`) o al admin; un no capitán solo puede pedir unirse, salir
+él o renombrarse. Torneos: crear/borrar/editar es admin, los demás
+solo apuntarse/desapuntarse. El cliente ya no empuja antes de la
+primera descarga. Subir `_worker.js`, `app.js`, `index.html` y
+`README.md` a GitHub sustituyendo; Cloudflare publica solo. Los
+equipos ya borrados no se pueden recuperar desde la web (no había
+copia); hay que crearlos de nuevo.

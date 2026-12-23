@@ -3088,7 +3088,7 @@ VIEWS.panel=function(){
 
 
 /* ---------- COMPARTIDO REAL (D1) + AMIGOS ---------- */
-let sharedVersions={},sharedHashes={},sharedTimer=null,sharedPullTimer=null,sharedApplying=false;
+let sharedVersions={},sharedHashes={},sharedTimer=null,sharedPullTimer=null,sharedApplying=false,sharedReady=false;
 function sharedData(name){
  if(name==="notices")return S.notices.filter(n=>n.scope==="Comunidad");
  if(name==="challenges")return S.challenges.map(({progress,done,...c})=>c);
@@ -3113,13 +3113,24 @@ function applyShared(name,data){
 async function pushShared(name){
  if(!AUTH.user||sharedApplying)return;
  if(["giveaways","challenges","notices"].includes(name)&&!isAdmin())return;
+ // Nunca empujar antes de la primera descarga: una copia local
+ // vacía/vieja no debe pisar lo de la comunidad.
+ if(!sharedReady){setTimeout(()=>pushShared(name),1000);return}
  const data=sharedData(name),hash=JSON.stringify(data);
  if(hash===sharedHashes[name])return;
  sharedHashes[name]=hash;
  try{const r=await fetch("/api/shared",{method:"POST",credentials:"same-origin",
-  headers:{"content-type":"application/json"},body:JSON.stringify({name,data})});
+  headers:{"content-type":"application/json"},
+  body:JSON.stringify({name,data,baseVersion:sharedVersions[name]||0})});
   const d=await r.json().catch(()=>null);
-  if(d?.ok)sharedVersions[name]=d.version;else sharedHashes[name]="";
+  if(d?.ok)sharedVersions[name]=d.version;
+  else{sharedHashes[name]="";
+   // Versión vieja o sin permiso: el servidor no ha tocado nada;
+   // se recarga lo bueno y ese cambio concreto hay que repetirlo.
+   await pullShared();
+   if((r.status===409||r.status===403)&&Date.now()-(window._sharedWarnAt||0)>8000){
+    window._sharedWarnAt=Date.now();
+    notify("↻ Datos actualizados","Había cambios más nuevos en la comunidad y no se ha guardado ese último cambio. Revísalo y repítelo si hace falta.");}}
  }catch(e){sharedHashes[name]=""}
 }
 function scheduleSharedSync(){
@@ -3129,11 +3140,12 @@ function scheduleSharedSync(){
 }
 async function pullShared(){
  try{const r=await fetch("/api/shared",{cache:"no-store",credentials:"same-origin"});
+  sharedReady=true;
   const d=await r.json().catch(()=>null);if(!d?.ok)return;
   let changed=false;sharedApplying=true;
   for(const name of["teams","tournaments","giveaways","challenges","notices"]){
    const col=d.collections?.[name];
-   if(col&&col.version>(sharedVersions[name]||0)){
+   if(col&&col.version>=(sharedVersions[name]||0)&&col.version!==sharedVersions[name]){
     sharedVersions[name]=col.version;
     const hash=JSON.stringify(col.data);
     if(hash!==sharedHashes[name]){applyShared(name,col.data);sharedHashes[name]=JSON.stringify(sharedData(name));changed=true}

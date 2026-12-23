@@ -107,7 +107,7 @@ const DEF={profile:null,teams:[],tournaments:[],tier:{},tierSaved:"",
 game:{points:0,streak:0,bestStreak:0,lastDay:"",results:{}},packs:0,collection:{},credits:0,opened:0,
 challenges:[{id:"c1",title:"Gana 5 partidas esta semana",goal:5,progress:0,reward:1,done:false}],
 giveaways:[],notices:[{id:"n1",title:"¡Bienvenido a MaykzzzPlay!",body:"Entra cada día: juego diario, cartas, tier list y buscar dúo. Los torneos y sorteos son lo especial.",at:Date.now(),read:false,scope:"Comunidad"}],
-chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],wantRole:"Me da igual",wantRoles:["Me da igual"],myRole:"",roles:["Tanque","DPS","Support"],modes:["5v5","Competitiva"],mode:"5v5",platform:"PC",voice:true,voiceMode:"Sí, con voz",presentation:"",showNumber:true,schedule:"",hours:{},server:"",rank:"",discord:"",battletag:"",hidden:false,cardSaved:false},
+chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],received:[],wantRole:"Me da igual",wantRoles:["Me da igual"],myRole:"",roles:["Tanque","DPS","Support"],modes:["5v5","Competitiva"],mode:"5v5",platform:"PC",voice:true,voiceMode:"Sí, con voz",presentation:"",showNumber:true,schedule:"",hours:{},server:"",rank:"",discord:"",battletag:"",hidden:false,cardSaved:false},
 wins:{solo:0,team:0},stats:{challengesDone:0,tournaments:0,community:0},seenBadges:[]};
 let S;
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem("maykzzzplay")||"{}"))}catch(e){S=structuredClone(DEF)}
@@ -120,6 +120,8 @@ S.duo.wantRoles=[...new Set(S.duo.wantRoles.filter(r=>["Me da igual","Tanque","D
 if(S.duo.wantRoles.includes("Me da igual")||!S.duo.wantRoles.length)S.duo.wantRoles=["Me da igual"];
 else S.duo.wantRoles=S.duo.wantRoles.slice(0,2);
 S.duo.wantRole=S.duo.wantRoles.join(" + ");
+if(!Array.isArray(S.duo.matches))S.duo.matches=[];
+if(!Array.isArray(S.duo.received))S.duo.received=[];
 if(S.profile)S.profile.server=normServer(S.profile.server);
 S.duo.server=normServer(S.duo.server);
 for(const t of[...(S.teams||[]),...(S.tournaments||[])])if(t)t.server=normServer(t.server);
@@ -424,7 +426,7 @@ function renderChrome(){
    if(id==="juego"&&gamePending)b=`<span class="badge">${gamePending}</span>`;
    if(id==="avisos"&&un)b=`<span class="badge">${un}</span>`;
    if(id==="torneos"&&invites)b=`<span class="badge">${invites}</span>`;
-   if(id==="duo"&&S.duo.matches.length)b=`<span class="badge">${S.duo.matches.length}</span>`;
+   if(id==="duo"&&(S.duo.matches.length+(S.duo.received||[]).length))b=`<span class="badge">${S.duo.matches.length+(S.duo.received||[]).length}</span>`;
    const shown=id==="duo"&&innerWidth<560?"Dúo":label;
    return `<button class="${tab===id?"on":""}" onclick="go('${id}')"><span class="ic" style="color:${color}">${ic}</span>${shown}${b}</button>`}).join("")+"</div>";
  $("#foot").innerHTML=`<div class="foot-in">
@@ -861,6 +863,68 @@ VIEWS.miequipo=function(){
    Ya no viven en el navegador: se guardan en el servidor y la otra
    persona los recibe. Escribir exige sesión Twitch/Battle.net. */
 let serverUnread=0,unreadTimer=null,conversationsTimer=null;
+/* Nombre pulsable -> perfil completo (por clave de miembro si la hay) */
+function profileNameBtn(name,key,cls="friend-name"){
+ return `<button type="button" class="${cls}" data-key="${esc(key||"")}" data-name="${esc(name||"")}"
+  onclick="event.stopPropagation();openProfileFromEl(this)" title="Ver perfil de ${esc(name||"")}">${esc(name||"Jugador")}</button>`;
+}
+function openProfileFromEl(el){openPublicProfileByKey(el?.dataset?.key||"",el?.dataset?.name||"")}
+async function openPublicProfileByKey(key,name){
+ const find=()=>key?membersData?.find(m=>m.key===key):null;
+ let m=find();
+ if(!m&&key){
+  try{await fetchMembers();m=find()}catch(e){}
+ }
+ if(m){openPublicProfile(m);return}
+ openPublicProfileByName(name);
+}
+function samePerson(a,key,name){
+ return !!a&&((key&&a.key===key)||(name&&String(a.name||"").toLowerCase()===String(name).toLowerCase()));
+}
+function matchStateFor(key,name){
+ if((S.duo.matches||[]).some(m=>m.accepted&&samePerson(m,key,name)))return "accepted";
+ if((S.duo.received||[]).some(m=>samePerson(m,key,name)))return "received";
+ return "";
+}
+const isMatchMessage=t=>/ha hecho match contigo en Buscar dúo/.test(String(t||""));
+function matchMessageActions(key,name){
+ const st=matchStateFor(key,name);
+ if(st==="accepted")return `<div class="match-msg-actions"><span class="tag grn">✅ Match aceptado</span></div>`;
+ if(st!=="received")return "";
+ return `<div class="match-msg-actions">
+  <button class="btn green small-btn" data-key="${esc(key||"")}" data-name="${esc(name||"")}" onclick="acceptMatch(this)">💞 Aceptar match</button>
+  <button class="btn ghost small-btn" data-key="${esc(key||"")}" data-name="${esc(name||"")}" onclick="cancelReceivedMatch(this)">✕ Cancelar</button></div>`;
+}
+async function acceptMatch(el){
+ const key=el?.dataset?.key||"",name=el?.dataset?.name||"";
+ if(!key)return;
+ el.disabled=true;
+ try{
+  const{r,data}=await apiJson("/api/duo/like",{method:"POST",body:JSON.stringify({key})});
+  if(!r.ok||!data?.ok)throw new Error("like");
+  playSound("match");
+  S.duo.received=(S.duo.received||[]).filter(m=>!samePerson(m,key,name));
+  notify("💞 ¡Match con "+name+"!","Has aceptado su match en Buscar dúo. Ya salís como match aceptado.");
+  await loadDuoMatches();
+ }catch(e){alert("No se ha podido aceptar el match.");el.disabled=false;return}
+ save();
+ if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
+ if($("#threadMsgs")&&$("#modal").classList.contains("on"))loadThread();
+}
+async function cancelReceivedMatch(el){
+ const key=el?.dataset?.key||"",name=el?.dataset?.name||"";
+ if(!confirm("¿Cancelar el match de "+name+"? Dejará de salirte como pendiente."))return;
+ el.disabled=true;
+ try{
+  const{r,data}=await apiJson("/api/duo/matches",{method:"DELETE",
+   body:JSON.stringify({key,name,direction:"received"})});
+  if(!r.ok||!data?.ok)throw new Error("del");
+  S.duo.received=(S.duo.received||[]).filter(m=>!samePerson(m,key,name));
+  save();await loadDuoMatches();
+ }catch(e){alert("No se ha podido cancelar el match.");el.disabled=false;return}
+ if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
+ if($("#threadMsgs")&&$("#modal").classList.contains("on"))loadThread();
+}
 let threadState={name:"",key:"",timer:null};
 async function apiJson(path,opts={}){
  const r=await fetch(path,{credentials:"same-origin",cache:"no-store",
@@ -920,7 +984,7 @@ function renderConversations(){
     :`<span class="hex" style="width:44px;height:44px">${esc((c.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
    return `<div class="msgrow" onclick="openThread('${esc(c.name).replace(/'/g,"\\'")}','${esc(c.key||"")}')">
     ${av}
-    <span style="flex:1;min-width:0">${presenceDot(c.name)}<b>${esc(c.name)}</b><br>
+    <span style="flex:1;min-width:0">${presenceDot(c.name)}${profileNameBtn(c.name,c.key)}<br>
     <span class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastFromMe?"Tú: ":""}${esc(c.lastText)}</span></span>
     ${c.unread?`<span class="tag red">${c.unread} nuevo${c.unread>1?"s":""}</span>`:""}
     <span class="small">${new Date(c.lastAt).toLocaleDateString("es-ES")}</span>
@@ -997,7 +1061,7 @@ function sendThreadMessage(){
 function openThread(name,key){
  if(!needConnected("escribir mensajes privados"))return;
  threadState={name,key:key||"",timer:null};
- modal(`<h2>💬 ${presenceDot(name)}${esc(name)}</h2>
+ modal(`<h2>💬 ${presenceDot(name)}${profileNameBtn(name,key,"friend-name thread-name")}</h2>
  <div id="threadMsgs" class="thread-msgs"><p class="mut">Cargando conversación…</p></div>
  <div class="chatrow" style="border:0;padding:10px 0 0">
   <input id="msg-in" placeholder="Escribe un mensaje…" maxlength="500"
@@ -1005,6 +1069,7 @@ function openThread(name,key){
   <button class="btn" onclick="sendThreadMessage()">Enviar</button></div>
  <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal();go('mensajes')">Ver todas</button></div>`);
  watchPresenceStatus([name]);
+ loadDuoMatches();
  loadThread();
  clearInterval(threadState.timer);
  threadState.timer=setInterval(()=>{
@@ -1033,7 +1098,11 @@ async function loadThread(){
    const who=m.fromMe?me:other;
    return chatMsgHtml({name:who.name,avatar:who.avatar,rank:who.rank,
     role:who.role,isAdmin:m.fromMe&&isAdmin(),mine:m.fromMe,text:m.text,
-    timeLabel:msgTimeLabel(m.at)},
+    timeLabel:msgTimeLabel(m.at),
+    profileKey:m.fromMe?"":(other.key||threadState.key||""),
+    profileName:m.fromMe?"":other.name,
+    extraHtml:!m.fromMe&&isMatchMessage(m.text)
+     ?matchMessageActions(other.key||threadState.key||"",other.name):""},
     m.fromMe||isAdmin()?`deleteMessage(${m.id})`:"")}).join("")
    :'<p class="mut">Sin mensajes con esta persona todavía. Escríbele el primero.</p>';
   if(nearBottom||!box.dataset.loaded)box.scrollTop=box.scrollHeight;
@@ -2219,7 +2288,7 @@ VIEWS.duo=function(){
  <div class="tabs">
   <button class="${sub.duo==="buscar"?"on":""}" onclick="sub.duo='buscar';VIEWS.duo()">Buscar dúo</button>
   <button class="${sub.duo==="flash"?"on":""}" onclick="sub.duo='flash';VIEWS.duo()">⚡ Flash</button>
-  <button class="${sub.duo==="matches"?"on":""}" onclick="sub.duo='matches';VIEWS.duo()">Matches (${S.duo.matches.length})</button>
+  <button class="${sub.duo==="matches"?"on":""}" onclick="sub.duo='matches';VIEWS.duo()">Matches (${S.duo.matches.length+(S.duo.received||[]).length})</button>
   <button class="${sub.duo==="ajustes"?"on":""}" onclick="sub.duo='ajustes';VIEWS.duo()">Ajustes</button>
  </div><div id="duobody"></div>`;
  ({buscar:renderDuoSearch,flash:renderDuoFlash,matches:renderDuoMatches,ajustes:renderDuoSettings})[sub.duo]();
@@ -2439,8 +2508,14 @@ async function loadDuoMatches(){
  if(!AUTH.user)return;
  try{const r=await fetch("/api/duo/matches",{credentials:"same-origin",cache:"no-store"});
   const d=await r.json().catch(()=>null);
-  if(d?.ok){S.duo.matches=d.matches;localStorage.setItem("maykzzzplay",JSON.stringify(S));
-   if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();renderChrome()}}catch(e){}
+  if(d?.ok){
+   const before=JSON.stringify([S.duo.matches,S.duo.received||[]]);
+   S.duo.matches=d.matches||[];S.duo.received=d.received||[];
+   localStorage.setItem("maykzzzplay",JSON.stringify(S));
+   if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();
+   if(before!==JSON.stringify([S.duo.matches,S.duo.received])
+     &&$("#threadMsgs")&&$("#modal")?.classList.contains("on"))loadThread();
+   renderChrome()}}catch(e){}
 }
 function saveDuoFilters(){startDuoSearch()}
 async function renderDuoFlash(){
@@ -2485,17 +2560,43 @@ async function flashDuo(){
  </div>`);
  tickCountdowns();updateFlashCountPill();if(tab==="duo")renderDuoFlash();
 }
+function matchCard(m,kind){
+ const nameBtn=profileNameBtn(m.name,m.key);
+ const write=`<button class="btn pink small-btn" data-key="${esc(m.key||"")}" data-name="${esc(m.name||"")}"
+   onclick="openThread(this.dataset.name,this.dataset.key)">💬 Escribirle</button>`;
+ const del=`<button class="btn ghost small-btn" data-key="${esc(m.key||"")}" data-name="${esc(m.name||"")}"
+   onclick="deleteMatch(this.dataset.key,this.dataset.name)">✕ Borrar</button>`;
+ if(kind==="received")return `<div class="card hoverable match-card">
+  <h3>💞 ${nameBtn} <span class="tag org">⏳ Pendiente</span></h3>
+  <p class="mut">Te ha hecho match. Acéptalo y saldréis como match aceptado.</p>
+  <div class="row"><button class="btn green small-btn" data-key="${esc(m.key||"")}" data-name="${esc(m.name||"")}" onclick="acceptMatch(this)">💞 Aceptar match</button>
+  <button class="btn ghost small-btn" data-key="${esc(m.key||"")}" data-name="${esc(m.name||"")}" onclick="cancelReceivedMatch(this)">✕ Cancelar</button>
+  ${write}</div></div>`;
+ if(kind==="sent")return `<div class="card hoverable match-card">
+  <h3>💞 ${nameBtn} <span class="tag org">⏳ Aún no te ha aceptado</span></h3>
+  <p class="mut">Puedes escribirle aunque aún no te haya aceptado.</p>
+  <div class="row">${write}${del}</div></div>`;
+ return `<div class="card hoverable match-card match-accepted">
+  <h3>💞 ${nameBtn} <span class="tag grn">✅ Match aceptado</span></h3>
+  <p class="mut">${m.battletag?`BattleTag: <b>${esc(m.battletag)}</b><br>`:""}
+  ${m.discord?`Discord: ${esc(m.discord)}`:"Ya podéis escribiros."}</p>
+  <div class="row">${write}${del}</div></div>`;
+}
 function renderDuoMatches(){
- const list=[...(S.duo.matches||[])].sort((a,b)=>(b.accepted===true)-(a.accepted===true));
- $("#duobody").innerHTML=list.length
-  ?`<div class="grid">${list.map(m=>`<div class="card hoverable ${m.accepted?"match-accepted":""}">
-    <h3>💞 ${esc(m.name)} ${m.accepted?'<span class="tag grn">✅ Match aceptado</span>':'<span class="tag org">⏳ Aún no te ha aceptado</span>'}</h3>
-    <p class="mut">${m.accepted&&m.battletag?`BattleTag: <b>${esc(m.battletag)}</b><br>`:""}
-    ${m.accepted&&m.discord?`Discord: ${esc(m.discord)}`:"Puedes escribirle aunque aún no te haya aceptado."}</p>
-    <div class="row"><button class="btn pink" onclick="openThread('${esc(m.name).replace(/'/g,"\'")}','${esc(m.key||"")}')">💬 Escribirle</button>
-    <button class="btn ghost" onclick="deleteMatch('${esc(m.key||"")}','${esc(m.name).replace(/'/g,"\'")}')">✕ Borrar match</button></div></div>`).join("")}</div>`
-  :`<div class="card"><p class="mut">Aún no tienes matches. Desliza a la derecha o pulsa el corazón en Buscar dúo
-     y aparecerán aquí, aceptados con borde verde o pendientes.</p></div>`;
+ const all=S.duo.matches||[],received=S.duo.received||[];
+ const accepted=all.filter(m=>m.accepted),sent=all.filter(m=>!m.accepted);
+ const fold=(title,list,kind,empty)=>`<details class="fold">
+  <summary><span class="fold-arrow">▸</span> ${title}</summary>
+  <div class="fold-body compact">${list.length
+   ?`<div class="match-grid">${list.map(m=>matchCard(m,kind)).join("")}</div>`
+   :`<div class="card"><p class="mut">${empty}</p></div>`}</div></details>`;
+ $("#duobody").innerHTML=
+  fold(`💞 Matches (${accepted.length})`,accepted,"accepted",
+   "Aún no tienes matches aceptados. Cuando coincidáis los dos, saldrán aquí con borde verde.")
+ +fold(`📥 Matches recibidos (${received.length} pendientes)`,received,"received",
+   "Nadie te ha hecho match pendiente ahora mismo.")
+ +fold(`📤 Matches enviados (${sent.length} pendientes)`,sent,"sent",
+   "No tienes matches enviados pendientes. Desliza a la derecha o pulsa el corazón en Buscar dúo.");
 }
 async function deleteMatch(key,name){
  if(!confirm("¿Borrar tu match con "+name+"?"))return;
@@ -2505,7 +2606,7 @@ async function deleteMatch(key,name){
  if(!r.ok||!data?.ok){alert("No se ha podido borrar el match.");return}
  S.duo.matches=(S.duo.matches||[]).filter(m=>key?m.key!==key:m.name!==name);
  if(key&&S.duo.seen)delete S.duo.seen[key];
- save();renderDuoMatches();
+ save();if(tab==="duo"&&sub.duo==="matches")renderDuoMatches();renderChrome();
 }
 let duoDraft=null;
 function duoChip(group,value,label,cls=""){
@@ -2906,14 +3007,16 @@ function chatMsgHtml(m,deleteFn){
   :`<span class="chat-av ${m.mine?"me":""}">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
  return `<div class="chat-msg">${av}
   <span style="min-width:0">
-   <span class="chat-meta"><span class="chat-name">${esc(m.name||"Jugador")}</span>
+   <span class="chat-meta">${m.profileName&&!m.mine
+     ?profileNameBtn(m.profileName,m.profileKey,"friend-name chat-name")
+     :`<span class="chat-name">${esc(m.name||"Jugador")}</span>`}
     ${m.isAdmin?'<span class="badge-creator">Creador</span>':""}
     ${rankImg(m.rank)}
     ${m.role?`<span class="chat-role role-c-${esc(m.role)}">${esc(m.role)}</span>`:""}
     <span class="chat-time">${esc(m.timeLabel||"")}</span>
     ${deleteFn?`<a href="#" class="chat-del" onclick="${deleteFn};return false">borrar</a>`:""}
    </span>
-   <div class="chat-body">${esc(m.text)}</div>
+   <div class="chat-body">${esc(m.text)}</div>${m.extraHtml||""}
   </span></div>`;
 }
 function msgTimeLabel(at){
@@ -3215,8 +3318,41 @@ async function friendAction(key,action){
  }catch(e){}
 }
 
+/* ---------------- BIENVENIDA (solo primera vez en este navegador) ---------------- */
+const WELCOME_KEY="maykzzzplay-bienvenida-vista-v1";
+function closeWelcome(){
+ try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}
+ document.querySelector("#welcomeOverlay")?.remove();
+}
+function showWelcomeIfFirst(){
+ try{if(localStorage.getItem(WELCOME_KEY))return}catch(e){return}
+ if(document.querySelector("#welcomeOverlay"))return;
+ const ov=document.createElement("div");
+ ov.id="welcomeOverlay";ov.className="welcome-overlay";
+ ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
+ ov.setAttribute("aria-label","Bienvenido a MaykzzzPlay");
+ ov.innerHTML=`<div class="welcome-card">
+  <button class="welcome-x" onclick="closeWelcome()" aria-label="Cerrar bienvenida">✕</button>
+  <img class="welcome-logo" src="assets/logo.png" alt="MaykzzzPlay">
+  <div class="welcome-kicker">La comunidad de Overwatch de Maykzzz</div>
+  <h2 class="welcome-title">Bienvenido a<br><span class="welcome-brand">MAYKZZZ<span>PLAY</span></span></h2>
+  <p class="welcome-text">Aquí puedes buscar dúo, crear tu equipo, unirte a torneos,
+   votar la tier list, jugar cada día y abrir sobres para completar tu colección.</p>
+  <div class="welcome-feats">
+   <span>💞 Buscar dúo</span><span>🛡️ Equipos</span><span>🏆 Torneos</span>
+   <span>🎮 Juego diario</span><span>🃏 Cartas</span><span>📋 Tier list</span>
+  </div>
+  <p class="welcome-text small">Inicia sesión con Twitch o Battle.net, completa tu perfil y a jugar.</p>
+  <button class="btn welcome-btn" onclick="closeWelcome()">¡A jugar! 🎮</button>
+ </div>`;
+ ov.addEventListener("click",e=>{if(e.target===ov)closeWelcome()});
+ document.body.appendChild(ov);
+ ov.querySelector(".welcome-btn")?.focus();
+}
+
 /* ---------------- ARRANQUE ---------------- */
 renderChrome();
+showWelcomeIfFirst();
 VIEWS.inicio();
 loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
 sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},20000);

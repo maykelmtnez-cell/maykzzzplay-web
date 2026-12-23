@@ -481,3 +481,20 @@ primera descarga. Subir `_worker.js`, `app.js`, `index.html` y
 `README.md` a GitHub sustituyendo; Cloudflare publica solo. Los
 equipos ya borrados no se pueden recuperar desde la web (no había
 copia); hay que crearlos de nuevo.
+
+## Matches y bienvenida (23 dic 2026, tarde)
+Nombres pulsables a su perfil completo en la lista de privados, en la
+cabecera del hilo y en los mensajes recibidos. El mensaje de «ha hecho
+match contigo» lleva botones Aceptar match / Cancelar mientras esté
+pendiente (aceptar = like de vuelta; cancelar borra solo su like hacia
+ti, `direction:"received"`). `/api/duo/matches` devuelve también
+`received` (pendientes recibidos, sin BattleTag/Discord hasta aceptar).
+Matches en tres desplegables siempre plegados: Matches (aceptados,
+borde verde), Matches recibidos (N pendientes) y Matches enviados
+(N pendientes), con tarjetas compactas de aprox. la mitad. Bienvenida
+la primera vez en cada navegador (centro de pantalla, logo, blanco/
+naranja, resumen moderno); al cerrarla se guarda la marca
+`maykzzzplay-bienvenida-vista-v1` y no vuelve a salir en ese navegador
+(otro móvil o borrar datos la vuelve a mostrar). Subir `_worker.js`,
+`app.js`, `style.css`, `index.html` y `README.md` a GitHub
+sustituyendo; Cloudflare publica solo, caché `v=20261223h`.

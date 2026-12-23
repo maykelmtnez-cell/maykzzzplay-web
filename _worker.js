@@ -1407,7 +1407,23 @@ async function duoMatches(env,request){
    battletag:r.accepted?(row?.profile_battletag||row?.battletag||""):"",
    discord:r.accepted?(row?.discord||""):""});
  }
- return json({ok:true,matches});
+ /* Recibidos pendientes: me han hecho match y yo aún no les he dado.
+    Sin BattleTag/Discord hasta que yo acepte (like de vuelta). */
+ const inc=await auth.db.prepare(
+  `SELECT l.from_provider AS p,l.from_id AS id,l.created_at AS at
+   FROM duo_likes l WHERE l.to_provider=? AND l.to_id=?
+     AND NOT EXISTS(SELECT 1 FROM duo_likes r WHERE r.from_provider=l.to_provider
+       AND r.from_id=l.to_id AND r.to_provider=l.from_provider
+       AND r.to_id=l.from_id)
+   ORDER BY l.created_at DESC`)
+  .bind(me.provider,String(me.id)).all();
+ const received=[];
+ for(const r of inc.results||[]){
+  const row=await auth.db.prepare("SELECT * FROM users WHERE provider=? AND provider_id=?").bind(r.p,r.id).first();
+  received.push({key:await memberKey(env,r.p,r.id),name:publicNameOf(row),
+   accepted:false,received:true,at:r.at||0,battletag:"",discord:""});
+ }
+ return json({ok:true,matches,received});
 }
 async function putTier(env,request){
  const auth=await requireAccount(env,request); if(auth.error)return auth.error;
@@ -1450,8 +1466,14 @@ async function deleteDuoMatch(env,request){
  const target=await resolveRecipient(env,auth.db,body?.key,body?.name);
  if(!target||target.ambiguous)return json({ok:false,error:"no_registrado"},404);
  const me=auth.account;
- await auth.db.prepare("DELETE FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
-  .bind(me.provider,String(me.id),target.provider,String(target.id)).run();
+ if(body?.direction==="received"){
+  /* Cancelar un match recibido: borra solo su like hacia mí. */
+  await auth.db.prepare("DELETE FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+   .bind(target.provider,String(target.id),me.provider,String(me.id)).run();
+ }else{
+  await auth.db.prepare("DELETE FROM duo_likes WHERE from_provider=? AND from_id=? AND to_provider=? AND to_id=?")
+   .bind(me.provider,String(me.id),target.provider,String(target.id)).run();
+ }
  return json({ok:true});
 }
 async function adminPanel(env, request) {

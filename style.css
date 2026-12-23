@@ -930,3 +930,37 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .tabla-search{display:flex;align-items:center;gap:8px;margin-bottom:14px}
 .tabla-search input{flex:1;min-width:0}
 .tabla-edit{margin-top:6px}
+
+/* 23 dic tarde: matches compactos, acciones en mensaje, bienvenida */
+.thread-name{font-size:inherit}
+.match-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.match-card{padding:12px 14px}
+.match-card h3{margin:0 0 6px;font-size:19px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.match-card p{margin:0 0 10px;font-size:14px}
+.match-card .row{gap:8px}
+.match-msg-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.welcome-overlay{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:18px;
+ background:rgba(4,9,20,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.welcome-card{position:relative;width:min(560px,100%);max-height:92vh;overflow:auto;text-align:center;
+ padding:34px 30px 30px;border-radius:18px;color:#fff;
+ background:linear-gradient(165deg,#1d3557 0%,#101c33 55%,#0b1220 100%);
+ border:1px solid rgba(249,158,26,.55);
+ box-shadow:0 30px 80px rgba(0,0,0,.65),0 0 44px rgba(249,158,26,.28)}
+.welcome-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;
+ border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:15px}
+.welcome-x:hover{background:rgba(249,158,26,.3)}
+.welcome-logo{width:112px;height:112px;border-radius:50%;object-fit:cover;
+ border:3px solid #f99e1a;box-shadow:0 0 34px rgba(249,158,26,.55)}
+.welcome-kicker{margin-top:16px;font-size:12px;font-weight:800;letter-spacing:.18em;
+ text-transform:uppercase;color:#9fd0ff}
+.welcome-title{margin:8px 0 12px;font-family:"Barlow Condensed";font-style:italic;font-weight:800;
+ font-size:clamp(38px,8vw,56px);line-height:.95;text-transform:uppercase;color:#fff}
+.welcome-brand{color:#fff}.welcome-brand span{color:#f99e1a}
+.welcome-text{margin:0 auto;max-width:460px;font-size:17px;line-height:1.55;color:#dbe7f5}
+.welcome-text.small{font-size:14px;color:#a9bdd4;margin-top:14px}
+.welcome-feats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 4px}
+.welcome-feats span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
+ border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px}
+.welcome-btn{margin-top:22px;font-size:19px;padding:13px 34px;border-radius:999px}
+@media(max-width:560px){.welcome-card{padding:26px 18px 24px}.welcome-logo{width:88px;height:88px}
+ .match-grid{grid-template-columns:1fr}}

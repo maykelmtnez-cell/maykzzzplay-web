@@ -2831,8 +2831,24 @@ function memberCard(m,idx,showFlashCountdown=false){
  const compact=showFlashCountdown;
  const av=m.avatar?`<img class="member-av" src="${esc(m.avatar)}" alt="">`
   :`<span class="hex" style="width:${compact?36:52}px;height:${compact?36:52}px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
- return `<article class="card hoverable member-card${compact?" flash-card":""}" onclick="openPublicProfileByIndex(${idx})"
-   title="Ver perfil de ${esc(m.name)}">
+ /* Solo en Flash: plataforma de su perfil y borde según coincida
+    con quien busca. Servidor+plataforma = turquesa verdoso,
+    solo uno de los dos = naranja, ninguno = rojo. */
+ const platform=["PC","Consola"].includes(m.platform)?m.platform:"";
+ let flashMatchClass="",flashMatchTitle="";
+ if(compact){
+  const myServer=normServer(S.duo.server||S.profile?.server||"");
+  const myPlatform=S.profile?.platform||S.duo.platform||"";
+  const sameServer=!!myServer&&normServer(m.server)===myServer;
+  const samePlatform=!!platform&&platform===myPlatform;
+  const matches=(sameServer?1:0)+(samePlatform?1:0);
+  flashMatchClass=" flash-match-"+matches;
+  flashMatchTitle=matches===2?" · Coincide servidor y plataforma contigo"
+   :matches===1?" · Coincide solo "+(sameServer?"el servidor":"la plataforma")+" contigo"
+   :" · No coincide ni servidor ni plataforma contigo";
+ }
+ return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}" onclick="openPublicProfileByIndex(${idx})"
+   title="Ver perfil de ${esc(m.name)}${flashMatchTitle}">
   <div class="member-head">${av}
    <div style="flex:1;min-width:0">
     <div class="member-name">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Admin</span>':""}</div>
@@ -2842,6 +2858,7 @@ function memberCard(m,idx,showFlashCountdown=false){
   <div class="member-meta">
    ${m.role?`<span class="rolechip role-${esc(m.role)}">${esc(m.role)}</span>`:'<span class="small">Sin rol</span>'}
    ${m.server?`<span class="tag" style="background:${SERVER_COLOR[m.server]||"#3fa9f5"};color:#0b1220">${esc(m.server)}</span>`:""}
+   ${compact?(platform?`<span class="tag platform-chip">${platform==="PC"?"🖥️ PC":"🎮 Consola"}</span>`:'<span class="small">Sin plataforma</span>'):""}
   </div>
   <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
   ${showFlashCountdown&&flash?`<div class="member-flash">⚡ Visible <b data-cd="${m.flashUntil}">${countdown(m.flashUntil)}</b></div>`:""}

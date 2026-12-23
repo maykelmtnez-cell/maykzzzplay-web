@@ -550,3 +550,12 @@ Se mantiene toda la información (nombre, rango, rol, servidor, equipo y
 cuenta atrás visible) y las tarjetas de Miembros no cambian. Subir
 `app.js`, `style.css`, `index.html` y `README.md` a GitHub sustituyendo;
 Cloudflare publica solo, caché `v=20261223n`. `_worker.js` no cambia.
+
+## Plataforma y borde en tarjeta Flash (23 dic 2026)
+Las tarjetas de Buscar dúo > Flash > Buscando dúo ahora enseñan también
+la plataforma del perfil (PC/Consola, o «Sin plataforma» si no la ha
+puesto). El borde con resplandor compara con quien busca: servidor y
+plataforma coinciden = turquesa verdoso; solo uno de los dos = naranja;
+ninguno = rojo. Al pasar el ratón, el título dice qué coincide. Subir
+`app.js`, `style.css`, `index.html` y `README.md` a GitHub sustituyendo;
+Cloudflare publica solo, caché `v=20261223o`. `_worker.js` no cambia.

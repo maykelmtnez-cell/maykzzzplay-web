@@ -3298,7 +3298,7 @@ function heroPickerGrid(onclickPrefix){
    <span class="hx-tile-name">${esc(h.name)}</span></button>`).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
 }
 function heroSelect(id){heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
-function heroFicha(){
+function hxFichaView(){
  const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
  const perks=HERO_DATA[h.id]?.p||[[],[]];
  return heroPickerGrid("heroSelect")+`<section class="hx-detail">
@@ -3461,7 +3461,7 @@ VIEWS.heroes=function(){
    <img src="assets/logo.png" alt=""></div>
   <div class="hx-tabs">${modes.map(([id,label])=>`<button class="${heroUI.mode===id?"on":""}"
    onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
-  ${heroUI.mode==="fichas"?heroFicha():heroUI.mode==="counters"?heroCountersView():
+  ${heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
     heroUI.mode==="cara"?heroCara():heroUI.mode==="equipos"?heroComp():heroPerks()}
   <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks wiki.counterpick.app (nombres desde Blizzard).
   Lo marcado «revisar» o «sin verificar» no se publica hasta que lo compruebes en partida.</p></div>`;

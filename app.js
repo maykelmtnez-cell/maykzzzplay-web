@@ -324,12 +324,50 @@ function ensureMembersCount(){
  if(membersCountFailedAt&&Date.now()-membersCountFailedAt<60000)return;
  membersCountLoading=true;
  fetchMembers()
-  .then(()=>{membersCountFailedAt=0;refreshHeroCounters()})
+  .then(()=>{membersCountFailedAt=0;refreshHeroCounters();updateFlashCountPill()})
   .catch(()=>{membersCountFailedAt=Date.now();refreshHeroCounters()})
   .finally(()=>{membersCountLoading=false});
 }
+/* Numerito del botón superior BUSCAR DÚO: cuánta gente tiene el
+   Flash activo ahora mismo, sin contarte a ti. Sale de los miembros
+   reales (/api/members, campo flashUntil) y se refresca solo. */
+function flashOthersCount(){
+ if(typeof membersData==="undefined"||!membersData)return null;
+ const now=Date.now();
+ const mine=[S.profile?.name,S.profile?.twitch,S.profile?.battletag,
+  String(S.profile?.battletag||"").split("#")[0],S.duo?.battletag,
+  String(S.duo?.battletag||"").split("#")[0],
+  AUTH.user?.login,AUTH.user?.displayName,AUTH.user?.battletag,
+  String(AUTH.user?.battletag||"").split("#")[0],
+  AUTH.user?.linked?.twitch?.login,AUTH.user?.linked?.twitch?.displayName,
+  AUTH.user?.linked?.battlenet?.battletag,
+  String(AUTH.user?.linked?.battlenet?.battletag||"").split("#")[0],
+  AUTH.user?.linked?.battlenet?.displayName]
+  .filter(Boolean).map(x=>String(x).toLowerCase());
+ const me=new Set(mine);
+ return membersData.filter(m=>m.flashUntil>now&&
+  !memberAliases(m).some(a=>me.has(a))).length;
+}
+function updateFlashCountPill(){
+ const el=document.querySelector(".flash-count");
+ if(!el)return;
+ const n=flashOthersCount();
+ el.textContent=n===null?"…":n;
+ el.title=n===null?"Buscando dúo ahora"
+  :n+" buscando dúo ahora (sin contarte)";
+}
+let flashCountLoading=false;
+async function refreshFlashCount(){
+ updateFlashCountPill(); /* caducados fuera aunque falle la red */
+ if(flashCountLoading||document.visibilityState!=="visible")return;
+ flashCountLoading=true;
+ try{await fetchMembers();refreshHeroCounters();updateFlashCountPill()}
+ catch(e){/* se queda el último recuento conocido */}
+ finally{flashCountLoading=false}
+}
 function renderChrome(){
  const p=S.profile,t=myTeam(),flash=S.duo.flashUntil>Date.now();
+ const flashCount=flashOthersCount();
  const g=S.giveaways.filter(x=>!x.winner&&new Date(x.ends)>new Date()).length;
  const req=pendingRequests(),un=unreadNotices(),um=unreadMsgs();
  $("#hero").innerHTML=`<div class="hero-in">
@@ -354,10 +392,11 @@ function renderChrome(){
       <span class="hex blue">🛡️</span>
       <span><span class="t">MI EQUIPO</span><div class="s">${t?esc(t.name):"CREA TU PERFIL"}</div></span>
       ${req?`<span class="pill">${req}</span>`:""}</button>
-     <button class="hact pinkish ${flash?"flash-on":""}" onclick="flashDuo()">
+     <button class="hact pinkish ${flash?"flash-on":""}" onclick="flashDuo()"
+      title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">
       <span class="hex pink">⚡</span>
       <span><span class="t">BUSCAR DÚO</span><div class="s">${flash?"Flash activo · "+hms(S.duo.flashUntil):"FLASH · BUSCO YA"}</div></span>
-      ${flash?`<span class="pill green">1</span>`:""}</button>
+      <span class="pill green flash-count" title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">${flashCount===null?"…":flashCount}</span></button>
     </div>
    </div>
   </div>
@@ -2399,7 +2438,7 @@ async function renderDuoFlash(){
 async function flashDuo(){
  if(!needConnected("activar el Flash de Buscar dúo"))return;
  const wasOn=S.duo.flashUntil>Date.now();
- if(wasOn){S.duo.flashUntil=0;save();await syncPublicProfile(true);closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();return}
+ if(wasOn){S.duo.flashUntil=0;save();await syncPublicProfile(true);closeModal();if(tab==="duo")VIEWS.duo();else renderChrome();refreshFlashCount();return}
  S.duo.flashUntil=Date.now()+2*3600e3;save();await syncPublicProfile(true);
  try{await fetchMembers()}catch(e){}
  const me=(S.profile?.name||"").toLowerCase();
@@ -2417,7 +2456,7 @@ async function flashDuo(){
    <div class="row" style="justify-content:center">
     <button class="btn ghost" onclick="closeModal()">Salir</button></div>`}
  </div>`);
- tickCountdowns();if(tab==="duo")renderDuoFlash();
+ tickCountdowns();updateFlashCountPill();if(tab==="duo")renderDuoFlash();
 }
 function renderDuoMatches(){
  const list=[...(S.duo.matches||[])].sort((a,b)=>(b.accepted===true)-(a.accepted===true));
@@ -3112,5 +3151,8 @@ renderChrome();
 VIEWS.inicio();
 loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
 sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},20000);
+setInterval(refreshFlashCount,20000);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")refreshFlashCount()});
 tickCountdowns();
 addEventListener("resize",()=>renderChrome());

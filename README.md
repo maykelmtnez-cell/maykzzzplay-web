@@ -456,3 +456,10 @@ Buscar dúo con tarjetas swipe (prioridad servidor > plataforma > horario > rang
 
 ## Cambios 23 dic (segunda tanda)
 Flash mini iluminado, borrar match, Todos los miembros cerrado por defecto (Mis amigos visible), Panel con Conectados/Registrados/Historial plegables, rol que buscas hasta 2 («Me da igual» excluyente), servidores Europa/América/Asia (Latinoamérica/Norteamérica migran a América), privados 7 por página con ✕ para borrar conversación (solo deja de salirte a ti), Siluetas deformada que se forma sin verse del todo.
+
+## Numerito Flash (23 dic 2026, madrugada)
+El numerito del botón superior BUSCAR DÚO ya no es un «1» fijo: es
+cuánta gente tiene el Flash activo en ese momento, sin contarte a ti
+(0 si no busca nadie más). Se refresca solo cada 20 segundos y al
+volver a la pestaña. Subir _worker.js, app.js, style.css, index.html
+y README.md a GitHub sustituyendo.

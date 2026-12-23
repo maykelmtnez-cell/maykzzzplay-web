@@ -34,6 +34,10 @@ const HEROES=[
 ["zarya","Zarya","Tanque","Bomba de gravitones"],["zenyatta","Zenyatta","Support","Trascendencia"]
 ].map(([id,name,role,ulti])=>({id,name,role,ulti}));
 const heroById=id=>HEROES.find(h=>h.id===id);
+const HERO_DATA={"d-mon":{"c":["pharah","echo","juno"],"p":[["Beast Within","MEKA Mobility"],["Overstrike","Focused Fusion"]]},"d-va":{"c":["mei","symmetra","zarya"],"p":[["Bunny Power","Extended Boosters"],["Shield System","Precision Fusion"]]},"domina":{"c":["reaper","vendetta","mei","sombra","winston","moira"],"p":[["Efficient Design","Extended Power"],["Disruptive Detonation","Corporate Retreat"]]},"doomfist":{"c":["echo","pharah","mei"],"p":[["One-Two","Survival of the Fittest"],["Aftershock","Power Matrix"]]},"hazard":{"c":["d-va","ana","orisa","sombra"],"p":[["Reconstitution","Anarchic Zeal"],["Deep Leap","Explosive Impalements"]]},"junker-queen":{"c":["orisa","bastion","mei","kiriko"],"p":[["Rampant Charge","Battle Shout"],["Willy-Willy","Savage Satiation"]]},"mauga":{"c":["sigma","kiriko","d-va","sojourn","sombra"],"p":[["Kinetic Bandolier","Pyromaniac"],["Firewalker","Combat Fuel"]]},"orisa":{"c":["bastion","d-va","winston","lifeweaver","zarya","sombra","zenyatta"],"p":[["Defense Protocol","Mobile Fortification"],["Heavy Javelin","Protective Barrier"]]},"ramattra":{"c":["hudson","zenyatta","orisa","hazard"],"p":[["Relentless Form","Prolonged Barrier"],["Void Surge","Nanite Repair"]]},"reinhardt":{"c":["ramattra","sombra","pharah","junkrat"],"p":[["Crusader's Fire","Crusader's Resolve"],["Shield Slam","Ignited Fury"]]},"roadhog":{"c":["ashe","sojourn","orisa"],"p":[["Scrap Hook","Here, Piggy Piggy"],["Hogdrogen Exposure","Toxic Exhaust"]]},"sigma":{"c":["zarya","ramattra","sombra","bastion","symmetra"],"p":[["Kinetic Cycle","Hyper Regeneration"],["Hyper Strike","Levitation"]]},"winston":{"c":["bastion","d-va"],"p":[["Electric Charge","Heavy Landing"],["Chain Lightning","Revitalizing Barrier"]]},"wrecking-ball":{"c":["sombra","cassidy","tracer","roadhog","brigitte"],"p":[["Pack Rat","Multi-Ball"],["Hang Time","Steamroller"]]},"zarya":{"c":["reinhardt","soldado-76","cassidy","ashe","lifeweaver"],"p":[["Jump-Ups","Spotter"],["Extra Oomph","Energy Lance"]]},"anran":{"c":["cassidy","kiriko","reaper"],"p":[["Smoulder","Heat Shield"],["Short Fuse","Hungering Blaze"]]},"ashe":{"c":["genji","winston","doomfist","widowmaker","kiriko"],"p":[["Remote Detonator","Double-Barreled"],["Viper's Sting","Airburst"]]},"bastion":{"c":["genji","sigma","ana"],"p":[["Smart Bomb","Configuration Reload"],["Lindholm Explosives","Self-Repair"]]},"cassidy":{"c":["widowmaker","tracer","mei"],"p":[["Bang Bang","Giddy Up"],["Rollin' Round-Up","Silver Bullet"]]},"echo":{"c":["cassidy","ashe","soldado-76"],"p":[["Aerial Munitions","Partial Scan"],["Full Salvo","Focused Rush"]]},"emre":{"c":["d-va","sombra"],"p":[["Suppressive Security","Enhanced Agility"],["Heat Sink","Cyber Adhesion"]]},"freja":{"c":["cassidy","soldado-76","d-va"],"p":[["Relentless Barrage","Momentum Boost"],["Aerial Recovery","Rising Winds"]]},"genji":{"c":["moira","symmetra","winston","zarya"],"p":[["Swift Cuts","Dragon's Thirst"],["Blade Twisting","Meditation"]]},"hanzo":{"c":["winston","d-va","echo","genji"],"p":[["Sonic Disruption","Dragon Fury"],["Frost Arrow","Scatter Arrows"]]},"hudson":{"c":["mizuki","brigitte","cassidy"],"p":[["Storm Protection","Wiretap"],["Static Recharge","Knockout"]]},"junkrat":{"c":["pharah","echo"],"p":[["Nitro Boost","Bomb Voyage"],["Mine Recycling","Frag Cannon"]]},"mei":{"c":["orisa","kiriko","pharah"],"p":[["Skating Rink","Glacial Propulsion"],["Deep Freeze","Cryo-Storm"]]},"pharah":{"c":["cassidy","widowmaker","soldado-76","symmetra"],"p":[["Concussive Force","Helix Shields"],["Fuel Stores","Rocket Salvo"]]},"reaper":{"c":["d-va","pharah","echo"],"p":[["Soul Reaving","Lingering Wraith"],["Shadow Blink","Trigger Finger"]]},"shion":{"c":["junkrat","sombra","ana"],"p":[["Survival Instinct","X Machina"],["Refuel","Faces of Death"]]},"sierra":{"c":["cassidy","soldado-76","freja"],"p":[["Full Flight","Tight Grip"],["Medi-Drone","Locked In"]]},"sojourn":{"c":["d-va","widowmaker","winston","tracer"],"p":[["Overcharged","Deceleration Field"],["Friction Generators","Dual Thrusters"]]},"soldado-76":{"c":["d-va","winston","widowmaker","ashe","lucio"],"p":[["Helix Propulsion","Tactical Salvo"],["Full Stride","Stim Pack"]]},"symmetra":{"c":["winston","zarya","pharah"],"p":[["Sentry Capacity","Perfect Alignment"],["Hovering Barrier","Shield Battery"]]},"torbjorn":{"c":["winston","ramattra","widowmaker","sombra","junkrat"],"p":[["Hammer Time","Pre-Heated"],["Anchor Bolts","Overloaded Turret"]]},"tracer":{"c":["torbjorn","moira","symmetra"],"p":[["Temporal Regen","Kinetic Reload"],["Blink Packs","Quantum Entanglement"]]},"vendetta":{"c":["cassidy","sigma"],"p":[["Extra Edge","Raging Storm"],["Siphoning Strike","Relentless"]]},"venture":{"c":["mei","sombra","pharah","echo"],"p":[["Deep Burrow","Excavation Exhilaration"],["SMART Extender","Covered In Dirt"]]},"widowmaker":{"c":["winston","d-va","wrecking-ball","genji","sombra","lucio"],"p":[["Scoped Efficiency","Sniper's Instinct"],["Seeker Mine","Widow's Bite"]]},"ana":{"c":["winston","kiriko","widowmaker"],"p":[["Local Anesthetic","Speed Serum"],["Biotic Bounce","Headhunter"]]},"baptiste":{"c":["sombra","reaper","venture"],"p":[["Expanded Field","Assault Burst"],["Automated Healing","Rocket Boots"]]},"brigitte":{"c":["ramattra","junkrat","baptiste"],"p":[["Combat Medic","Morale Boost"],["Inspiring Strike","Whiplash"]]},"doctrine":{"c":["sombra","kiriko"],"p":[["Saving Grace","Sanguine Siphon"],["Transfusion","Cost of Life"]]},"illari":{"c":["d-va","genji","sombra","kiriko"],"p":[["Rapid Construction","Summer Solstice"],["Solar Flare","Sunburn"]]},"jetpack-cat":{"c":["soldado-76","cassidy","ashe","sombra"],"p":[["Ulterior Motive","Transport Shielding"],["Purrfect Form","Claws Out"]]},"juno":{"c":["sombra","ashe","orisa"],"p":[["Familiar Vitals","Locked On"],["Lift Off","Faster Blaster"]]},"kiriko":{"c":["winston","pharah","echo"],"p":[["Urgent Care","Fortune Teller"],["Ready Step","Foxtrot"]]},"lifeweaver":{"c":["sombra","d-va","pharah"],"p":[["Petal Protection","Dashing Escape"],["Sow the Seed","Superbloom"]]},"lucio":{"c":["ramattra","sombra","moira"],"p":[["Soundwave Rider","Beat Drop"],["Noise Violation","Accelerando"]]},"mercy":{"c":["sombra","soldado-76","cassidy","widowmaker"],"p":[["Angelic Resurrection","Winged Reach"],["Chain Boost","Double Dose"]]},"mizuki":{"c":["pharah","echo"],"p":[["Wellspring","Exposed Soul"],["Resonant Return","Quickstep"]]},"moira":{"c":["d-va","brigitte","reaper"],"p":[["Destruction's Divide","Ethical Nourishment"],["Reversal","Phantom Step"]]},"sombra":{"c":["hanzo","moira","zenyatta"],"p":[["Life Hack","CTRL ALT ESC"],["Data Packet","Cybersecurity"]]},"wuyang":{"c":["d-va","winston"],"p":[["Overflow","Balance"],["Ebb and Flow","Falling Rain"]]},"zenyatta":{"c":["sombra","tracer","junker-queen","zarya"],"p":[["Discordant Repair","Ascendance"],["Focused Destruction","Dual Harmony"]]}};
+const HERO_REASONS={"hudson|brigitte":"Shield Bash atraviesa el paraguas de Hudson.","hudson|doomfist":"Rocket Punch atraviesa el paraguas de Hudson.","hudson|sombra":"EMP cancela el paraguas de Hudson.","d-va|zarya":"El rayo de Zarya no lo absorbe la Matriz de Defensa.","d-va|symmetra":"El rayo de Symmetra no lo absorbe la Matriz de Defensa.","d-va|moira":"El rayo de Moira no lo absorbe la Matriz de Defensa.","d-va|winston":"El rayo de Winston no lo absorbe la Matriz de Defensa.","pharah|cassidy":"Hitscan: presiona a Pharah en el aire.","echo|cassidy":"Hitscan: presiona a Echo en el aire.","pharah|soldado-76":"Hitscan: presiona a Pharah en el aire.","echo|soldado-76":"Hitscan: presiona a Echo en el aire.","ana|kiriko":"Suzu limpia la granada biótica de Ana.","ashe|kiriko":"Suzu limpia la dinamita de Ashe."};
+const HERO_REVIEW=new Set(["wrecking-ball","reinhardt","hazard","echo","doctrine"]);
+
 const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
 const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon","Top 500":"top-500"};
 const SERVERS=["Europa","América","Asia"];
@@ -424,7 +428,7 @@ function renderChrome(){
  ensureMembersCount();
  const gamePending=typeof dailyPendingCount==="function"?dailyPendingCount():0;
  const invites=S.tournaments.filter(x=>(x.invites||[]).some(i=>i.name===p?.name&&i.status==="pendiente")).length;
- const navTabs=isAdmin()?[...TABS,["panel","👑","#ffd23f","Panel"]]:TABS;
+ const navTabs=isAdmin()?[...TABS,["panel","👑","#ffd23f","Panel"],["heroes","🦸","#ff8a3d","Héroes 🔒"]]:TABS;
  $("#nav").innerHTML='<div class="nav-in">'+navTabs.map(([id,ic,color,label])=>{
    let b="";
    if(id==="juego"&&gamePending)b=`<span class="badge">${gamePending}</span>`;
@@ -3241,6 +3245,227 @@ VIEWS.panel=function(){
  window._panelCd=setInterval(()=>{if(tab==="panel")loadAdminPanel();else clearInterval(window._panelCd)},30000);
 };
 
+
+/* ---------- HÉROES PRIVADO (solo admin, en pruebas) ----------
+   Fichas, counters, cara a cara, comparador 5v5 y perks con voto.
+   Datos: counters esports.gg 15-dic-2026; perks wiki.counterpick
+   (nombres desde Blizzard). Sin motivos inventados: si no consta,
+   se dice "sin verificar" para que Maykzzz lo compruebe en juego. */
+let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",a:"ana",b:"tracer",
+ compA:["reinhardt","cassidy","ashe","ana","brigitte"],
+ compB:["winston","tracer","genji","lucio","kiriko"],
+ perkHero:"ana",perkAll:false};
+let perkVotes={counts:{},mine:{},loaded:false};
+const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map(h=>h.id);
+const heroCounters=id=>HERO_DATA[id]?.c||[];
+function heroEdgeReview(target,counter){return counter==="sombra"||target==="sombra"||HERO_REVIEW.has(target)}
+function heroReason(target,counter){return HERO_REASONS[target+"|"+counter]||""}
+function heroCard(id,kind,target){
+ const h=heroById(id);if(!h)return"";
+ const rev=target&&heroEdgeReview(target,id);
+ return `<button type="button" class="hx-card ${kind||""}" onclick="heroEdgeInfo('${target||heroUI.sel}','${id}')">
+  <img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">
+  <span class="hx-card-name">${esc(h.name)}</span>
+  <span class="hx-card-role">${esc(h.role)}</span>
+  ${kind==="bad"?'<span class="hx-chip bad">TE GANA</span>':kind==="good"?'<span class="hx-chip good">COUNTER</span>':""}
+  ${rev?'<span class="hx-chip review">REVISAR</span>':""}</button>`;
+}
+function heroEdgeInfo(target,counter){
+ const t=heroById(target),c=heroById(counter);if(!t||!c)return;
+ const reason=heroReason(target,counter),rev=heroEdgeReview(target,counter);
+ modal(`<div class="hx-pop">
+  <div class="hx-pop-vs"><span><img src="assets/heroes/${counter}.png" alt=""><b>${esc(c.name)}</b></span>
+  <span class="hx-vs">›</span>
+  <span><img src="assets/heroes/${target}.png" alt=""><b>${esc(t.name)}</b></span></div>
+  <h2>${esc(c.name)} es favorable contra ${esc(t.name)}</h2>
+  <p class="mut">${reason?esc(reason):"Motivo sin verificar todavía. Está en la lista de counters, pero falta que lo compruebes en partida antes de publicarlo."}</p>
+  ${rev?'<p class="hx-warn">⚠️ Fila marcada para revisar: las fuentes no coinciden del todo o Sombra cambió a Support.</p>':""}
+  <div class="row"><button class="btn" onclick="closeModal();heroUI.sel='${counter}';heroUI.mode='counters';VIEWS.heroes()">Ver counters de ${esc(c.name)}</button>
+  <button class="btn ghost" onclick="closeModal()">Cerrar</button></div></div>`);
+}
+function heroPickerGrid(onclickPrefix){
+ const q=heroUI.q.trim().toLowerCase();
+ const list=HEROES.filter(h=>(heroUI.role==="Todos"||h.role===heroUI.role)&&(!q||h.name.toLowerCase().includes(q)));
+ return `<div class="hx-tools">
+  <label class="hx-search">🔎<input type="search" placeholder="Buscar héroe…" value="${esc(heroUI.q)}"
+   oninput="heroUI.q=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
+  <div class="hx-seg">${["Todos","Tanque","DPS","Support"].map(r=>
+   `<button class="${heroUI.role===r?"on":""}" onclick="heroUI.role='${r}';VIEWS.heroes()">${r==="DPS"?"DAÑO":r.toUpperCase()}</button>`).join("")}</div></div>
+  <div class="hx-grid">${list.map(h=>`<button type="button" class="hx-tile ${heroUI.sel===h.id?"sel":""}"
+   onclick="${onclickPrefix}('${h.id}')">
+   <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}" loading="lazy">
+   <span class="hx-tile-role">${h.role==="Tanque"?"🛡️":h.role==="DPS"?"⚔️":"✚"}</span>
+   <span class="hx-tile-name">${esc(h.name)}</span></button>`).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
+}
+function heroSelect(id){heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
+function heroFicha(){
+ const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
+ const perks=HERO_DATA[h.id]?.p||[[],[]];
+ return heroPickerGrid("heroSelect")+`<section class="hx-detail">
+  <div class="hx-hero-head">
+   <div class="hx-art"><img src="assets/renders/${h.id}.png" alt="${esc(h.name)}" onerror="this.src='assets/heroes/${h.id}.png'"></div>
+   <div class="hx-hero-info">
+    <div class="hx-eyebrow">${esc(h.role).toUpperCase()}${h.ulti?" · ULTI: "+esc(h.ulti).toUpperCase():""}</div>
+    <h2>${esc(h.name)}</h2>
+    ${HERO_REVIEW.has(h.id)?'<p class="hx-warn">⚠️ Counters en revisión: las fuentes no coinciden del todo.</p>':""}
+    <div class="hx-actions">
+     <button class="btn" onclick="heroUI.mode='counters';VIEWS.heroes()">Ver counters</button>
+     <button class="btn ghost" onclick="heroUI.a='${h.id}';heroUI.mode='cara';VIEWS.heroes()">Cara a cara</button>
+     <button class="btn ghost" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
+    </div>
+    <h3 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h3>
+    <div class="hx-cards">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
+    <h3 class="hx-h good">🟢 Fuerte contra (${good.length})</h3>
+    <div class="hx-cards">${good.map(id=>heroCard(id,"good",id)).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
+   </div></div>
+  <div class="hx-perk-mini"><h3>⭐ Perks</h3>
+   <div class="hx-perk-cols">
+    <div><div class="hx-level minor">NIVEL 1 · MENOR</div>${perks[0].map(p=>`<div class="hx-perk-name">${esc(p)}</div>`).join("")}</div>
+    <div><div class="hx-level major">NIVEL 2 · MAYOR</div>${perks[1].map(p=>`<div class="hx-perk-name">${esc(p)}</div>`).join("")}</div>
+   </div><p class="small mut">Nombres en inglés de momento, sin verificar en español. Vota en la pestaña Perks.</p></div>
+ </section>`;
+}
+function heroCountersView(){
+ const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
+ return heroPickerGrid("heroSelect")+`<section class="hx-detail">
+  <div class="hx-counter-head"><img src="assets/heroes/${h.id}.png" alt="">
+   <div><div class="hx-eyebrow">COUNTERS DE</div><h2>${esc(h.name)}</h2>
+   <div class="hx-actions"><button class="btn ghost small-btn" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
+   <button class="btn ghost small-btn" onclick="heroUI.perkHero='${h.id}';heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
+   <button class="btn ghost small-btn" onclick="heroUI.a='${h.id}';heroUI.mode='cara';VIEWS.heroes()">Cara a cara</button></div></div></div>
+  <h3 class="hx-h bad">🔴 Le hacen counter</h3>
+  <div class="hx-cards big">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
+  <h3 class="hx-h good">🟢 Le va bien contra</h3>
+  <div class="hx-cards big">${good.map(id=>heroCard(id,"good",id)).join("")||'<p class="mut">No consta.</p>'}</div>
+  <p class="small mut">Pulsa cualquier tarjeta para ver el porqué. Si pone «sin verificar», es que aún tienes que comprobarlo tú.</p>
+ </section>`;
+}
+function heroOptions(role,sel){return HEROES.filter(h=>!role||h.role===role)
+ .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("")}
+function heroVerdict(a,b){
+ if(a===b)return{win:"",text:"Es el mismo héroe: espejo total, manda quién lo juega mejor."};
+ const aWins=heroCounters(b).includes(a),bWins=heroCounters(a).includes(b);
+ if(aWins&&!bWins)return{win:a,text:heroById(a).name+" es favorable contra "+heroById(b).name+"."};
+ if(bWins&&!aWins)return{win:b,text:heroById(b).name+" es favorable contra "+heroById(a).name+"."};
+ return{win:"",text:"Sin ventaja clara en la lista de counters: igualado no demostrado, depende de mapa, ultis y nivel."};
+}
+function heroCara(){
+ const a=heroById(heroUI.a),b=heroById(heroUI.b),v=heroVerdict(a.id,b.id);
+ const loser=v.win?(v.win===a.id?b:a):null;
+ const alts=loser?heroCounters(loser.id===a.id?b.id:a.id).slice(0,4):[];
+ const side=(h,key)=>`<div class="hx-face ${v.win===h.id?"win":v.win?"lose":""}">
+   ${v.win===h.id?'<span class="hx-crown">👑 GANA</span>':""}
+   <img src="assets/renders/${h.id}.png" alt="${esc(h.name)}" onerror="this.src='assets/heroes/${h.id}.png'">
+   <select onchange="heroUI.${key}=this.value;VIEWS.heroes()" aria-label="Elegir héroe">${heroOptions("",h.id)}</select>
+   <div class="hx-face-role">${esc(h.role)}</div></div>`;
+ return `<section class="hx-detail"><h2 class="hx-title">CARA A <span>CARA</span></h2>
+  <p class="mut">Elige dos héroes y mira quién lleva ventaja según la lista de counters. Sin porcentajes inventados.</p>
+  <div class="hx-face-wrap">${side(a,"a")}<div class="hx-vs-big">VS</div>${side(b,"b")}</div>
+  <div class="hx-verdict"><b>${esc(v.text)}</b>
+   ${loser?`<p>Si juegas ${esc(loser.name)} y te cuesta, prueba: ${alts.map(id=>esc(heroById(id).name)).join(", ")||"sin alternativas en la lista"}.</p>`:""}
+   <p class="small mut">${esc(heroReason(loser?.id||"",v.win)||"Motivo sin verificar todavía.")}</p></div></section>`;
+}
+const COMP_ROLES=["Tanque","DPS","DPS","Support","Support"];
+function heroCompScore(A,B){
+ let score=0,known=0;const edges=[];
+ for(const x of A)for(const y of B){
+  if(heroCounters(y).includes(x)){score++;known++;edges.push([x,y,1])}
+  else if(heroCounters(x).includes(y)){score--;known++;edges.push([y,x,-1])}
+ }
+ return{score,known,edges};
+}
+function heroComp(){
+ const r=heroCompScore(heroUI.compA,heroUI.compB);
+ const label=r.score>=3?"Ventaja clara de tu equipo":r.score>0?"Ventaja ligera de tu equipo":
+  r.score<=-3?"Ventaja clara del rival":r.score<0?"Ventaja ligera del rival":"Sin ventaja según counters conocidos";
+ const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
+   <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
+    <span><span class="hx-slot-role">${COMP_ROLES[i]}</span>
+    <select onchange="heroUI.${key}[${i}]=this.value;VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+ return `<section class="hx-detail"><h2 class="hx-title">TU EQUIPO <span>VS</span> RIVAL</h2>
+  <p class="mut">Comparador 5v5: puntúa solo los cruces de counter conocidos. No garantiza la partida: mapa, ultis y nivel mandan.</p>
+  <div class="hx-comp">${col(heroUI.compA,"compA","🟦 Tu equipo")}<div class="hx-vs-big">VS</div>${col(heroUI.compB,"compB","🟧 Rival")}</div>
+  <div class="hx-verdict ${r.score>0?"good":r.score<0?"bad":""}"><b>${label}</b>
+   <p>Puntuación de cruces: <b>${r.score>0?"+":""}${r.score}</b> · cruces con counter conocido: ${r.known} de 25.</p>
+   ${r.edges.length?`<div class="hx-edges">${r.edges.map(([x,y,s])=>`<span class="hx-edge ${s>0?"good":"bad"}">${esc(heroById(x).name)} › ${esc(heroById(y).name)}</span>`).join("")}</div>`:""}
+  </div></section>`;
+}
+async function loadPerkVotes(){
+ try{const r=await fetch("/api/perks/votes",{credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok)perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};
+ }catch(e){}
+ if(tab==="heroes"&&heroUI.mode==="perks")VIEWS.heroes();
+}
+async function votePerk(hero,level,choice){
+ try{const r=await fetch("/api/perks/vote",{method:"POST",credentials:"same-origin",
+   headers:{"content-type":"application/json"},body:JSON.stringify({hero,level,choice})});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};VIEWS.heroes()}
+  else notify("⭐ Perks","No se ha podido guardar el voto.");
+ }catch(e){notify("⭐ Perks","No se ha podido guardar el voto.")}
+}
+function perkWinner(hero,level){
+ const c=perkVotes.counts[hero+"|"+level]||[0,0];
+ if(!c[0]&&!c[1])return -1;return c[0]>=c[1]?0:1;
+}
+function heroPerks(){
+ if(!perkVotes.loaded)loadPerkVotes();
+ if(heroUI.perkAll){
+  return `<section class="hx-detail"><div class="spread"><h2 class="hx-title">LO MÁS <span>VOTADO</span></h2>
+   <button class="btn ghost" onclick="heroUI.perkAll=false;VIEWS.heroes()">Volver</button></div>
+   <p class="mut">Perk ganadora de cada nivel según los votos de esta web. No es el pick rate del juego.</p>
+   <div class="hx-allperks">${HEROES.map(h=>{const p=HERO_DATA[h.id].p;
+    const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
+    return `<button type="button" class="hx-allperk" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()">
+     <img src="assets/heroes/${h.id}.png" alt=""><b>${esc(h.name)}</b>
+     <span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(p[0][w0])}</span>
+     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(p[1][w1])}</span></button>`}).join("")}</div></section>`;
+ }
+ const h=heroById(heroUI.perkHero),perks=HERO_DATA[h.id].p;
+ const pair=(level,idx,title)=>{const c=perkVotes.counts[h.id+"|"+level]||[0,0];
+  const total=c[0]+c[1],mine=perkVotes.mine[h.id+"|"+level];
+  return `<div class="hx-perk-pair"><div class="hx-level ${level}">${title}</div>
+   ${perks[idx].map((p,i)=>{const pct=total?Math.round(c[i]/total*100):0;
+    return `<button type="button" class="hx-perk ${mine===i?"mine":""} ${total&&perkWinner(h.id,level)===i?"winner":""}"
+     onclick="votePerk('${h.id}','${level}',${i})">
+     <span class="hx-perk-top"><b>${esc(p)}</b><span>${total?pct+"%":"–"}</span></span>
+     <span class="hx-bar"><span style="width:${pct}%"></span></span>
+     <span class="small mut">${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
+    </button>`}).join("")}</div>`};
+ return `<section class="hx-detail">
+  <div class="hx-perk-strip">${HEROES.map(x=>`<button type="button" title="${esc(x.name)}"
+   class="${x.id===h.id?"sel":""}" onclick="heroUI.perkHero='${x.id}';VIEWS.heroes()">
+   <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}"></button>`).join("")}</div>
+  <div class="hx-perk-head"><img src="assets/renders/${h.id}.png" alt="" onerror="this.src='assets/heroes/${h.id}.png'">
+   <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
+   <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>
+  <div class="hx-perk-cols">${pair("minor",0,"NIVEL 1 · MENOR")}${pair("major",1,"NIVEL 2 · MAYOR")}</div>
+  <p class="small mut">Votos de la comunidad de MaykzzzPlay, no pick rate del juego. Nombres en inglés sin verificar en español.</p>
+ </section>`;
+}
+VIEWS.heroes=function(){
+ if(!isAdmin()){
+  if(!AUTH.checked)loadAuth().then(()=>{if(tab==="heroes")VIEWS.heroes()});
+  $("#main").innerHTML=`<h1>🦸 Héroes</h1><div class="card">
+   <p class="mut">🔒 Esta sección está en pruebas y solo la ve el administrador.</p>
+   ${AUTH.user?"":'<button class="btn" onclick="openLogin()">Iniciar sesión</button>'}</div>`;
+  return;
+ }
+ const modes=[["fichas","📇 Fichas"],["counters","🎯 Counters"],["cara","⚔️ Cara a cara"],
+  ["equipos","🛡️ Equipos 5v5"],["perks","⭐ Perks"]];
+ $("#main").innerHTML=`<div class="hx-wrap">
+  <div class="hx-banner"><div><div class="hx-eyebrow">🔒 PRIVADO · SOLO TÚ · EN PRUEBAS</div>
+   <h1>HÉROES <span>Y COUNTERS</span></h1>
+   <p>55 héroes · counters · cara a cara · comparador de equipos · perks con votación.</p></div>
+   <img src="assets/logo.png" alt=""></div>
+  <div class="hx-tabs">${modes.map(([id,label])=>`<button class="${heroUI.mode===id?"on":""}"
+   onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
+  ${heroUI.mode==="fichas"?heroFicha():heroUI.mode==="counters"?heroCountersView():
+    heroUI.mode==="cara"?heroCara():heroUI.mode==="equipos"?heroComp():heroPerks()}
+  <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks wiki.counterpick.app (nombres desde Blizzard).
+  Lo marcado «revisar» o «sin verificar» no se publica hasta que lo compruebes en partida.</p></div>`;
+};
 
 /* ---------- COMPARTIDO REAL (D1) + AMIGOS ---------- */
 let sharedVersions={},sharedHashes={},sharedTimer=null,sharedPullTimer=null,sharedApplying=false,sharedReady=false;

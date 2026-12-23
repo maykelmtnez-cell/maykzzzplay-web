@@ -571,3 +571,8 @@ cliente y servidor antes de comparar, sin tocar el anti-borrado
 (baseVersion/captainKey). Subir `_worker.js`, `app.js`, `style.css`,
 `index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
 solo, caché `v=20261223p`.
+
+
+## Héroes privado (23 dic 2026)
+
+Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5 y perks con votación (tabla `perk_votes` en D1, se crea sola). Datos de counters de esports.gg (15-dic-2026) y perks de wiki.counterpick.app; lo marcado «revisar»/«sin verificar» debe comprobarlo Maykzzz antes de abrir la sección al público. Al abrirla: quitar el candado admin de la pestaña, de `VIEWS.heroes` y de `/api/perks/*`.

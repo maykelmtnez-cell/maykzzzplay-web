@@ -325,6 +325,7 @@ async function getDb(env) {
         `CREATE TABLE IF NOT EXISTS friends (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
         `CREATE TABLE IF NOT EXISTS duo_likes (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
         `CREATE TABLE IF NOT EXISTS history_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS perk_votes (provider TEXT NOT NULL, provider_id TEXT NOT NULL, hero TEXT NOT NULL, level TEXT NOT NULL, choice INTEGER NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id,hero,level))`,
         `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
       ]) await env.DB.prepare(q).run();
 const pmInfo = await env.DB.prepare("PRAGMA table_info(private_messages)").all();
@@ -1546,6 +1547,45 @@ async function adminPanel(env, request) {
   });
 }
 
+/* Votos de perks (sección Héroes privada de momento: solo admin
+   puede ver y votar; al abrirla, quitar el candado admin). */
+async function perkVotes(env, request) {
+  const sessionUser = await readSession(env, request);
+  const user = await resolveUser(env, sessionUser);
+  if (!user || !isAdmin(env, user))
+    return json({ ok: false, error: "solo_admin" }, 403);
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  if (request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const hero = String(body.hero || "");
+    const level = String(body.level || "");
+    const choice = Number(body.choice);
+    if (!/^[a-z0-9-]{2,30}$/.test(hero) || !["minor", "major"].includes(level) || ![0, 1].includes(choice))
+      return json({ ok: false, error: "voto_no_valido" }, 400);
+    await db.prepare(
+      `INSERT INTO perk_votes (provider, provider_id, hero, level, choice, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(provider, provider_id, hero, level)
+       DO UPDATE SET choice = excluded.choice, updated_at = excluded.updated_at`)
+      .bind(user.provider, String(user.id), hero, level, choice, Date.now()).run();
+  }
+  const { results } = await db.prepare(
+    "SELECT hero, level, choice, COUNT(*) AS n FROM perk_votes GROUP BY hero, level, choice").all();
+  const counts = {};
+  for (const r of results || []) {
+    const k = r.hero + "|" + r.level;
+    counts[k] = counts[k] || [0, 0];
+    counts[k][r.choice] = r.n;
+  }
+  const mineRows = await db.prepare(
+    "SELECT hero, level, choice FROM perk_votes WHERE provider = ? AND provider_id = ?")
+    .bind(user.provider, String(user.id)).all();
+  const mine = {};
+  for (const r of mineRows.results || []) mine[r.hero + "|" + r.level] = r.choice;
+  return json({ ok: true, counts, mine });
+}
+
 async function startAuth(env, request, provider, mode = "login") {
   const missing = missingVars(env, provider);
   if (missing.length) return configPage(provider, missing);
@@ -1731,6 +1771,8 @@ export default {
     if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
     if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);
+    if (path === "/api/perks/votes" && request.method === "GET") return perkVotes(env, request);
+    if (path === "/api/perks/vote" && request.method === "POST") return perkVotes(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);
     if (path.startsWith("/auth/")) return errorPage("Ruta de inicio de sesión no encontrada.");
     if (env.ASSETS) return env.ASSETS.fetch(request);

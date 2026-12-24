@@ -155,13 +155,26 @@ let AUTH={user:null,isAdmin:false,sub:null,configured:{twitch:false,battlenet:fa
    datos públicos; nunca última conexión. */
 
 /* ---------- Subs de Twitch (ventajas) ---------- */
-const FIRMAS=["firma-1","firma-2","firma-3","firma-4","firma-5","firma-6","firma-7"];
+/* Firmas de sub: arte SVG incrustado en el código (sin archivos de
+   imagen: la carpeta assets/firmas no llegó a GitHub y daba 404).
+   Nombre a la izquierda, arte apareciendo hacia la derecha. */
+const FIRMAS=["firma-1","firma-2","firma-3","firma-4","firma-5"];
+const FIRMA_NAMES={"firma-1":"Anillo turquesa","firma-2":"Chevrones de rango","firma-3":"Garras de Talon","firma-4":"Caja legendaria","firma-5":"Alas de valkiria"};
+const FIRMA_OLD={"firma-6":"firma-2","firma-7":"firma-5"};
+function normFirma(f){return FIRMA_OLD[f]||(FIRMAS.includes(f)?f:"")}
 const SUB_COLORS=["#ff7a1a","#ffd23f","#2fd6a3","#3fa9f5","#b98cff","#ff5c8a","#ff4655","#ffffff"];
 function subState(){return AUTH.sub||AUTH.user?.sub||{active:false,months:0,privileges:isAdmin()}}
 function isSubPriv(){return isAdmin()||subState().privileges===true}
+const FIRMA_SVG={
+"firma-1":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#081426'/><stop offset='.55' stop-color='#07222e'/><stop offset='1' stop-color='#06424a'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke='#2fd6a3'><circle cx='645' cy='120' r='82' stroke-width='11' stroke-dasharray='430 86' transform='rotate(38 645 120)' opacity='.95'/><circle cx='645' cy='120' r='60' stroke-width='2' opacity='.45'/></g><polygon points='598,158 645,74 692,158 645,130' fill='#2fd6a3'/><g fill='#7ff0d4'><circle cx='520' cy='52' r='4'/><circle cx='745' cy='196' r='5'/><circle cx='765' cy='60' r='3'/><rect x='500' y='176' width='9' height='9' transform='rotate(45 504 180)'/></g><path d='M430 240 L560 0 M470 240 L600 0' stroke='#2fd6a3' stroke-width='2' opacity='.18'/></svg>`,
+"firma-2":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#140e06'/><stop offset='.55' stop-color='#2a1807'/><stop offset='1' stop-color='#4a2405'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke-linecap='square'><path d='M565 168 L645 96 L725 168' stroke='#ff7a1a' stroke-width='22'/><path d='M565 128 L645 56 L725 128' stroke='#ffa53d' stroke-width='22' opacity='.85'/><path d='M565 208 L645 136 L725 208' stroke='#c65300' stroke-width='22' opacity='.7'/></g><path d='M430 240 L560 0 M462 240 L592 0 M494 240 L624 0' stroke='#ff7a1a' stroke-width='3' opacity='.16'/><g fill='#ffd23f'><rect x='752' y='44' width='10' height='10' transform='rotate(45 757 49)'/><circle cx='520' cy='196' r='4'/></g></svg>`,
+"firma-3":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#100722'/><stop offset='.55' stop-color='#1e0b3d'/><stop offset='1' stop-color='#35105e'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g><path d='M585 26 Q640 110 612 214 Q596 112 558 44 Q572 30 585 26Z' fill='#8b5cf6'/><path d='M655 18 Q716 108 686 222 Q668 112 626 36 Q641 22 655 18Z' fill='#b98cff'/><path d='M722 30 Q772 112 748 206 Q734 116 698 48 Q711 34 722 30Z' fill='#ff5c8a' opacity='.85'/></g><path d='M430 240 L560 0 M466 240 L596 0' stroke='#b98cff' stroke-width='2' opacity='.18'/><g fill='#d9c6ff'><circle cx='525' cy='58' r='4'/><rect x='770' y='196' width='9' height='9' transform='rotate(45 774 200)'/></g></svg>`,
+"firma-4":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#171106'/><stop offset='.55' stop-color='#2c1f08'/><stop offset='1' stop-color='#4d3408'/></linearGradient><radialGradient id='r' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#ffd23f' stop-opacity='.55'/><stop offset='1' stop-color='#ffd23f' stop-opacity='0'/></radialGradient></defs><rect width='800' height='240' fill='url(#g)'/><circle cx='645' cy='118' r='112' fill='url(#r)'/><g fill='none' stroke='#ffd23f' stroke-width='7' stroke-linejoin='round'><path d='M645 48 L718 86 L718 160 L645 198 L572 160 L572 86 Z'/><path d='M572 86 L645 122 L718 86 M645 122 L645 198' stroke-width='5' opacity='.85'/></g><circle cx='645' cy='86' r='13' fill='#fff3c4'/><g fill='#ffe9a3'><rect x='540' y='52' width='11' height='11' transform='rotate(45 545 57)'/><rect x='742' y='150' width='9' height='9' transform='rotate(45 746 154)'/><circle cx='760' cy='62' r='4'/><circle cx='528' cy='188' r='4'/></g></svg>`,
+"firma-5":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#0a1428'/><stop offset='.55' stop-color='#16294d'/><stop offset='1' stop-color='#274a7d'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke='#f5e6c4' stroke-linecap='round'><path d='M640 150 Q560 128 512 58' stroke-width='10'/><path d='M646 168 Q578 158 534 104' stroke-width='8' opacity='.75'/><path d='M652 150 Q732 128 780 58' stroke-width='10'/><path d='M646 168 Q714 158 758 104' stroke-width='8' opacity='.75'/></g><g fill='#ffd23f'><path d='M638 84 h16 v22 h22 v16 h-22 v34 h-16 v-34 h-22 v-16 h22 Z'/></g><g fill='#cfe4ff'><circle cx='520' cy='196' r='4'/><circle cx='772' cy='188' r='4'/><rect x='486' y='44' width='9' height='9' transform='rotate(45 490 48)'/></g></svg>`};
 function firmaStyle(firma){
- if(!FIRMAS.includes(firma))return"";
- return `background-image:linear-gradient(90deg,rgba(9,18,38,.97) 0%,rgba(9,18,38,.86) 42%,rgba(9,18,38,.25) 78%,rgba(9,18,38,.05) 100%),url('assets/firmas/${firma}.jpg');background-size:cover;background-position:right center;`;
+ const f=normFirma(firma);if(!f)return"";
+ const uri="data:image/svg+xml,"+encodeURIComponent(FIRMA_SVG[f]).replace(/'/g,"%27");
+ return `background-image:linear-gradient(90deg,rgba(9,18,38,.97) 0%,rgba(9,18,38,.86) 42%,rgba(9,18,38,.25) 78%,rgba(9,18,38,.05) 100%),url('${uri}');background-size:cover;background-position:right center;`;
 }
 function subCheckHref(){
  return AUTH.user?.linked?.twitch?"/auth/twitch":(AUTH.user?"/auth/link/twitch":"/auth/twitch");
@@ -210,8 +223,8 @@ function subCustomHtml(kind,draft){
   <label>Firma de fondo (con degradado)</label>
   <div class="sub-firmas"><button type="button" class="sub-firma-none ${!draft.firma?"on":""}"
     onclick="setSubDraft('${kind}','firma','')">Sin firma</button>
-   ${FIRMAS.map(f=>`<button type="button" class="sub-firma ${draft.firma===f?"on":""}"
-    onclick="setSubDraft('${kind}','firma','${f}')" title="${f}"><img src="assets/firmas/${f}.jpg" alt="${f}"></button>`).join("")}</div>
+   ${FIRMAS.map(f=>`<button type="button" class="sub-firma ${normFirma(draft.firma)===f?"on":""}"
+    onclick="setSubDraft('${kind}','firma','${f}')" title="${FIRMA_NAMES[f]}"><span class="sub-firma-art" style="${firmaStyle(f)}"></span><span class="sub-firma-name">${FIRMA_NAMES[f]}</span></button>`).join("")}</div>
   <div class="sub-preview" style="${firmaStyle(draft.firma)}"><b style="color:${draft.nameColor||"#fff"}">${kind==="team"?"Nombre del equipo":esc(S.profile?.name||"Tu nombre")}</b>
    <span class="small">Así se verá, con la firma apareciendo hacia la derecha.</span></div>
  </div>`;
@@ -712,7 +725,7 @@ function teamCard(t){
   </div>`};
  const slots=[0,1,2,3,4].map(slotHtml).join("")+
   `<div class="subsrow">${slotHtml(5)}${slotHtml(6)}</div>`;
- const teamSubOk=(t.subUntil||0)>Date.now()&&FIRMAS.includes(t.firma);
+ const teamSubOk=(t.subUntil||0)>Date.now()&&!!normFirma(t.firma);
  return `<details class="card team ${teamSubOk?"has-firma":""}" style="margin-bottom:12px;${teamSubOk?firmaStyle(t.firma):""}">
   <summary><div class="teammini">${emblemHtml(t,38)}
    <div style="flex:1;min-width:0">
@@ -769,7 +782,7 @@ function editTeam(id){
    <div class="row"><button class="btn" onclick="closeModal();go('miequipo')">Ir a Mi equipo</button>
    <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);return}
  teamImgDraft=t?{img:t.img||"",scale:t.imgScale||1,x:t.imgX||0,y:t.imgY||0}:{img:"",scale:1,x:0,y:0};
- teamSubDraft={nameColor:t?.nameColor||"",firma:t?.firma||""};
+ teamSubDraft={nameColor:t?.nameColor||"",firma:normFirma(t?.firma||"")};
  modal(`<h2>${t?"Editar mi equipo":"Crear equipo"}</h2>
  <label>Nombre</label><input id="tm-name" value="${esc(t?.name||"")}" placeholder="Nombre del equipo">
  <div class="grid2"><div><label>Siglas</label><input id="tm-tag" maxlength="5" value="${esc(t?.tag||"")}" placeholder="ABC"></div>
@@ -1217,7 +1230,7 @@ let profileDraft=null;
 function openProfile(){
  if(!S.profile&&!AUTH.user){openLogin();return}
  const p=S.profile||{name:"",rank:"Sin rango",role:"DPS",heroes:[],battletag:"",server:"Europa",instagram:"",twitch:"",discord:""};
- profileDraft={rank:p.rank,heroes:[...(p.heroes||[])],nameColor:p.nameColor||"",firma:p.firma||""};
+ profileDraft={rank:p.rank,heroes:[...(p.heroes||[])],nameColor:p.nameColor||"",firma:normFirma(p.firma||"")};
  const bt=p.battletag&&p.battletag.includes("#")
    ?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(p.battletag.replace("#","-"))}/`:null;
  const linkedTw=AUTH.user?.linked?.twitch||null;
@@ -1684,18 +1697,125 @@ function renderCommunityTier(){
 
 /* ---------------- JUEGO DIARIO, CARTAS, RETOS E INSIGNIAS ---------------- */
 
-const HERO_META={"ana": ["Femenino", 2016, "Egipto", "Humano", "Hitscan"], "anran": ["Femenino", 2026, "China", "Humano", "Proyectil"], "ashe": ["Femenino", 2018, "Estados Unidos", "Humano", "Hitscan"], "baptiste": ["Masculino", 2019, "Haití", "Humano", "Hitscan"], "bastion": ["Otro", 2016, "Alemania", "Omnico", "Hitscan"], "brigitte": ["Femenino", 2018, "Suecia", "Humano", "Cuerpo a cuerpo"], "cassidy": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "d-mon": ["Femenino", 2026, "Corea del Sur", "Humano", "Cuerpo a cuerpo"], "d-va": ["Femenino", 2016, "Corea del Sur", "Humano", "Hitscan"], "doctrine": ["Masculino", 2026, "Zimbabue", "Humano", "Hitscan"], "domina": ["Femenino", 2026, "India", "Humano", "Rayo"], "doomfist": ["Masculino", 2017, "Nigeria", "Humano", "Proyectil"], "echo": ["Femenino", 2020, "Suiza", "Omnico", "Proyectil"], "emre": ["Masculino", 2026, "Turquía", "Humano", "Hitscan"], "freja": ["Femenino", 2025, "Dinamarca", "Humano", "Proyectil"], "genji": ["Masculino", 2016, "Japón", "Humano", "Proyectil"], "hanzo": ["Masculino", 2016, "Japón", "Humano", "Proyectil"], "hazard": ["Masculino", 2024, "Escocia", "Humano", "Proyectil"], "hudson": ["Masculino", 2026, "Estados Unidos", "Omnico", "Hitscan"], "illari": ["Femenino", 2023, "Perú", "Humano", "Hitscan"], "jetpack-cat": ["Femenino", 2026, "Gibraltar", "Otro", "Proyectil"], "junker-queen": ["Femenino", 2022, "Australia", "Humano", "Hitscan"], "junkrat": ["Masculino", 2016, "Australia", "Humano", "Explosivo"], "juno": ["Femenino", 2024, "Marte", "Humano", "Hitscan"], "kiriko": ["Femenino", 2022, "Japón", "Humano", "Proyectil"], "lifeweaver": ["Masculino", 2023, "Tailandia", "Humano", "Proyectil"], "lucio": ["Masculino", 2016, "Brasil", "Humano", "Proyectil"], "mauga": ["Masculino", 2023, "Samoa", "Humano", "Hitscan"], "mei": ["Femenino", 2016, "China", "Humano", "Rayo"], "mercy": ["Femenino", 2016, "Suiza", "Humano", "Proyectil"], "mizuki": ["Masculino", 2026, "Japón", "Humano", "Proyectil"], "moira": ["Femenino", 2017, "Irlanda", "Humano", "Rayo"], "orisa": ["Femenino", 2017, "Nigeria", "Omnico", "Proyectil"], "pharah": ["Femenino", 2016, "Egipto", "Humano", "Explosivo"], "ramattra": ["Masculino", 2022, "Nepal", "Omnico", "Proyectil"], "reaper": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "reinhardt": ["Masculino", 2016, "Alemania", "Humano", "Cuerpo a cuerpo"], "roadhog": ["Masculino", 2016, "Australia", "Humano", "Hitscan"], "shion": ["Femenino", 2026, "Japón", "Omnico", "Hitscan"], "sierra": ["Femenino", 2026, "Estados Unidos", "Humano", "Proyectil"], "sigma": ["Masculino", 2019, "Países Bajos", "Humano", "Proyectil"], "sojourn": ["Femenino", 2022, "Canadá", "Humano", "Proyectil"], "soldado-76": ["Masculino", 2016, "Estados Unidos", "Humano", "Hitscan"], "sombra": ["Femenino", 2016, "México", "Humano", "Hitscan"], "symmetra": ["Femenino", 2016, "India", "Humano", "Rayo"], "torbjorn": ["Masculino", 2016, "Suecia", "Humano", "Proyectil"], "tracer": ["Femenino", 2016, "Reino Unido", "Humano", "Hitscan"], "vendetta": ["Femenino", 2025, "Italia", "Humano", "Cuerpo a cuerpo"], "venture": ["Otro", 2024, "Canadá", "Humano", "Proyectil"], "widowmaker": ["Femenino", 2016, "Francia", "Humano", "Hitscan"], "winston": ["Masculino", 2016, "Luna", "Otro", "Rayo"], "wrecking-ball": ["Masculino", 2018, "Luna", "Otro", "Hitscan"], "wuyang": ["Masculino", 2025, "China", "Humano", "Proyectil"], "zarya": ["Femenino", 2016, "Rusia", "Humano", "Rayo"], "zenyatta": ["Masculino", 2016, "Nepal", "Omnico", "Proyectil"]};
-function categoryRowsHtml(c,st){
- const cats=[["Género",0],["Rol",null],["Año",1],["País",2],["Especie",3],["Daño",4]];
- const val=(h,i)=>i===null?h.role:(HERO_META[h.id]||[])[i];
- if(!st.attempts.length)return '<p class="small">Escribe un héroe: cada categoría saldrá verde si coincide y roja si no.</p>';
- return `<div class="cat-grid"><div class="cat-row cat-head"><span>Héroe</span>${cats.map(x=>`<span>${x[0]}</span>`).join("")}</div>
- ${st.attempts.map(a=>{const g=HEROES.find(h=>h.name.toLowerCase()===a.text.toLowerCase());
-  if(!g)return `<div class="cat-row"><span>${esc(a.text)}</span><span class="cat-bad" style="grid-column:span 6">No es un héroe</span></div>`;
-  return `<div class="cat-row"><span>${esc(g.name)}</span>${cats.map(x=>{
-   const v=val(g,x[1]),ok=String(v)===String(val(c.hero,x[1]));
-   const arrow=x[1]===1&&!ok?(v<val(c.hero,1)?" ↑":" ↓"):"";
-   return `<span class="${ok?"cat-ok":"cat-bad"}">${esc(v)}${arrow}</span>`}).join("")}</div>`}).join("")}</div>`;
+const HERO_CLASSIC={
+"ana":["Femenino","Humano","Egipto","Overwatch",250,2016,"Dardo sedante"],
+"anran":["Femenino","Humano","China","Overwatch",250,2026,"Llama danzante"],
+"ashe":["Femenino","Humano","Estados Unidos",["Deadlock", "Talon"],250,2018,"Dinamita"],
+"baptiste":["Masculino","Humano","Haití",["Overwatch", "Talon"],250,2019,"Campo de inmortalidad"],
+"bastion":["Otro","Ómnico","Alemania","Overwatch",350,2016,"Reconfiguración"],
+"brigitte":["Femenino","Humano","Suecia","Overwatch",250,2018,"Carga con escudo"],
+"cassidy":["Masculino","Humano","Estados Unidos",["Overwatch", "Blackwatch"],250,2016,"Granada cegadora"],
+"d-mon":["Femenino","Humano","Corea del Sur","MEKA",675,2026,"Barrera de energía"],
+"d-va":["Femenino","Humano","Corea del Sur",["Overwatch", "MEKA"],675,2016,"Matriz de defensa"],
+"doctrine":["Masculino","Humano","Zimbabue","Talon",250,2026,"Imbuir"],
+"domina":["Femenino","Humano","India",["Vishkar", "Talon"],650,2026,"Matriz de barrera"],
+"doomfist":["Masculino","Humano","Nigeria","Talon",525,2017,"Puño cohete"],
+"echo":["Femenino","Ómnico","Suiza","Overwatch",225,2020,"Haz enfocado"],
+"emre":["Masculino","Humano","Turquía",["Talon", "Overwatch"],250,2026,"Granada cibernética"],
+"freja":["Femenino","Humano","Dinamarca",["Sin afiliación", "Overwatch"],225,2025,"Corriente ascendente"],
+"genji":["Masculino","Humano","Japón",["Overwatch", "Blackwatch"],250,2016,"Desvío"],
+"hanzo":["Masculino","Humano","Japón",["Sin afiliación", "Shimada"],250,2016,"Flecha sónica"],
+"hazard":["Masculino","Humano","Escocia","Phreaks",650,2024,"Muro afilado"],
+"hudson":["Masculino","Ómnico","Estados Unidos","Hudson Investigations",250,2026,"Paraguas blindado"],
+"illari":["Femenino","Humano","Perú","Guerreros Inti",250,2023,"Helioterapia"],
+"jetpack-cat":["Femenino","Otro","Gibraltar","Overwatch",200,2026,"Ronroneo"],
+"junker-queen":["Femenino","Humano","Australia","Junkers",575,2022,"Grito de mando"],
+"junkrat":["Masculino","Humano","Australia","Junkers",250,2016,"Mina de conmoción"],
+"juno":["Femenino","Humano","Marte",["Overwatch", "Lucheng Interstellar"],225,2024,"Hiperanillo"],
+"kiriko":["Femenino","Humano","Japón","Yokai",250,2022,"Suzu de protección"],
+"lifeweaver":["Masculino","Humano","Tailandia",["El Colectivo", "Vishkar"],250,2023,"Agarre vital"],
+"lucio":["Masculino","Humano","Brasil","Overwatch",225,2016,"Onda sonora"],
+"mauga":["Masculino","Humano","Samoa","Talon",725,2023,"Arrollar"],
+"mei":["Femenino","Humano","China","Overwatch",300,2016,"Muro de hielo"],
+"mercy":["Femenino","Humano","Suiza","Overwatch",225,2016,"Resurrección"],
+"mizuki":["Masculino","Humano","Japón",["Overwatch", "Hashimoto"],250,2026,"Cadena vinculante"],
+"moira":["Femenino","Humano","Irlanda",["Talon", "Blackwatch"],225,2017,"Orbe biótico"],
+"orisa":["Femenino","Ómnico","Nigeria","Overwatch",600,2017,"Fortificación"],
+"pharah":["Femenino","Humano",["Egipto", "Canadá"],["Overwatch", "Helix Security"],225,2016,"Disparo de conmoción"],
+"ramattra":["Masculino","Ómnico","Nepal",["Null Sector", "Shambali"],525,2022,"Vórtice voraz"],
+"reaper":["Masculino","Humano","Estados Unidos",["Talon", "Blackwatch"],300,2016,"Forma espectral"],
+"reinhardt":["Masculino","Humano","Alemania","Overwatch",700,2016,"Campo protector"],
+"roadhog":["Masculino","Humano","Australia","Junkers",750,2016,"Garfio"],
+"shion":["Femenino","Ómnico","Japón",["Hashimoto", "Talon"],250,2026,"Ejecución"],
+"sierra":["Femenino","Humano","Estados Unidos",["Overwatch", "Helix Security"],250,2026,"Dron de anclaje"],
+"sigma":["Masculino","Humano","Países Bajos","Talon",600,2019,"Agarre cinético"],
+"sojourn":["Femenino","Humano","Canadá","Overwatch",225,2022,"Disparo inmovilizador"],
+"soldado-76":["Masculino","Humano","Estados Unidos",["Sin afiliación", "Overwatch"],250,2016,"Campo biótico"],
+"sombra":["Femenino","Humano","México","Talon",225,2016,"Baliza de translocación"],
+"symmetra":["Femenino","Humano","India","Vishkar",275,2016,"Teletransportador"],
+"torbjorn":["Masculino","Humano","Suecia",["Overwatch", "Gremio Ironclad"],300,2016,"Desplegar torreta"],
+"tracer":["Femenino","Humano","Reino Unido","Overwatch",175,2016,"Traslación"],
+"vendetta":["Femenino","Humano","Italia",["Sin afiliación", "Talon"],275,2025,"Corte volador"],
+"venture":["Otro","Humano","Canadá","Wayfinder Society",250,2024,"Enterrarse"],
+"widowmaker":["Femenino","Humano","Francia","Talon",225,2016,"Mina venenosa"],
+"winston":["Masculino","Otro","Luna","Overwatch",625,2016,"Salto potenciado"],
+"wrecking-ball":["Masculino","Otro","Luna","Junkers",725,2018,"Gancho garra"],
+"wuyang":["Masculino","Humano","China","Overwatch",225,2025,"Ola guardiana"],
+"zarya":["Femenino","Humano","Rusia","Overwatch",550,2016,"Barrera proyectada"],
+"zenyatta":["Masculino","Ómnico","Nepal",["Sin afiliación", "Shambali"],250,2016,"Orbe de discordia"]
+};
+/* Adivina el héroe de hoy (mecánica tipo Overwatchdle Classic):
+   cada intento revela género, rol, especie, origen, afiliación,
+   salud y año. Verde coincide, amarillo a medias, rojo no.
+   Salud = vida total 5v5 (tanques con su bonus de cola por roles). */
+function classicOf(h){const d=HERO_CLASSIC[h.id]||[];
+ return{gender:d[0]||"?",species:d[1]||"?",origin:d[2]||"?",affiliation:d[3]||"Sin afiliación",
+  health:d[4]||0,year:d[5]||0,ability:d[6]||""}}
+function normHeroName(s){return String(s||"").toLowerCase().normalize("NFD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"")}
+function resolveHero(text){
+ const n=normHeroName(text);if(!n)return null;
+ return HEROES.find(h=>normHeroName(h.name)===n||normHeroName(h.id)===n)
+  ||(()=>{const m=HEROES.filter(h=>normHeroName(h.name).startsWith(n));
+    return m.length===1?m[0]:null})();
+}
+function classicMatch(guess,target){
+ const g=[].concat(guess),t=[].concat(target);
+ if(g.length===t.length&&g.every(v=>t.includes(v)))return"ok";
+ if(g.some(v=>t.includes(v)))return"partial";
+ return"bad";
+}
+function categoryRowsHtml(c,st,animate=true){
+ const head=["Héroe","Género","Rol","Especie","Origen","Afiliación","Salud","Año"];
+ if(!st.attempts.length)return '<p class="small">Escribe un héroe para empezar: cada casilla saldrá verde si coincide, amarilla si coincide a medias y roja si no.</p>';
+ const tgt=classicOf(c.hero);
+ const rows=st.attempts.map((a,ri)=>{
+  const g=resolveHero(a.text);if(!g)return"";
+  const d=classicOf(g);
+  const cell=(val,match,arrow="")=>`<span class="cat-${match}" style="--d:${ri===st.attempts.length-1?0:0}s">${esc([].concat(val).join(" / "))}${arrow}</span>`;
+  const num=(val,tval)=>cell(val,val===tval?"ok":"bad",val===tval?"":(tval>val?" ↑":" ↓"));
+  return `<div class="cat-row${animate&&ri===st.attempts.length-1?" classic-new":""}">
+   <span class="cat-hero"><img src="assets/heroes/${g.id}.png" alt="${esc(g.name)}"><b>${esc(g.name)}</b></span>
+   ${cell(d.gender,classicMatch(d.gender,tgt.gender))}
+   ${cell(g.role,g.role===c.hero.role?"ok":"bad")}
+   ${cell(d.species,classicMatch(d.species,tgt.species))}
+   ${cell(d.origin,classicMatch(d.origin,tgt.origin))}
+   ${cell(d.affiliation,classicMatch(d.affiliation,tgt.affiliation))}
+   ${num(d.health,tgt.health)}
+   ${num(d.year,tgt.year)}
+  </div>`}).join("");
+ return `<div class="cat-grid"><div class="cat-row cat-head">${head.map(x=>`<span>${x}</span>`).join("")}</div>${rows}</div>`;
+}
+function classicClueHtml(c,st){
+ const fails=st.attempts.filter(a=>!a.ok).length;
+ return fails>=3
+  ?`<div class="hint-row"><span class="bulb">💡</span><span class="hlab">Pista de habilidad</span><span>Una de sus habilidades es «${esc(classicOf(c.hero).ability)}»</span></div>`
+  :`<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">Pista de habilidad</span><span>Se desbloquea al tercer fallo (llevas ${fails})</span></div>`;
+}
+function classicSuggest(inp){
+ const box=document.querySelector("#classic-suggest");if(!box)return;
+ const c=dailyChallenge(),st=getDailyState(c);
+ const guessed=new Set(st.attempts.map(a=>resolveHero(a.text)?.id));
+ const n=normHeroName(inp.value);
+ if(!n){box.innerHTML="";box.style.display="none";return}
+ const list=HEROES.filter(h=>!guessed.has(h.id)&&normHeroName(h.name).includes(n)).slice(0,8);
+ box.innerHTML=list.map(h=>`<button type="button" onclick="pickClassic('${h.id}')">
+  <img src="assets/heroes/${h.id}.png" alt=""><span>${esc(h.name)}</span><small>${esc(h.role)}</small></button>`).join("");
+ box.style.display=list.length?"block":"none";
+}
+function pickClassic(id){
+ const inp=document.querySelector("#daily-answer");if(!inp)return;
+ inp.value=heroById(id)?.name||"";answerDaily();
 }
 
 let dailySlot=0;
@@ -1704,9 +1824,14 @@ function dailyChallenge(slot=dailySlot){
  const day=madridDay(),rnd=seeded(day+"-"+slot,100000);
  const base=daySeed(day)%DAILY_TYPES.length;
  const type=DAILY_TYPES[slot===0?base:(base+3)%DAILY_TYPES.length];
- if(type==="habilidades"||type==="siluetas"||type==="categorias"){
+ if(type==="categorias"){
   const h=HEROES[rnd()%HEROES.length];
-  const titles={habilidades:"¿De quién es esta habilidad?",siluetas:"Adivina la silueta",categorias:"Adivina el héroe por categorías"};
+  return{day,slot,type,title:"Adivina el héroe de hoy",answer:h.name,hero:h,
+   quote:"Escribe un héroe para empezar. Verde coincide, amarillo a medias, rojo no.",hints:[]};
+ }
+ if(type==="habilidades"||type==="siluetas"){
+  const h=HEROES[rnd()%HEROES.length];
+  const titles={habilidades:"¿De quién es esta habilidad?",siluetas:"Adivina la silueta"};
   return{day,slot,type,title:titles[type],answer:h.name,hero:h,quote:titles[type],
    hints:[["Rol","Es "+h.role],["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
     ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
@@ -1803,7 +1928,11 @@ function renderDaily(){
      <div><b>${esc(c.hero.name)}</b><span>${c.hero.ulti?"Ulti: "+esc(c.hero.ulti):"Ulti de "+esc(c.hero.name)}</span></div></div>`
    :c.type==="siluetas"&&c.hero
    ?`<div class="silhouette-answer"><img src="assets/renders/${c.hero.id}.png" alt="${esc(c.hero.name)} a color, cuerpo entero">
-     <div><b>${esc(c.hero.name)}</b></div></div>`:"";
+     <div><b>${esc(c.hero.name)}</b></div></div>`
+   :c.type==="categorias"&&c.hero
+   ?`<div class="ability-answer"><img src="assets/heroes/${c.hero.id}.png" alt="${esc(c.hero.name)}">
+     <div><b>${esc(c.hero.name)}</b><span>${esc(c.hero.role)} · ${classicOf(c.hero).health} de salud · ${classicOf(c.hero).year}</span></div></div>
+     ${res.guesses?.length?categoryRowsHtml(c,{attempts:res.guesses.map(text=>({text}))},false):""}`:"";
   body=`<div class="game-done">${res.ok?"🎉 ¡Reto superado!":"💪 Hoy no ha podido ser"}${abilityAnswer}
    <div style="font-size:17px;font-weight:600" class="mut">${res.ok
      ?"Has ganado "+res.points+" puntos"+(res.packs?" y "+res.packs+" sobre(s) de cartas":"")+"."
@@ -1843,14 +1972,23 @@ function renderDaily(){
      <p class="small">${st.revealing?"¡Correcto! Era <b>"+esc(c.hero.name)+"</b>.":"Silueta negra de cuerpo entero. Cada fallo quita un poco de desenfoque."}</p>`})()
    :c.type==="categorias"?categoryRowsHtml(c,st):"";
   body=`<div class="quote">${esc(c.quote)}</div>${visual}
-   ${c.hints.map((hint,i)=>i<shown
+   ${c.type==="categorias"?classicClueHtml(c,st):c.hints.map((hint,i)=>i<shown
      ?`<div class="hint-row"><span class="bulb">💡</span><span class="hlab">${hint[0]}</span><span>${esc(hint[1])}</span></div>`
      :`<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">${hint[0]}</span><span>Pista bloqueada — falla un intento para verla</span></div>`).join("")}
    <div class="attempts">${[0,1,2,3,4].map(i=>{
      const a=st.attempts[i];
      return `<span class="attempt ${a?(a.ok?"ok":"bad"):""}">${a?esc(a.text):"Intento "+(i+1)}</span>`}).join("")}</div>
    ${st.feedback&&!st.revealing?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
-   ${st.revealing?"":`<div class="answer-row">
+   ${st.revealing?"":c.type==="categorias"
+    ?`<div class="answer-row classic-wrap">
+      <input id="daily-answer" placeholder="Escribe el nombre del héroe…" autocomplete="off"
+       oninput="classicSuggest(this)" onfocus="classicSuggest(this)"
+       onkeydown="if(event.key==='Enter')answerDaily()">
+      <div id="classic-suggest" class="classic-suggest" style="display:none"></div>
+      <button class="btn" onclick="answerDaily()">Enviar</button>
+     </div>
+     <p class="small">Tienes 5 intentos. Al tercer fallo se desbloquea la pista de habilidad. Un nombre que no sea un héroe, o repetido, no gasta intento.</p>`
+    :`<div class="answer-row">
     <input id="daily-answer" list="daily-options" placeholder="${c.type==="mapa"?"Escribe el mapa…":"Escribe el héroe…"}"
      autocomplete="off" onkeydown="if(event.key==='Enter')answerDaily()">
     <datalist id="daily-options">${(c.type==="mapa"?MAPS:HEROES.map(h=>h.name)).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
@@ -1888,6 +2026,10 @@ function finishDaily(c,ok,points,attempts){
  const dayRes=S.game.results[c.day]&&Array.isArray(S.game.results[c.day].games)
   ?S.game.results[c.day]:{games:[null,null],packsAwarded:false};
  dayRes.games[c.slot]={ok,points,attempts,packs:0,answer:c.answer||""};
+ if(c.type==="categorias"){
+  const st=dailyStates[c.day+"-"+c.slot];
+  if(st)dayRes.games[c.slot].guesses=st.attempts.map(a=>a.text);
+ }
  S.game.results[c.day]=dayRes;S.game.points+=points;
  let packs=0;
  if(dayRes.games[0]&&dayRes.games[1]&&!dayRes.packsAwarded){
@@ -1906,8 +2048,15 @@ function finishDaily(c,ok,points,attempts){
 }
 function answerDaily(){
  const c=dailyChallenge();if(dailyResult(c.day,c.slot))return;
- const inp=$("#daily-answer"),text=(inp?.value||"").trim();if(!text)return;
+ const inp=$("#daily-answer");let text=(inp?.value||"").trim();if(!text)return;
  const st=getDailyState(c);
+ if(c.type==="categorias"){
+  const g=resolveHero(text);
+  if(!g){st.feedback={ok:false,text:"⚠️ «"+text+"» no es un héroe. No has gastado intento."};renderDaily();return}
+  if(st.attempts.some(a=>resolveHero(a.text)?.id===g.id)){
+   st.feedback={ok:false,text:"⚠️ Ya has probado con "+g.name+". No has gastado intento."};renderDaily();return}
+  text=g.name;
+ }
  const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
  const ok=norm(text)===norm(c.answer);
  if(st.revealing)return;
@@ -1926,7 +2075,10 @@ function answerDaily(){
  }
  if(ok){finishDaily(c,true,Math.max(60,110-st.attempts.length*10),st.attempts.length);return}
  if(st.attempts.length>=5){finishDaily(c,false,10,5);return}
- st.feedback={ok:false,text:"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos y una pista nueva."};
+ st.feedback={ok:false,text:c.type==="categorias"
+  ?"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos."
+   +(st.attempts.length===3?" Pista de habilidad desbloqueada 💡":"")
+  :"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos y una pista nueva."};
  renderDaily();
 }
 function answerMayor(id){
@@ -2944,7 +3096,7 @@ function memberCard(m,idx,showFlashCountdown=false){
    :matches===1?" · Coincide solo "+(sameServer?"el servidor":"la plataforma")+" contigo"
    :" · No coincide ni servidor ni plataforma contigo";
  }
- return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}${FIRMAS.includes(m.firma)?" has-firma":""}" style="${firmaStyle(m.firma)}" onclick="openPublicProfileByIndex(${idx})"
+ return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}${normFirma(m.firma)?" has-firma":""}" style="${firmaStyle(m.firma)}" onclick="openPublicProfileByIndex(${idx})"
    title="Ver perfil de ${esc(m.name)}${flashMatchTitle}">
   <div class="member-head">${av}
    <div style="flex:1;min-width:0">
@@ -3057,7 +3209,7 @@ function openPublicProfile(m){
  const av=m.avatar?`<img class="member-av big" src="${esc(m.avatar)}" alt="">`
   :`<span class="hex" style="width:76px;height:76px;font-size:34px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
  modal(`<div class="member-profile">
-  <div class="member-head ${FIRMAS.includes(m.firma)?"has-firma":""}" style="${firmaStyle(m.firma)};padding:12px;border-radius:8px">${av}
+  <div class="member-head ${normFirma(m.firma)?"has-firma":""}" style="${firmaStyle(m.firma)};padding:12px;border-radius:8px">${av}
    <div style="flex:1;min-width:0">
     <h2 style="margin:0${m.nameColor?";color:"+esc(m.nameColor):""}">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Administrador</span>':""}</h2>
     <p class="mut" style="margin:6px 0">${rankImg(m.rank)} <b>${esc(m.rank||"Sin rango")}</b>

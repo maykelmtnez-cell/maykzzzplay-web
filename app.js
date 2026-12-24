@@ -1798,9 +1798,12 @@ function categoryRowsHtml(c,st,animate=true){
 }
 function classicClueHtml(c,st){
  const fails=st.attempts.filter(a=>!a.ok).length;
- return fails>=3
-  ?`<div class="hint-row"><span class="bulb">💡</span><span class="hlab">Pista de habilidad</span><span>Una de sus habilidades es «${esc(classicOf(c.hero).ability)}»</span></div>`
-  :`<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">Pista de habilidad</span><span>Se desbloquea al tercer fallo (llevas ${fails})</span></div>`;
+ if(fails<4)return `<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">Pista final</span><span>Se desbloquea al cuarto fallo, para tu último intento (llevas ${fails})</span></div>`;
+ const perks=((HERO_DATA[c.hero.id]||{}).p||[]).flat();
+ const pool=[{lab:"Pista de habilidad",txt:"Una de sus habilidades es «"+classicOf(c.hero).ability+"»"},
+  ...perks.map(p=>({lab:"Pista de perk",txt:"Una de sus perks es «"+p+"»"}))];
+ const clue=pool[seeded(c.day+"-clue-"+c.hero.id,pool.length)()];
+ return `<div class="hint-row"><span class="bulb">💡</span><span class="hlab">${clue.lab}</span><span>${esc(clue.txt)}</span></div>`;
 }
 function classicSuggest(inp){
  const box=document.querySelector("#classic-suggest");if(!box)return;
@@ -1987,7 +1990,7 @@ function renderDaily(){
       <div id="classic-suggest" class="classic-suggest" style="display:none"></div>
       <button class="btn" onclick="answerDaily()">Enviar</button>
      </div>
-     <p class="small">Tienes 5 intentos. Al tercer fallo se desbloquea la pista de habilidad. Un nombre que no sea un héroe, o repetido, no gasta intento.</p>`
+     <p class="small">Tienes 5 intentos. Al cuarto fallo se desbloquea la pista final (una habilidad o una perk) para tu último intento. Un nombre que no sea un héroe, o repetido, no gasta intento.</p>`
     :`<div class="answer-row">
     <input id="daily-answer" list="daily-options" placeholder="${c.type==="mapa"?"Escribe el mapa…":"Escribe el héroe…"}"
      autocomplete="off" onkeydown="if(event.key==='Enter')answerDaily()">
@@ -2077,7 +2080,7 @@ function answerDaily(){
  if(st.attempts.length>=5){finishDaily(c,false,10,5);return}
  st.feedback={ok:false,text:c.type==="categorias"
   ?"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos."
-   +(st.attempts.length===3?" Pista de habilidad desbloqueada 💡":"")
+   +(st.attempts.length===4?" Último intento: pista final desbloqueada 💡":"")
   :"❌ «"+text+"» no es. Te quedan "+(5-st.attempts.length)+" intentos y una pista nueva."};
  renderDaily();
 }

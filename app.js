@@ -1900,11 +1900,8 @@ function dailyChallenge(slot=dailySlot){
  if(type==="mapa"){
   const m=MAPS[rnd()%MAPS.length];
   return{day,slot,type,title:"Adivina el mapa",answer:m,
-   quote:"Un mapa de Overwatch… ¿cuál es?",
-   hints:[["Letras","Su nombre tiene "+m.replace(/[^a-záéíóú]/gi,"").length+" letras"],
-    ["Palabras","Son "+m.split(" ").length+" palabra(s)"],
-    ["Final","Acaba en «"+m.slice(-1)+"»"],
-    ["Imagen",""]]};
+   quote:"Mira bien la foto: empieza con mucho zoom y cada fallo aleja la cámara. ¿Qué mapa es?",
+   hints:[]};
  }
  const h=HEROES[rnd()%HEROES.length];
  return{day,slot,type,title:"Adivina el héroe por pistas",answer:h.name,hero:h,
@@ -1970,6 +1967,8 @@ function renderDaily(){
    :c.type==="siluetas"&&c.hero
    ?`<div class="silhouette-answer"><img src="assets/renders/${c.hero.id}.png" alt="${esc(c.hero.name)} a color, cuerpo entero">
      <div><b>${esc(c.hero.name)}</b></div></div>`
+   :c.type==="mapa"
+   ?`<div class="map-answer"><img src="${MAP_IMAGES[c.answer]||""}" alt="${esc(c.answer)}"><div><b>${esc(c.answer)}</b></div></div>`
    :c.type==="categorias"&&c.hero
    ?`<div class="ability-answer"><img src="assets/heroes/${c.hero.id}.png" alt="${esc(c.hero.name)}">
      <div><b>${esc(c.hero.name)}</b><span>${esc(c.hero.role)} · ${classicOf(c.hero).health} de salud · ${classicOf(c.hero).year}</span></div></div>
@@ -2011,6 +2010,13 @@ function renderDaily(){
       <img class="sil-color" src="assets/renders/${c.hero.id}.png" alt="${st.revealing?esc(c.hero.name)+" a color, cuerpo entero":""}">
       <img class="sil-black" src="assets/silhouettes/${c.hero.id}.png" alt="Silueta negra de cuerpo entero" style="filter:blur(${blur}px)"></div>
      <p class="small">${st.revealing?"¡Correcto! Era <b>"+esc(c.hero.name)+"</b>.":"Silueta negra de cuerpo entero. Cada fallo quita un poco de desenfoque."}</p>`})()
+   :c.type==="mapa"
+   ?(()=>{const lv=Math.min(4,st.attempts.length),zooms=[4.2,3.1,2.3,1.65,1.15];
+     const fr=seeded(c.day+"-mapa-"+c.answer,1000),fx=32+fr()%37,fy=32+fr()%37;
+     const from=lv?zooms[lv-1]:zooms[0];
+     return `<div class="map-zoom-box"><img src="${MAP_IMAGES[c.answer]||""}" alt="Foto de un mapa de Overwatch con zoom"
+      style="--mz-from:${from};--mz-to:${zooms[lv]};transform-origin:${fx}% ${fy}%"></div>
+     <p class="small">${lv>=4?"Último intento: la cámara ya se ha alejado del todo.":"Intento "+(lv+1)+" de 5. Si fallas, la cámara se aleja un poco más."}</p>`})()
    :c.type==="categorias"?categoryRowsHtml(c,st):"";
   body=`<div class="quote">${esc(c.quote)}</div>${visual}
    ${c.type==="categorias"?classicClueHtml(c,st):c.hints.map((hint,i)=>i<shown
@@ -2037,7 +2043,7 @@ function renderDaily(){
     <datalist id="daily-options">${(c.type==="mapa"?MAPS:HEROES.map(h=>h.name)).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
     <button class="btn" onclick="answerDaily()">Probar</button>
    </div>
-   <p class="small">Tienes 5 intentos. Cada fallo desbloquea una pista.</p>`}`;
+   <p class="small">${c.type==="mapa"?"Tienes 5 intentos. Sin pistas de letras: cada fallo aleja la cámara.":"Tienes 5 intentos. Cada fallo desbloquea una pista."}</p>`}`;
  }
  $("#gamebody").innerHTML=`
  <div class="game-stats">
@@ -2140,9 +2146,9 @@ function answerMayor(id){
 }
 
 /* ---------- Cartas ---------- */
-const RARITIES=[["comun","Común",63,"#9fb3c8",5],["rara","Rara",25,"#3fa9f5",10],
- ["epica","Épica",9,"#b98cff",20],["legendaria","Legendaria",2.5,"#ffd23f",40],
- ["arte","Arte completo",0.5,"#ff7ab6",60]];
+const RARITIES=[["comun","Común",65,"#9fb3c8",30],["rara","Rara",26,"#3fa9f5",60],
+ ["epica","Épica",7,"#b98cff",100],["legendaria","Legendaria",1.5,"#ffd23f",200],
+ ["arte","Arte completo",0.5,"#ff7ab6",300]];
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
@@ -2217,7 +2223,7 @@ function renderCollection(){
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
   <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre épica o mejor
-  y todos los héroes con la misma probabilidad: común 63 %, rara 25 %, épica 9 %, legendaria 2,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
+  y todos los héroes con la misma probabilidad: común 65 %, rara 26 %, épica 7 %, legendaria 1,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>

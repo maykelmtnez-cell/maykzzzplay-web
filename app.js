@@ -3891,6 +3891,7 @@ const WELCOME_KEY="maykzzzplay-bienvenida-vista-v1";
 function closeWelcome(){
  try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}
  document.querySelector("#welcomeOverlay")?.remove();
+ showChristmasIfDue();
 }
 function showWelcomeIfFirst(){
  try{if(localStorage.getItem(WELCOME_KEY))return}catch(e){return}
@@ -3918,9 +3919,95 @@ function showWelcomeIfFirst(){
  ov.querySelector(".welcome-btn")?.focus();
 }
 
+/* Tarjeta de Navidad 2026: una sola vez por navegador, hasta el
+   27 de diciembre (ese día ya no se muestra a nadie). La de
+   bienvenida no se toca: si sale, esta espera a que se cierre. */
+const XMAS_KEY="maykzzzplay-navidad-2026-vista";
+function closeChristmas(){
+ try{localStorage.setItem(XMAS_KEY,"1")}catch(e){}
+ document.querySelector("#christmasOverlay")?.remove();
+}
+function showChristmasIfDue(){
+ if(madridDay()>="2026-12-27")return;
+ try{if(localStorage.getItem(XMAS_KEY))return}catch(e){return}
+ if(document.querySelector("#christmasOverlay"))return;
+ if(document.querySelector("#welcomeOverlay"))return;
+ const ov=document.createElement("div");
+ ov.id="christmasOverlay";ov.className="welcome-overlay xmas-overlay";
+ ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
+ ov.setAttribute("aria-label","Feliz Navidad");
+ ov.innerHTML=`<div class="welcome-card xmas-card">
+  <button class="welcome-x" onclick="closeChristmas()" aria-label="Cerrar">✕</button>
+  <div class="xmas-logo-wrap">
+   <img class="welcome-logo" src="assets/logo.png" alt="MaykzzzPlay">
+   <svg class="xmas-hat" viewBox="0 0 100 80" aria-hidden="true">
+    <path d="M14 66 Q20 18 58 8 Q86 2 92 22 Q94 34 82 38 Q60 30 44 44 Q30 56 28 66 Z" fill="#d7263d"/>
+    <circle cx="90" cy="24" r="11" fill="#fff"/>
+    <rect x="8" y="60" width="58" height="15" rx="7.5" fill="#fff" transform="rotate(-7 37 67)"/>
+   </svg>
+  </div>
+  <div class="welcome-kicker">🎄 MaykzzzPlay 🎄</div>
+  <h2 class="welcome-title">¡FELIZ NAVIDAD,<br><span class="welcome-brand">FAMILIA!</span></h2>
+  <p class="welcome-text">Quería daros las gracias de corazón por todo el apoyo que está
+   recibiendo la página y ver cómo crece cada día gracias a vosotros. 🧡</p>
+  <p class="welcome-text" style="margin-top:12px">Esto no lo hago yo solo: <b>la página es vuestra también</b>.
+   En Discord podéis proponer todas las ideas que se os ocurran, y entre todos haremos que esta sea
+   <b>la mejor página de Overwatch</b>. 🛡️🎮</p>
+  <p class="welcome-text" style="margin-top:12px">Os quiero, familia. ¡Nos vemos en directo! 🎅🎁</p>
+  <div class="xmas-btns">
+   <a class="btn xmas-discord" href="https://discord.gg/5c9yYcn3Sb" target="_blank" rel="noopener"
+    onclick="closeChristmas()">${SOC_DC} Entrar al Discord</a>
+   <button class="btn welcome-btn" onclick="closeChristmas()">¡A jugar! 🎮</button>
+  </div>
+ </div>`;
+ ov.addEventListener("click",e=>{if(e.target===ov)closeChristmas()});
+ document.body.appendChild(ov);
+ ov.querySelector(".xmas-discord")?.focus();
+}
+
+/* Tema navideño temporal: no cambia botones ni estructura, solo
+   nieve cayendo, escarcha en los bordes y luces suaves. Se apaga
+   solo el 7 de enero de 2027. */
+function initChristmasTheme(){
+ if(madridDay()>"2027-01-06")return;
+ document.body.classList.add("xmas-theme");
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const cv=document.createElement("canvas");
+ cv.id="snowCanvas";cv.setAttribute("aria-hidden","true");
+ document.body.appendChild(cv);
+ const ctx=cv.getContext("2d");
+ let W,H,flakes=[];
+ function resize(){
+  W=cv.width=innerWidth;H=cv.height=innerHeight;
+  const n=Math.min(140,Math.max(50,Math.floor(W/11)));
+  flakes=Array.from({length:n},()=>({
+   x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*2.6,
+   s:.35+Math.random()*1.05,ph:Math.random()*Math.PI*2,
+   sw:.3+Math.random()*.9,o:.35+Math.random()*.6}));
+ }
+ resize();addEventListener("resize",resize);
+ let last=0;
+ function frame(t){
+  if(t-last>33){
+   last=t;ctx.clearRect(0,0,W,H);
+   for(const f of flakes){
+    f.y+=f.s;f.ph+=.012;f.x+=Math.sin(f.ph)*f.sw*.35;
+    if(f.y>H+6){f.y=-6;f.x=Math.random()*W}
+    if(f.x>W+6)f.x=-6;if(f.x<-6)f.x=W+6;
+    ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,255,${f.o})`;ctx.fill();
+   }
+  }
+  requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+
 /* ---------------- ARRANQUE ---------------- */
 renderChrome();
 showWelcomeIfFirst();
+showChristmasIfDue();
+initChristmasTheme();
 VIEWS.inicio();
 loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
 sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},20000);

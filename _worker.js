@@ -49,7 +49,7 @@ const PROVIDERS = {
     idVar: "TWITCH_CLIENT_ID",
     secretVar: "TWITCH_CLIENT_SECRET",
     authorize: "https://id.twitch.tv/oauth2/authorize",
-    scope: "user:read:email",
+    scope: "user:read:email user:read:subscriptions",
   },
   battlenet: {
     label: "Battle.net",
@@ -213,6 +213,89 @@ function isAdmin(env, user) {
 }
 
 
+/* ---------- Subs de Twitch ---------- */
+const SUB_GRACE_MS = 7 * 86400e3;
+const FIRMAS_OK = ["firma-1","firma-2","firma-3","firma-4","firma-5","firma-6","firma-7"];
+const cleanNameColor = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || "")) ? String(v).toLowerCase() : "";
+const cleanFirma = (v) => FIRMAS_OK.includes(String(v || "")) ? String(v) : "";
+function subMonths(since, now = Date.now()) {
+  if (!since) return 0;
+  return Math.max(1, Math.floor((now - since) / (30 * 86400e3)) + 1);
+}
+function subStateFromRow(row, admin = false, now = Date.now()) {
+  const last = Number(row?.sub_last_seen || 0);
+  const checked = Number(row?.sub_checked_at || 0);
+  const active = !!last && checked <= last + 60000;
+  const graceUntil = last ? last + SUB_GRACE_MS : 0;
+  const inGrace = !active && graceUntil > now;
+  return {
+    active: admin ? true : active,
+    tier: admin ? "admin" : (row?.sub_tier || ""),
+    months: admin ? 12 : subMonths(Number(row?.sub_since || 0), now),
+    graceUntil,
+    inGrace,
+    privileges: admin || active || inGrace,
+    checkedAt: checked,
+  };
+}
+async function checkTwitchSubscription(env, accessToken, userId) {
+  const headers = { authorization: "Bearer " + accessToken, "client-id": env.TWITCH_CLIENT_ID };
+  const channel = String(env.TWITCH_CHANNEL_LOGIN || "maykzzzplay").toLowerCase();
+  const uRes = await fetch("https://api.twitch.tv/helix/users?login=" + encodeURIComponent(channel), { headers });
+  if (!uRes.ok) return null;
+  const broadcaster = (await uRes.json()).data?.[0];
+  if (!broadcaster) return null;
+  const q = new URLSearchParams({ broadcaster_id: String(broadcaster.id), user_id: String(userId) });
+  const sRes = await fetch("https://api.twitch.tv/helix/subscriptions/user?" + q, { headers });
+  if (sRes.status === 404) return { active: false, tier: "" };
+  if (!sRes.ok) return null;
+  const data = (await sRes.json()).data?.[0];
+  return data ? { active: true, tier: String(data.tier || "") } : { active: false, tier: "" };
+}
+async function applySubCheck(env, account, result) {
+  if (!result || !account) return;
+  const db = await getDb(env); if (!db) return;
+  const now = Date.now();
+  const row = await db.prepare("SELECT sub_since, sub_last_seen FROM users WHERE provider=? AND provider_id=?")
+    .bind(account.provider, String(account.id)).first();
+  if (result.active) {
+    const last = Number(row?.sub_last_seen || 0);
+    const since = (!row?.sub_since || (last && now - last > SUB_GRACE_MS)) ? now : Number(row.sub_since);
+    await db.prepare("UPDATE users SET sub_tier=?, sub_since=?, sub_last_seen=?, sub_checked_at=? WHERE provider=? AND provider_id=?")
+      .bind(result.tier || "", since, now, now, account.provider, String(account.id)).run();
+  } else {
+    await db.prepare("UPDATE users SET sub_tier='', sub_checked_at=? WHERE provider=? AND provider_id=?")
+      .bind(now, account.provider, String(account.id)).run();
+  }
+}
+function madridSaturdayKey(now = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid",
+    year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" }).formatToParts(new Date(now));
+  const get = (t) => parts.find((x) => x.type === t)?.value || "";
+  return get("weekday") === "Sat" ? `${get("year")}-${get("month")}-${get("day")}` : "";
+}
+async function subPack(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const admin = isAdmin(env, auth.user);
+  const st = subStateFromRow(auth.row, admin);
+  const saturday = madridSaturdayKey();
+  let claimed = false;
+  if (saturday) {
+    const row = await auth.db.prepare("SELECT saturday FROM sub_pack_claims WHERE provider=? AND provider_id=? AND saturday=?")
+      .bind(auth.account.provider, String(auth.account.id), saturday).first();
+    claimed = !!row;
+  }
+  if (request.method === "GET")
+    return json({ ok: true, sub: st, isSaturday: !!saturday, claimed });
+  if (!st.privileges) return json({ ok: false, error: "no_sub" }, 403);
+  if (!saturday) return json({ ok: false, error: "no_es_sabado" }, 400);
+  if (claimed) return json({ ok: false, error: "ya_reclamado" }, 409);
+  await auth.db.prepare("INSERT INTO sub_pack_claims (provider, provider_id, saturday, claimed_at) VALUES (?,?,?,?)")
+    .bind(auth.account.provider, String(auth.account.id), saturday, Date.now()).run();
+  return json({ ok: true, sub: st, isSaturday: true, claimed: true });
+}
+
 /* ---------- D1: registro de usuarios + presencia ---------- */
 const ONLINE_MS = 2 * 60 * 1000;
 let dbReady = null;
@@ -244,6 +327,12 @@ const PROFILE_COLUMNS = {
   duo_hours: "TEXT NOT NULL DEFAULT '{}'",
   duo_roles: "TEXT NOT NULL DEFAULT '[]'",
   duo_modes: "TEXT NOT NULL DEFAULT '[]'",
+  name_color: "TEXT NOT NULL DEFAULT ''",
+  firma: "TEXT NOT NULL DEFAULT ''",
+  sub_tier: "TEXT NOT NULL DEFAULT ''",
+  sub_since: "INTEGER NOT NULL DEFAULT 0",
+  sub_last_seen: "INTEGER NOT NULL DEFAULT 0",
+  sub_checked_at: "INTEGER NOT NULL DEFAULT 0",
 };
 async function getDb(env) {
   if (!env.DB) return null;
@@ -326,6 +415,7 @@ async function getDb(env) {
         `CREATE TABLE IF NOT EXISTS duo_likes (from_provider TEXT NOT NULL, from_id TEXT NOT NULL, to_provider TEXT NOT NULL, to_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(from_provider,from_id,to_provider,to_id))`,
         `CREATE TABLE IF NOT EXISTS history_log (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, actor TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS perk_votes (provider TEXT NOT NULL, provider_id TEXT NOT NULL, hero TEXT NOT NULL, level TEXT NOT NULL, choice INTEGER NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id,hero,level))`,
+        `CREATE TABLE IF NOT EXISTS sub_pack_claims (provider TEXT NOT NULL, provider_id TEXT NOT NULL, saturday TEXT NOT NULL, claimed_at INTEGER NOT NULL, PRIMARY KEY(provider,provider_id,saturday))`,
         `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
       ]) await env.DB.prepare(q).run();
 const pmInfo = await env.DB.prepare("PRAGMA table_info(private_messages)").all();
@@ -518,7 +608,7 @@ async function mergeAccounts(db, a, b) {
       pick("team"), JSON.stringify(heroes), pick("instagram"),
       pick("twitch_social"), pick("discord"), pick("profile_battletag"),
       max("wins_solo"), max("wins_team"),
-      JSON.stringify([...badgeMap.values()].slice(0, 21)),
+      JSON.stringify([...badgeMap.values()].slice(0, 24)),
       max("flash_until"), max("profile_updated"), max("game_points"),
       max("game_streak"), max("best_streak"), max("cards_owned"),
       max("packs_opened"), pick("platform"), pick("presentation"),
@@ -696,7 +786,7 @@ function cleanHeroes(v) {
 }
 function cleanBadges(v) {
   if (!Array.isArray(v)) return [];
-  return v.slice(0, 21).map((b) => ({
+  return v.slice(0, 24).map((b) => ({
     name: cleanText(b?.name, 40),
     icon: cleanText(b?.icon, 8),
     level: ["Bronce", "Plata", "Oro"].includes(b?.level) ? b.level : "",
@@ -733,7 +823,7 @@ async function syncProfile(env, request) {
        profile_battletag = ?, wins_solo = ?, wins_team = ?, badges = ?,
        flash_until = ?, profile_updated = ?, last_seen = ?,
        game_points = ?, game_streak = ?, best_streak = ?,
-       cards_owned = ?, packs_opened = ?, platform = ?, presentation = ?, duo_hours = ?, duo_roles = ?, duo_modes = ?
+       cards_owned = ?, packs_opened = ?, platform = ?, presentation = ?, duo_hours = ?, duo_roles = ?, duo_modes = ?, name_color = ?, firma = ?
      WHERE provider = ? AND provider_id = ?`)
     .bind(
       cleanText(body?.name, 60) || user.displayName || user.login || "",
@@ -762,6 +852,7 @@ async function syncProfile(env, request) {
       JSON.stringify(cleanHours(body?.hours)),
       JSON.stringify(Array.isArray(body?.duoRoles)?body.duoRoles.filter(r=>ROLES_OK.includes(r)).slice(0,3):[]),
       JSON.stringify(Array.isArray(body?.duoModes)?body.duoModes.map(m=>cleanText(m,20)).filter(Boolean).slice(0,6):[]),
+      cleanNameColor(body?.nameColor), cleanFirma(body?.firma),
       account.provider, String(account.id)).run();
   return json({ ok: true });
 }
@@ -784,6 +875,7 @@ async function members(env) {
             u.flash_until, u.created_at, u.game_points, u.game_streak,
             u.best_streak, u.cards_owned, u.packs_opened, u.platform,
             u.presentation, u.duo_hours, u.duo_roles, u.duo_modes,
+            u.name_color, u.firma, u.sub_tier, u.sub_since, u.sub_last_seen, u.sub_checked_at,
             i.provider AS i_provider, i.login AS i_login,
             i.battletag AS i_battletag, i.avatar AS i_avatar
      FROM users u
@@ -803,6 +895,10 @@ async function members(env) {
     const bnIdent = identities.find((i) => i.i_provider === "battlenet");
     const providers = [...new Set(identities.map((i) => i.i_provider))];
     if (!providers.length) providers.push(r.provider);
+    const memberAdmin = identities.length
+      ? identities.some((i) => identityIsAdmin(env, i.i_provider, i.i_login, i.i_battletag))
+      : isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag });
+    const memberSub = subStateFromRow(r, memberAdmin, now);
     return {
       // Clave opaca para escribirle un privado sin exponer su id de cuenta.
       key: await memberKey(env, r.provider, r.provider_id),
@@ -836,9 +932,10 @@ async function members(env) {
       duoModes: parseJsonArray(r.duo_modes),
       memberSince: r.created_at || 0,
       providers,
-      isAdmin: identities.length
-        ? identities.some((i) => identityIsAdmin(env, i.i_provider, i.i_login, i.i_battletag))
-        : isAdmin(env, { provider: r.provider, login: r.login, battletag: r.battletag }),
+      isAdmin: memberAdmin,
+      nameColor: memberSub.privileges ? cleanNameColor(r.name_color) : "",
+      firma: memberSub.privileges ? cleanFirma(r.firma) : "",
+      subMonths: memberSub.privileges ? memberSub.months : 0,
     };
   }));
   return json({ ok: true, members: list, now });
@@ -1635,6 +1732,11 @@ async function callback(env, request, provider) {
   } catch (e) {
     return errorPage("El proveedor ha rechazado el inicio de sesión. Revisa que la URL de redirección registrada sea exactamente " + redirectUri);
   }
+  const twitchToken = user._accessToken || ""; delete user._accessToken;
+  let subResult = null;
+  if (provider === "twitch" && twitchToken) {
+    try { subResult = await checkTwitchSubscription(env, twitchToken, user.id); } catch { subResult = null; }
+  }
   const link = await readLink(env, request);
   if (link) {
     // Vincular a la cuenta de la sesión actual, sin cambiar de sesión.
@@ -1651,6 +1753,7 @@ async function callback(env, request, provider) {
     let result;
     try { result = await linkIdentity(env, resolved.account, user); }
     catch { result = { error: "db_no_conectada" }; }
+    if (result.ok) { try { await applySubCheck(env, resolved.account, subResult); } catch {} }
     if (!result.ok)
       return redirect(origin + "/?link_error=" + encodeURIComponent(result.error || "error"),
         [setCookie(LINK_COOKIE, "", 0), setCookie(STATE_COOKIE, "", 0)]);
@@ -1659,7 +1762,7 @@ async function callback(env, request, provider) {
       setCookie(STATE_COOKIE, "", 0),
     ]);
   }
-  try { await registerUser(env, user); } catch { /* D1 aún sin conectar */ }
+  try { const acc = await registerUser(env, user); await applySubCheck(env, acc, subResult); } catch { /* D1 aún sin conectar */ }
   const session = await signSession(env, user);
   return redirect(origin + "/?login=ok", [
     setCookie(SESSION_COOKIE, session, SESSION_DAYS * 86400),
@@ -1690,6 +1793,7 @@ async function twitchUser(env, code, redirectUri) {
     provider: "twitch", id: String(data.id), login: data.login,
     displayName: data.display_name || data.login,
     avatar: data.profile_image_url || "", battletag: "",
+    _accessToken: access_token,
   };
 }
 
@@ -1734,7 +1838,17 @@ export default {
       const user = sessionUser ? await resolveUser(env, sessionUser) : null;
       const admin = isAdmin(env, user);
       if (user) user.isAdmin = admin;
-      return Response.json({ user, isAdmin: admin, configured: configured(env) },
+      let sub = { active: false, tier: "", months: 0, graceUntil: 0, inGrace: false, privileges: admin, checkedAt: 0 };
+      if (user) {
+        try {
+          const db = await getDb(env);
+          const row = db ? await db.prepare("SELECT sub_tier, sub_since, sub_last_seen, sub_checked_at FROM users WHERE provider=? AND provider_id=?")
+            .bind(user.account.provider, String(user.account.id)).first() : null;
+          sub = subStateFromRow(row, admin);
+        } catch {}
+        user.sub = sub;
+      }
+      return Response.json({ user, isAdmin: admin, sub, configured: configured(env) },
         { headers: { "cache-control": "no-store" } });
     }
     if (path === "/auth/logout") {
@@ -1771,6 +1885,7 @@ export default {
     if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
     if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);
+    if (path === "/api/sub/pack" && (request.method === "GET" || request.method === "POST")) return subPack(env, request);
     if (path === "/api/perks/votes" && request.method === "GET") return perkVotes(env, request);
     if (path === "/api/perks/vote" && request.method === "POST") return perkVotes(env, request);
     if (path.startsWith("/api/")) return json({ ok: false, error: "no_encontrado" }, 404);

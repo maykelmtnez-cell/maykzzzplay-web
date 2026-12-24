@@ -1131,3 +1131,21 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  .hx-face img{height:180px}.hx-banner img{display:none}
  .hx-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
 }
+
+/* ---------- Subs Twitch: color y firma con degradado ---------- */
+.has-firma{position:relative;overflow:hidden}
+.sub-box{border:1px solid #7a4fd0;background:linear-gradient(120deg,rgba(89,47,160,.22),rgba(14,34,66,.65));
+ padding:14px 16px;margin:12px 0;border-radius:8px}
+.sub-box h3{margin-top:0}
+.sub-swatches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
+.sub-swatch{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+.sub-swatch.on{outline:3px solid #fff;outline-offset:2px}
+.sub-swatches input[type=color]{width:44px;height:34px;border:0;background:none;cursor:pointer;padding:0}
+.sub-firmas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
+.sub-firma{padding:0;border:2px solid #2b5ea8;background:#0c1e3c;cursor:pointer;overflow:hidden}
+.sub-firma img{width:100%;height:44px;object-fit:cover;display:block}
+.sub-firma.on{border-color:#ff8a3d;outline:2px solid #ff8a3d}
+.sub-firma-none{border:2px dashed #2b5ea8;background:#0c1e3c;color:#b9c8dc;cursor:pointer;min-height:48px;font-weight:700}
+.sub-firma-none.on{border-color:#ff8a3d;color:#fff}
+.sub-preview{display:flex;flex-direction:column;gap:2px;padding:16px;border:1px solid #2b5ea8;border-radius:6px;min-height:64px;justify-content:center}
+.sub-preview b{font-size:22px}

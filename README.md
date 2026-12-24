@@ -576,3 +576,8 @@ solo, caché `v=20261223p`.
 ## Héroes privado (23 dic 2026)
 
 Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5 y perks con votación (tabla `perk_votes` en D1, se crea sola). Datos de counters de esports.gg (15-dic-2026) y perks de wiki.counterpick.app; lo marcado «revisar»/«sin verificar» debe comprobarlo Maykzzz antes de abrir la sección al público. Al abrirla: quitar el candado admin de la pestaña, de `VIEWS.heroes` y de `/api/perks/*`.
+
+
+## Ventajas subs de Twitch (24 dic 2026)
+
+OAuth Twitch con scope `user:read:subscriptions`; al entrar/vincular se comprueba la sub al canal `TWITCH_CHANNEL_LOGIN` (defecto maykzzzplay) y se guarda en D1 (sub_tier/sub_since/sub_last_seen/sub_checked_at). Privilegios con margen de 7 días tras la última comprobación positiva; meses estimados desde el primer registro en la web (Twitch no da meses acumulados en ese endpoint). Sobre gratis cada sábado (Europe/Madrid, tabla `sub_pack_claims`), insignias Sub Twitch 1/5/12 meses, color de nombre y firma con degradado (`assets/firmas/firma-1..7.jpg`) en perfil y equipo (capitán sub, `subUntil` en el equipo). Admin cuenta como sub para probar.

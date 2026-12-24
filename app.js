@@ -149,10 +149,79 @@ function closeModal(){$("#modal").classList.remove("on");$("#mbox").className="m
 let modalDownOnBackdrop=false;
 $("#modal").addEventListener("mousedown",e=>{modalDownOnBackdrop=e.target.id==="modal"});
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal"&&modalDownOnBackdrop)closeModal();modalDownOnBackdrop=false});
-let AUTH={user:null,isAdmin:false,configured:{twitch:false,battlenet:false},checked:false};let authLoading=null;
+let AUTH={user:null,isAdmin:false,sub:null,configured:{twitch:false,battlenet:false},checked:false};let authLoading=null;
 /* Perfil público para Miembros: se sincroniza al servidor (D1) al
    guardar el perfil, la tarjeta de dúo, el equipo o el Flash. Solo
    datos públicos; nunca última conexión. */
+
+/* ---------- Subs de Twitch (ventajas) ---------- */
+const FIRMAS=["firma-1","firma-2","firma-3","firma-4","firma-5","firma-6","firma-7"];
+const SUB_COLORS=["#ff7a1a","#ffd23f","#2fd6a3","#3fa9f5","#b98cff","#ff5c8a","#ff4655","#ffffff"];
+function subState(){return AUTH.sub||AUTH.user?.sub||{active:false,months:0,privileges:isAdmin()}}
+function isSubPriv(){return isAdmin()||subState().privileges===true}
+function firmaStyle(firma){
+ if(!FIRMAS.includes(firma))return"";
+ return `background-image:linear-gradient(90deg,rgba(9,18,38,.97) 0%,rgba(9,18,38,.86) 42%,rgba(9,18,38,.25) 78%,rgba(9,18,38,.05) 100%),url('assets/firmas/${firma}.jpg');background-size:cover;background-position:right center;`;
+}
+function subCheckHref(){
+ return AUTH.user?.linked?.twitch?"/auth/twitch":(AUTH.user?"/auth/link/twitch":"/auth/twitch");
+}
+let subPackState={loaded:false,isSaturday:false,claimed:false};
+async function loadSubPackState(){
+ try{const r=await fetch("/api/sub/pack",{credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok)subPackState={loaded:true,isSaturday:!!d.isSaturday,claimed:!!d.claimed};
+ }catch(e){}
+ const box=document.querySelector("#sub-pack-box");
+ if(box)box.innerHTML=subPackHtml();
+}
+function subPackHtml(){
+ if(!isSubPriv())return"";
+ if(subPackState.isSaturday&&!subPackState.claimed)
+  return `<button class="btn green" onclick="claimSubPack()">🎴 ¡Es sábado! Reclamar mi sobre gratis</button>`;
+ if(subPackState.isSaturday&&subPackState.claimed)
+  return `<span class="tag grn">🎴 Sobre de este sábado ya reclamado</span>`;
+ return `<span class="small">🎴 Tu sobre gratis de sub llega cada sábado.</span>`;
+}
+async function claimSubPack(){
+ try{const r=await fetch("/api/sub/pack",{method:"POST",credentials:"same-origin",
+   headers:{"content-type":"application/json"},body:"{}"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){S.packs+=1;subPackState.claimed=true;subPackState.isSaturday=true;
+   notify("🎴 Sobre de sub","Has reclamado tu sobre gratis del sábado. ¡A abrirlo en Colección!");
+   save();const box=document.querySelector("#sub-pack-box");if(box)box.innerHTML=subPackHtml();return}
+  alert(d?.error==="ya_reclamado"?"Ya has reclamado el sobre de este sábado.":
+   d?.error==="no_es_sabado"?"El sobre gratis es solo los sábados.":
+   "No se ha podido reclamar. Comprueba tu suscripción primero.");
+ }catch(e){alert("No se ha podido reclamar el sobre.")}
+}
+function subCustomHtml(kind,draft){
+ if(!isSubPriv())return `<div class="sub-box"><h3>🟣 Ventajas de sub de Twitch</h3>
+  <p class="mut">Color para tu nombre, firma con degradado en tu tarjeta, sobre gratis cada sábado e insignias de sub. <a href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscríbete en Twitch</a> y luego comprueba tu suscripción aquí.</p>
+  <a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a></div>`;
+ const st=subState();
+ return `<div class="sub-box"><h3>🟣 Personalización de sub ${st.active?"· activa ✓":"· en margen de una semana"}</h3>
+  <label>Color del nombre</label>
+  <div class="sub-swatches">${SUB_COLORS.map(c=>`<button type="button" class="sub-swatch ${draft.nameColor===c?"on":""}"
+    style="background:${c}" title="${c}" onclick="setSubDraft('${kind}','nameColor','${c}')"></button>`).join("")}
+   <input type="color" value="${/^#[0-9a-f]{6}$/i.test(draft.nameColor||"")?draft.nameColor:"#ff7a1a"}"
+    onchange="setSubDraft('${kind}','nameColor',this.value)" title="Color a tu gusto">
+   <button type="button" class="btn ghost small-btn" onclick="setSubDraft('${kind}','nameColor','')">Sin color</button></div>
+  <label>Firma de fondo (con degradado)</label>
+  <div class="sub-firmas"><button type="button" class="sub-firma-none ${!draft.firma?"on":""}"
+    onclick="setSubDraft('${kind}','firma','')">Sin firma</button>
+   ${FIRMAS.map(f=>`<button type="button" class="sub-firma ${draft.firma===f?"on":""}"
+    onclick="setSubDraft('${kind}','firma','${f}')" title="${f}"><img src="assets/firmas/${f}.jpg" alt="${f}"></button>`).join("")}</div>
+  <div class="sub-preview" style="${firmaStyle(draft.firma)}"><b style="color:${draft.nameColor||"#fff"}">${kind==="team"?"Nombre del equipo":esc(S.profile?.name||"Tu nombre")}</b>
+   <span class="small">Así se verá, con la firma apareciendo hacia la derecha.</span></div>
+ </div>`;
+}
+function setSubDraft(kind,key,value){
+ const d=kind==="team"?teamSubDraft:profileDraft;if(!d)return;
+ d[key]=value;
+ const box=document.querySelector(kind==="team"?"#team-sub-box":"#profile-sub-box");
+ if(box)box.innerHTML=subCustomHtml(kind,d);
+}
 let profileSyncTimer=null,profileSyncHash="";
 function publicProfilePayload(){
  const p=S.profile;if(!p||!AUTH.user)return null;
@@ -166,6 +235,7 @@ function publicProfilePayload(){
   bestStreak:S.game.bestStreak||0,cardsOwned:Object.keys(S.collection).length,
   packsOpened:S.opened||0,platform:p.platform||S.duo.platform||"",hours:S.duo.hours||{},duoRoles:S.duo.roles||[],duoModes:S.duo.modes||[],
   presentation:S.duo.presentation||"",
+  nameColor:isSubPriv()?(p.nameColor||""):"",firma:isSubPriv()?(p.firma||""):"",
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};
 }
 async function syncPublicProfile(force){
@@ -642,10 +712,11 @@ function teamCard(t){
   </div>`};
  const slots=[0,1,2,3,4].map(slotHtml).join("")+
   `<div class="subsrow">${slotHtml(5)}${slotHtml(6)}</div>`;
- return `<details class="card team" style="margin-bottom:12px">
+ const teamSubOk=(t.subUntil||0)>Date.now()&&FIRMAS.includes(t.firma);
+ return `<details class="card team ${teamSubOk?"has-firma":""}" style="margin-bottom:12px;${teamSubOk?firmaStyle(t.firma):""}">
   <summary><div class="teammini">${emblemHtml(t,38)}
    <div style="flex:1;min-width:0">
-    <div class="team-name">[${esc(t.tag||"—")}] ${esc(t.name)}
+    <div class="team-name" ${teamSubOk&&t.nameColor?`style="color:${esc(t.nameColor)}"`:""}>[${esc(t.tag||"—")}] ${esc(t.name)}
      <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220;vertical-align:3px">${esc(t.server)}</span>
      ${mine?'<span class="tag org">Tu equipo</span>':""}</div>
     <div class="team-desc">${esc(t.desc||"Sin descripción")}</div>
@@ -678,7 +749,7 @@ function sendJoinRequest(id,slot){
  notify("Solicitud enviada a "+t.name,"El capitán la verá en Mi equipo y te llegará el resultado como aviso.");
  save();closeModal();VIEWS.equipos();
 }
-let teamImgDraft=null;
+let teamImgDraft=null;let teamSubDraft={nameColor:"",firma:""};
 function isTeamCaptain(t){return !!t&&!!S.profile&&t.captain===S.profile.name}
 function captainOnly(t){
  if(isTeamCaptain(t)||isAdmin())return true;
@@ -698,12 +769,14 @@ function editTeam(id){
    <div class="row"><button class="btn" onclick="closeModal();go('miequipo')">Ir a Mi equipo</button>
    <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);return}
  teamImgDraft=t?{img:t.img||"",scale:t.imgScale||1,x:t.imgX||0,y:t.imgY||0}:{img:"",scale:1,x:0,y:0};
+ teamSubDraft={nameColor:t?.nameColor||"",firma:t?.firma||""};
  modal(`<h2>${t?"Editar mi equipo":"Crear equipo"}</h2>
  <label>Nombre</label><input id="tm-name" value="${esc(t?.name||"")}" placeholder="Nombre del equipo">
  <div class="grid2"><div><label>Siglas</label><input id="tm-tag" maxlength="5" value="${esc(t?.tag||"")}" placeholder="ABC"></div>
  <div><label>Servidor</label><select id="tm-server">${SERVERS.map(s=>`<option ${s===(t?.server||S.profile.server)?"selected":""}>${s}</option>`).join("")}</select></div></div>
  <label>Descripción</label><textarea id="tm-desc" placeholder="Qué buscáis, horarios, nivel…">${esc(t?.desc||"")}</textarea>
  ${t?"":`<label>Tu rol en el equipo</label><select id="tm-slot">${["Tanque","DPS 1","DPS 2","Support 1","Support 2"].map((r,i)=>`<option value="${i}" ${["Tanque","DPS","Support"].indexOf(S.profile.role)===i||(S.profile.role==="Support"&&i===3)?"selected":""}>${r}</option>`).join("")}</select>`}
+ <div id="team-sub-box">${subCustomHtml("team",teamSubDraft)}</div>
  <label>Imagen del equipo (opcional)</label>
  <input type="file" accept="image/*" onchange="loadTeamImg(event)">
  <div id="tm-imgbox" style="margin-top:10px"></div>
@@ -742,6 +815,8 @@ function saveTeam(id){
  const name=$("#tm-name").value.trim();if(!name){alert("Pon un nombre al equipo");return}
  const data={name,tag:$("#tm-tag").value.trim().toUpperCase(),desc:$("#tm-desc").value.trim(),
    server:$("#tm-server").value,img:teamImgDraft.img,imgScale:teamImgDraft.scale,imgX:teamImgDraft.x,imgY:teamImgDraft.y};
+ if(isSubPriv()){data.nameColor=teamSubDraft.nameColor||"";data.firma=teamSubDraft.firma||"";
+  data.subUntil=Math.max(Date.now()+8*86400e3,subState().graceUntil||0)}
  if(id){Object.assign(S.teams.find(t=>t.id===id),data)}
  else{const members=[null,null,null,null,null,null,null];
   members[+$("#tm-slot").value]={name:S.profile.name,rank:S.profile.rank};
@@ -1142,7 +1217,7 @@ let profileDraft=null;
 function openProfile(){
  if(!S.profile&&!AUTH.user){openLogin();return}
  const p=S.profile||{name:"",rank:"Sin rango",role:"DPS",heroes:[],battletag:"",server:"Europa",instagram:"",twitch:"",discord:""};
- profileDraft={rank:p.rank,heroes:[...(p.heroes||[])]};
+ profileDraft={rank:p.rank,heroes:[...(p.heroes||[])],nameColor:p.nameColor||"",firma:p.firma||""};
  const bt=p.battletag&&p.battletag.includes("#")
    ?`https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(p.battletag.replace("#","-"))}/`:null;
  const linkedTw=AUTH.user?.linked?.twitch||null;
@@ -1167,6 +1242,13 @@ function openProfile(){
    Victorias: ${S.wins.solo} individuales · ${S.wins.team} con equipo · Puntos: ${S.game.points} · Racha: ${S.game.streak} 🔥
    ${bt?`<br>BattleTag: <a href="${bt}" target="_blank" rel="noopener">${esc(p.battletag)}</a>
      <span class="small">(las estadísticas solo se ven si tu perfil de carrera está en público: Opciones &gt; Social &gt; Perfil de carrera)</span>`:""}</p>`:""}
+ <div class="card" style="margin:12px 0"><h3 style="margin-top:0">🟣 Suscripción de Twitch</h3>
+ <p class="mut">${isSubPriv()
+   ?`Tienes las ventajas de sub activas${subState().months?` · ${subState().months} mes(es) estimado(s) en la web`:""}: color y firma en tu tarjeta, sobre gratis cada sábado e insignias de 1, 5 y 12 meses.`
+   :"Suscríbete a Maykzzz en Twitch y desbloquea color y firma en tu tarjeta, sobre gratis cada sábado e insignias de sub."}</p>
+ <div class="row"><a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a>
+ <span id="sub-pack-box">${subPackHtml()}</span></div></div>
+ <div id="profile-sub-box">${subCustomHtml("profile",profileDraft)}</div>
  <label>Nombre</label><input id="pf-name" value="${esc(p.name)}" placeholder="Tu nombre en la comunidad">
  <label>BattleTag</label><input id="pf-bt" value="${esc(p.battletag)}" placeholder="Nombre#1234">
  <label>Rango</label><div class="rankpick" id="pf-ranks">
@@ -1198,6 +1280,10 @@ function openProfile(){
  ${(AUTH.user||S.profile)?'<button class="btn red" onclick="logoutAuth()">Cerrar sesión</button>':""}
  <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
 }
+function openProfileSubPack(){if(AUTH.user)loadSubPackState()}
+// se llama al abrir Mi perfil para saber si hoy toca sobre
+const _openProfileBase=openProfile;
+openProfile=function(){_openProfileBase();openProfileSubPack()};
 function pickRank(r){profileDraft.rank=r;
  document.querySelectorAll("#pf-ranks button").forEach(b=>b.classList.toggle("on",b.textContent.trim()===r))}
 function toggleHero(name){
@@ -1210,7 +1296,8 @@ function saveProfile(){
  const old=S.profile?.name;
  S.profile={...(S.profile||{}),name,battletag:$("#pf-bt").value.trim(),rank:profileDraft.rank,role:$("#pf-role").value,
   server:$("#pf-server").value,platform:$("#pf-platform").value,heroes:profileDraft.heroes,
-  instagram:$("#pf-ig").value.trim(),twitch:$("#pf-tw").value.trim(),discord:$("#pf-dc").value.trim()};
+  instagram:$("#pf-ig").value.trim(),twitch:$("#pf-tw").value.trim(),discord:$("#pf-dc").value.trim(),
+  nameColor:profileDraft.nameColor||"",firma:profileDraft.firma||""};
  delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;
  S.duo.platform=S.profile.platform;
  if(old&&old!==name)S.teams.forEach(t=>{if(t.captain===old)t.captain=name;
@@ -2162,7 +2249,8 @@ function badges(){
   ["🃏","Colección",cards,[10,25,55],"cartas distintas"],
   ["🏆","Torneos",S.stats.tournaments,[1,3,5],"torneos en los que te has apuntado"],
   ["⚔️","Victorias",S.wins.solo+S.wins.team,[5,100,250],"victorias registradas"],
-  ["💬","Comunidad",S.chat.length+S.messages.filter(m=>m.from===S.profile?.name).length+S.stats.community,[5,150,400],"mensajes en chat y privados"]];
+  ["💬","Comunidad",S.chat.length+S.messages.filter(m=>m.from===S.profile?.name).length+S.stats.community,[5,150,400],"mensajes en chat y privados"],
+  ["🟣","Sub Twitch",subState().months||0,[1,5,12],"meses suscrito a Maykzzz en Twitch (estimado en la web)"]];
  const levels=["Bronce","Plata","Oro"],out=[];
  fams.forEach(([icon,name,value,goals,desc])=>goals.forEach((goal,i)=>
   out.push({icon,name:name+" "+goal,level:levels[i],value,goal,desc:goal+" "+desc,got:value>=goal})));
@@ -2856,11 +2944,11 @@ function memberCard(m,idx,showFlashCountdown=false){
    :matches===1?" · Coincide solo "+(sameServer?"el servidor":"la plataforma")+" contigo"
    :" · No coincide ni servidor ni plataforma contigo";
  }
- return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}" onclick="openPublicProfileByIndex(${idx})"
+ return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}${FIRMAS.includes(m.firma)?" has-firma":""}" style="${firmaStyle(m.firma)}" onclick="openPublicProfileByIndex(${idx})"
    title="Ver perfil de ${esc(m.name)}${flashMatchTitle}">
   <div class="member-head">${av}
    <div style="flex:1;min-width:0">
-    <div class="member-name">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Admin</span>':""}</div>
+    <div class="member-name" ${m.nameColor?`style="color:${esc(m.nameColor)}"`:""}>${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Admin</span>':""}</div>
     <div class="small">${rankImg(m.rank)} ${esc(m.rank||"Sin rango")}</div>
    </div>
   </div>
@@ -2969,9 +3057,9 @@ function openPublicProfile(m){
  const av=m.avatar?`<img class="member-av big" src="${esc(m.avatar)}" alt="">`
   :`<span class="hex" style="width:76px;height:76px;font-size:34px">${esc((m.name||"?").trim()[0]?.toUpperCase()||"👤")}</span>`;
  modal(`<div class="member-profile">
-  <div class="member-head">${av}
+  <div class="member-head ${FIRMAS.includes(m.firma)?"has-firma":""}" style="${firmaStyle(m.firma)};padding:12px;border-radius:8px">${av}
    <div style="flex:1;min-width:0">
-    <h2 style="margin:0">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Administrador</span>':""}</h2>
+    <h2 style="margin:0${m.nameColor?";color:"+esc(m.nameColor):""}">${esc(m.name)}${m.isAdmin?' <span class="tag gold">👑 Administrador</span>':""}</h2>
     <p class="mut" style="margin:6px 0">${rankImg(m.rank)} <b>${esc(m.rank||"Sin rango")}</b>
      ${m.role?" · "+esc(m.role):""}${m.server?" · "+esc(m.server):""}</p>
     <p class="small" style="margin:0">${m.team?"🛡️ Equipo: <b>"+esc(m.team)+"</b>":"Sin equipo"}
@@ -2999,7 +3087,7 @@ function openPublicProfile(m){
   ${(m.providers||[]).length?`<p class="small" style="margin-top:10px">Cuentas vinculadas:
    ${(m.providers||[]).includes("twitch")?`<span class="tag pur">${SOC_TW} Twitch</span>`:""}
    ${(m.providers||[]).includes("battlenet")?'<span class="tag blue">🔵 Battle.net</span>':""}</p>`:""}
-  <h3>🏅 Insignias conseguidas (${gotBadges.length}/21)</h3>
+  <h3>🏅 Insignias conseguidas (${gotBadges.length}/24)</h3>
   ${gotBadges.length?`<div class="ach" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
    ${gotBadges.map(b=>`<div class="got"><div class="ic">${esc(b.icon||"🏅")}</div>
     ${b.level?`<div class="lvl lvl-${esc(String(b.level).toLowerCase())}">${esc(b.level)}</div>`:""}

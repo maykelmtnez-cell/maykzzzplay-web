@@ -240,7 +240,7 @@ function subCustomHtml(kind,draft){
   <label>Firma de fondo <button type="button" class="firma-more" onclick="openFirmaPicker('${kind}')">(más...)</button></label>
   <div class="sub-firmas"><button type="button" class="sub-firma-none ${!draft.firma?"on":""}"
     onclick="setSubDraft('${kind}','firma','')">Sin firma</button>
-   ${[...FIRMAS_BASE,...(normFirma(draft.firma)&&!FIRMAS_BASE.includes(normFirma(draft.firma))?[normFirma(draft.firma)]:[])].map(f=>`<button type="button" class="sub-firma ${normFirma(draft.firma)===f?"on":""}"
+   ${(()=>{const sel=normFirma(draft.firma);return sel&&!FIRMAS_BASE.includes(sel)?[...FIRMAS_BASE.slice(0,4),sel]:FIRMAS_BASE})().map(f=>`<button type="button" class="sub-firma ${normFirma(draft.firma)===f?"on":""}"
     onclick="setSubDraft('${kind}','firma','${f}')" title="${FIRMA_NAMES[f]}"><span class="sub-firma-art" style="${firmaStyle(f)}"></span><span class="sub-firma-name">${FIRMA_NAMES[f]}</span></button>`).join("")}</div>
   <div class="sub-preview" style="${firmaStyle(draft.firma)}"><b style="color:${draft.nameColor||"#fff"}">${kind==="team"?"Nombre del equipo":esc(S.profile?.name||"Tu nombre")}</b>
    <span class="small">Así se verá, con la firma apareciendo hacia la derecha.</span></div>

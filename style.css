@@ -1183,6 +1183,6 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 
 .firma-more{background:none;border:0;padding:0;font:inherit;color:#ff8a3d;text-decoration:underline;cursor:pointer;font-weight:700}
 .firma-more:hover{color:#ffa53d}
-.firma-modal{z-index:120}
+.firma-modal{z-index:300}
 .firma-mbox{max-width:860px;width:min(94vw,860px)}
 .firma-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));max-height:62vh;overflow-y:auto;padding-right:2px}

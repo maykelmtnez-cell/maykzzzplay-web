@@ -669,7 +669,7 @@ async function presenceStatus(env, request) {
 /* ---------- Miembros: perfil público en D1 ---------- */
 const RANKS_OK = ["Sin rango", "Bronce", "Plata", "Oro", "Platino", "Diamante",
   "Esmeralda", "Maestro", "Gran Maestro", "Campeón", "Top 500"];
-const ROLES_OK = ["Tanque", "DPS", "Support"];
+const ROLES_OK = ["Tanque", "DPS", "Support", "Flex"];
 const SERVERS_OK = ["Europa", "América", "Asia"];
 const normServer = (s) => ["Latinoamérica","Norteamérica"].includes(s) ? "América" : (SERVERS_OK.includes(s) ? s : "");
 function cleanText(v, max) {

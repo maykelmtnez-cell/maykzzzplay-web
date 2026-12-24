@@ -1173,7 +1173,7 @@ function openProfile(){
   ${RANKS.map(r=>`<button class="${r===p.rank?"on":""}" onclick="pickRank('${r}')">${RANKIMG[r]?`<img src="assets/rangos/${RANKIMG[r]}.png" alt="">`:"<span style='font-size:20px'>—</span>"}${r}</button>`).join("")}
  </div>
  <div class="grid2"><div><label>Rol principal</label>
-  <select id="pf-role">${["Tanque","DPS","Support"].map(r=>`<option ${r===p.role?"selected":""}>${r}</option>`).join("")}</select></div>
+  <select id="pf-role">${["Tanque","DPS","Support","Flex"].map(r=>`<option ${r===p.role?"selected":""}>${r}</option>`).join("")}</select></div>
  ><div><label>Servidor</label>
   <select id="pf-server">${SERVERS.map(s=>`<option ${s===p.server?"selected":""}>${s}</option>`).join("")}</select></div>
  <div><label>Plataforma</label>
@@ -1858,9 +1858,9 @@ function answerMayor(id){
 }
 
 /* ---------- Cartas ---------- */
-const RARITIES=[["comun","Común",55,"#9fb3c8",5],["rara","Rara",27,"#3fa9f5",10],
- ["epica","Épica",12,"#b98cff",20],["legendaria","Legendaria",5,"#ffd23f",40],
- ["arte","Arte completo",1,"#ff7ab6",60]];
+const RARITIES=[["comun","Común",63,"#9fb3c8",5],["rara","Rara",25,"#3fa9f5",10],
+ ["epica","Épica",9,"#b98cff",20],["legendaria","Legendaria",2.5,"#ffd23f",40],
+ ["arte","Arte completo",0.5,"#ff7ab6",60]];
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
@@ -1934,8 +1934,8 @@ function renderCollection(){
   <div class="pack-title" style="font-size:40px">${S.packs} sobre(s)</div>
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
-  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre la mejor
-  y todos los héroes con la misma probabilidad. Las duplicadas dan créditos para crear la carta que te falte.</p>
+  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre épica o mejor
+  y todos los héroes con la misma probabilidad: común 63 %, rara 25 %, épica 9 %, legendaria 2,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>
@@ -2506,7 +2506,7 @@ function renderDuoSearch(){
  $("#duobody").innerHTML=`
  <div class="duo-filters">
   <label>Modo<select id="duo-mode">${["5v5","6v6","3v3","1v1"].map(m=>`<option ${m===d.mode?"selected":""}>${m}</option>`).join("")}</select></label>
-  <label>Juegas de<select id="duo-myrole">${["Tanque","DPS","Support"].map(m=>`<option ${m===(d.myRole||S.profile?.role)?"selected":""}>${m}</option>`).join("")}</select></label>
+  <label>Juegas de<select id="duo-myrole">${["Tanque","DPS","Support","Flex"].map(m=>`<option ${m===(d.myRole||S.profile?.role)?"selected":""}>${m}</option>`).join("")}</select></label>
   <label>Buscas (máx. 2)<span class="duo-chiprow" style="margin-top:6px">${["Me da igual","Tanque","DPS","Support"].map(m=>`<button type="button" class="duo-chip ${(d.wantRoles||[]).includes(m)?"on":""}" onclick="toggleWantRole('${m}',true)">${(d.wantRoles||[]).includes(m)?"✓ ":""}${m}</button>`).join("")}</span></label>
  </div>
  ${duoCardMe()}
@@ -2525,7 +2525,7 @@ async function startDuoSearch(){
  const seen=S.duo.seen||{};
  duoDeck=duoSortDeck((membersData||[])
   .filter(m=>m.key&&m.name.toLowerCase()!==me&&!seen[m.key])
-  .filter(m=>(S.duo.wantRoles||[]).includes("Me da igual")||(S.duo.wantRoles||[]).includes(m.role)||(m.duoRoles||[]).some(r=>(S.duo.wantRoles||[]).includes(r))));
+  .filter(m=>(S.duo.wantRoles||[]).includes("Me da igual")||m.role==="Flex"||(S.duo.wantRoles||[]).includes(m.role)||(m.duoRoles||[]).some(r=>(S.duo.wantRoles||[]).includes(r))));
  duoDeckIdx=0;duoSearching=true;renderDuoDeck();
 }
 async function duoLike(key,name){
@@ -2694,7 +2694,7 @@ function renderDuoSettings(keep){
  <h4>Roles que juegas</h4>
  <div class="duo-chiprow">${["Tanque","DPS","Support"].map(r=>duoChip("roles",r,r.toUpperCase(),roleCls[r])).join("")}</div>
  <label>Rol principal en tu tarjeta</label>
- <select id="ds-mainrole">${["Tanque","DPS","Support"].map(r=>`<option ${r===d.myRole?"selected":""}>${r}</option>`).join("")}</select>
+ <select id="ds-mainrole">${["Tanque","DPS","Support","Flex"].map(r=>`<option ${r===d.myRole?"selected":""}>${r}</option>`).join("")}</select>
  <h4>Modos que juegas</h4>
  <div class="duo-chiprow">${["5v5","6v6","3v3","1v1","Rápida","Competitiva"].map(m=>duoChip("modes",m,m.toUpperCase())).join("")}</div>
  <h4>Rol que buscas</h4>
@@ -2813,7 +2813,7 @@ VIEWS.miembros=function(){
    oninput="membersQ=this.value;renderMembersList()">
   <select id="mb-role" style="max-width:220px" onchange="membersRole=this.value;renderMembersList()">
    <option value="">Todos los roles</option>
-   ${["Tanque","DPS","Support"].map(r=>`<option ${r===membersRole?"selected":""}>${r}</option>`).join("")}
+   ${["Tanque","DPS","Support","Flex"].map(r=>`<option ${r===membersRole?"selected":""}>${r}</option>`).join("")}
   </select>
  </div><div id="friendsBody"></div><div id="membersBody"><div class="card"><p class="mut">Cargando miembros…</p></div></div>`;
  loadMembers(!!membersData);loadFriends();

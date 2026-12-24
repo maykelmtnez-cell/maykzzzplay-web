@@ -1201,7 +1201,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .xmas-card{background:linear-gradient(165deg,#123a2a 0%,#0d2242 55%,#3a1220 130%)}
 .xmas-logo-wrap{position:relative;width:112px;margin:6px auto 0}
 .xmas-logo-wrap .welcome-logo{margin:0}
-.xmas-hat{position:absolute;width:78px;left:-24px;top:-30px;transform:rotate(-16deg);
+.xmas-hat{position:absolute;width:70px;left:-43px;top:-38px;transform:rotate(-24deg);
  filter:drop-shadow(0 4px 8px rgba(0,0,0,.45));pointer-events:none}
 .xmas-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
 .xmas-btns .welcome-btn{margin-top:0}
@@ -1209,7 +1209,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  font-size:19px;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:800}
 .xmas-discord:hover{background:#4752c4}
 .xmas-discord .soc-ic{width:24px;height:24px}
-@media(max-width:560px){.xmas-logo-wrap{width:88px}.xmas-hat{width:62px;left:-19px;top:-24px}}
+@media(max-width:560px){.xmas-logo-wrap{width:88px}.xmas-hat{width:55px;left:-34px;top:-30px}}
 
 /* ---- Tema navideño temporal (misma página, toque invernal) ---- */
 #snowCanvas{position:fixed;inset:0;z-index:350;pointer-events:none}
@@ -1242,5 +1242,8 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 @media(prefers-reduced-motion:reduce){.xmas-card::before{animation:none}}
 
 .hero-logo-wrap{position:relative;display:inline-block;flex:none}
-.hero-hat{position:absolute;width:62%;left:-16%;top:-20%;transform:rotate(-16deg);
+.hero-hat{position:absolute;width:62%;left:-38%;top:-34%;transform:rotate(-24deg);
  filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));pointer-events:none;z-index:2}
+
+.xmas-logo{width:150px;height:150px;border-radius:0;object-fit:contain}
+@media(max-width:560px){.xmas-logo{width:120px;height:120px}}

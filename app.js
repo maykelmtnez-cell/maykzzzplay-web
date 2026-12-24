@@ -2140,9 +2140,9 @@ function answerMayor(id){
 }
 
 /* ---------- Cartas ---------- */
-const RARITIES=[["comun","Común",63,"#9fb3c8",5],["rara","Rara",25,"#3fa9f5",10],
- ["epica","Épica",9,"#b98cff",20],["legendaria","Legendaria",2.5,"#ffd23f",40],
- ["arte","Arte completo",0.5,"#ff7ab6",60]];
+const RARITIES=[["comun","Común",65,"#9fb3c8",30],["rara","Rara",26,"#3fa9f5",60],
+ ["epica","Épica",7,"#b98cff",100],["legendaria","Legendaria",1.5,"#ffd23f",200],
+ ["arte","Arte completo",0.5,"#ff7ab6",300]];
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
@@ -2217,7 +2217,7 @@ function renderCollection(){
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
   <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre épica o mejor
-  y todos los héroes con la misma probabilidad: común 63 %, rara 25 %, épica 9 %, legendaria 2,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
+  y todos los héroes con la misma probabilidad: común 65 %, rara 26 %, épica 7 %, legendaria 1,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>

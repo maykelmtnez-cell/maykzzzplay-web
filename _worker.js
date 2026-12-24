@@ -215,7 +215,7 @@ function isAdmin(env, user) {
 
 /* ---------- Subs de Twitch ---------- */
 const SUB_GRACE_MS = 7 * 86400e3;
-const FIRMAS_OK = ["firma-1","firma-2","firma-3","firma-4","firma-5","firma-6","firma-7"];
+const FIRMAS_OK = ["firma-1","firma-2","firma-3","firma-4","firma-5","firma-6","firma-7","firma-8","firma-9","firma-10","firma-11","firma-12","firma-13","firma-14","firma-15","firma-16","firma-17","firma-18","firma-19","firma-20","firma-21","firma-22"];
 const cleanNameColor = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || "")) ? String(v).toLowerCase() : "";
 const cleanFirma = (v) => FIRMAS_OK.includes(String(v || "")) ? String(v) : "";
 function subMonths(since, now = Date.now()) {

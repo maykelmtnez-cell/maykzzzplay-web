@@ -581,3 +581,22 @@ Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas 
 ## Ventajas subs de Twitch (24 dic 2026)
 
 OAuth Twitch con scope `user:read:subscriptions`; al entrar/vincular se comprueba la sub al canal `TWITCH_CHANNEL_LOGIN` (defecto maykzzzplay) y se guarda en D1 (sub_tier/sub_since/sub_last_seen/sub_checked_at). Privilegios con margen de 7 días tras la última comprobación positiva; meses estimados desde el primer registro en la web (Twitch no da meses acumulados en ese endpoint). Sobre gratis cada sábado (Europe/Madrid, tabla `sub_pack_claims`), insignias Sub Twitch 1/5/12 meses, color de nombre y firma con degradado (`assets/firmas/firma-1..7.jpg`) en perfil y equipo (capitán sub, `subUntil` en el equipo). Admin cuenta como sub para probar.
+
+## Adivina el héroe de hoy + firmas SVG (24 dic 2026)
+
+El juego diario de categorías se rehace estilo Overwatchdle Classic:
+escribir un héroe (autocompletado con retratos, inválido o repetido no
+gasta intento) revela foto, género, rol, especie, origen, afiliación,
+salud y año en verde/amarillo (parcial)/rojo, con flechas ↑↓ en salud
+y año. Pista con el nombre de una habilidad al tercer fallo, máximo 5
+intentos y revelación con foto al perder. Salud = vida total 5v5
+(tanques con bonus de cola por roles); datos verificados en
+`heroes-classic-data.json` (fuente de trabajo, no hace falta subirlo).
+
+Las firmas de sub ya no usan `assets/firmas/*.jpg` (la carpeta no
+llegó a GitHub y daba 404): son 5 diseños SVG incrustados en `app.js`
+(Anillo turquesa, Chevrones de rango, Garras de Talon, Caja legendaria,
+Alas de valkiria). Los ids antiguos firma-6/firma-7 se mapean a
+firma-2/firma-5. Subir `app.js`, `style.css`, `index.html` y
+`README.md` sustituyendo; caché `v=20261224d`. Sustituye a
+`maykzzzplay-subs.zip` y anteriores.

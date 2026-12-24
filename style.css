@@ -1240,3 +1240,7 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .xmas-card>*{position:relative;z-index:1}
 .xmas-card .welcome-x{z-index:2}
 @media(prefers-reduced-motion:reduce){.xmas-card::before{animation:none}}
+
+.hero-logo-wrap{position:relative;display:inline-block;flex:none}
+.hero-hat{position:absolute;width:62%;left:-16%;top:-20%;transform:rotate(-16deg);
+ filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));pointer-events:none;z-index:2}

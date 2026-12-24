@@ -504,7 +504,7 @@ function renderChrome(){
   <div class="hero-top">
    <button type="button" class="brandrow brandbtn" onclick="go(isAdmin()?'panel':'inicio')"
     title="${isAdmin()?"Panel de administrador":"Ir a Inicio"}">
-    <img class="hero-logo" src="assets/logo.png" alt="MaykzzzPlay">
+    <span class="hero-logo-wrap"><img class="hero-logo" src="assets/logo.png" alt="MaykzzzPlay">${madridDay()<="2027-01-06"?`<svg class="hero-hat" viewBox="0 0 100 80" aria-hidden="true"><path d="M14 66 Q20 18 58 8 Q86 2 92 22 Q94 34 82 38 Q60 30 44 44 Q30 56 28 66 Z" fill="#d7263d"/><circle cx="90" cy="24" r="11" fill="#fff"/><rect x="8" y="60" width="58" height="15" rx="7.5" fill="#fff" transform="rotate(-7 37 67)"/></svg>`:""}</span>
     <span><span class="brandname">MAYKZZZ<span>PLAY</span></span>
     <span class="brandtag">Guías y directos de Overwatch. Sígueme en:</span></span>
    </button>

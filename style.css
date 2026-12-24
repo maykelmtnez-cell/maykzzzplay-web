@@ -1192,3 +1192,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .firma-modal{z-index:300}
 .firma-mbox{max-width:860px;width:min(94vw,860px)}
 .firma-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));max-height:62vh;overflow-y:auto;padding-right:2px}
+
+.brandbtn{background:none;border:0;padding:0;cursor:pointer;text-align:left;color:inherit;font:inherit}
+.brandbtn .brandname,.brandbtn .brandtag{display:block}
+.brandbtn:hover .hero-logo{filter:drop-shadow(0 0 10px rgba(249,158,26,.65))}

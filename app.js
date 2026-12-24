@@ -502,11 +502,12 @@ function renderChrome(){
  const req=pendingRequests(),un=unreadNotices(),um=unreadMsgs();
  $("#hero").innerHTML=`<div class="hero-in">
   <div class="hero-top">
-   <div class="brandrow">
+   <button type="button" class="brandrow brandbtn" onclick="go(isAdmin()?'panel':'inicio')"
+    title="${isAdmin()?"Panel de administrador":"Ir a Inicio"}">
     <img class="hero-logo" src="assets/logo.png" alt="MaykzzzPlay">
-    <div><div class="brandname">MAYKZZZ<span>PLAY</span></div>
-    <div class="brandtag">Guías y directos de Overwatch. Sígueme en:</div></div>
-   </div>
+    <span><span class="brandname">MAYKZZZ<span>PLAY</span></span>
+    <span class="brandtag">Guías y directos de Overwatch. Sígueme en:</span></span>
+   </button>
    <div class="hero-actions">
     <button class="hact bellbtn" onclick="openBell()" title="Notificaciones">🔔${un?`<span class="pill">${un}</span>`:""}</button>
     <button class="hact ${tab==="mensajes"?"active":""}" onclick="go('mensajes')">
@@ -549,7 +550,7 @@ function renderChrome(){
  ensureMembersCount();
  const gamePending=typeof dailyPendingCount==="function"?dailyPendingCount():0;
  const invites=S.tournaments.filter(x=>(x.invites||[]).some(i=>i.name===p?.name&&i.status==="pendiente")).length;
- const navTabs=isAdmin()?[...TABS,["panel","👑","#ffd23f","Panel"],["heroes","🦸","#ff8a3d","Héroes 🔒"]]:TABS;
+ const navTabs=isAdmin()?[...TABS,["heroes","🦸","#ff8a3d","Héroes 🔒"]]:TABS;
  $("#nav").innerHTML='<div class="nav-in">'+navTabs.map(([id,ic,color,label])=>{
    let b="";
    if(id==="juego"&&gamePending)b=`<span class="badge">${gamePending}</span>`;

@@ -1875,6 +1875,7 @@ function heroHints(h,conRol){
  return conRol?[["Rol","Es "+h.role],lista[1],lista[2],lista[3]]:lista;
 }
 
+const HERO_AGES={"ana": 62, "anran": 22, "ashe": 41, "baptiste": 38, "bastion": 32, "brigitte": 25, "cassidy": 39, "d-mon": 28, "d-va": 21, "doctrine": 77, "domina": 32, "doomfist": 47, "echo": 14, "emre": 44, "freja": 34, "genji": 37, "hanzo": 40, "hazard": 24, "hudson": 46, "illari": 18, "junker-queen": 31, "junkrat": 27, "juno": 19, "kiriko": 21, "lifeweaver": 31, "lucio": 28, "mauga": 37, "mei": 33, "mercy": 39, "mizuki": 22, "moira": 50, "orisa": 1, "pharah": 34, "ramattra": 28, "reaper": 60, "reinhardt": 63, "roadhog": 50, "shion": 28, "sierra": 25, "sigma": 64, "sojourn": 51, "soldado-76": 58, "sombra": 32, "symmetra": 30, "torbjorn": 59, "tracer": 28, "vendetta": 29, "venture": 26, "widowmaker": 35, "winston": 31, "wrecking-ball": 16, "wuyang": 19, "zarya": 30, "zenyatta": 33};
 let dailySlot=0;
 const DAILY_TYPES=["pistas","ulti","mapa","mayor","habilidades","siluetas","categorias"];
 function dailyChallenge(slot=dailySlot){
@@ -1894,11 +1895,12 @@ function dailyChallenge(slot=dailySlot){
  }
  if(type==="mayor"){
   const rounds=[],used=new Set();
+  const pool=HEROES.filter(h=>HERO_AGES[h.id]);
   while(rounds.length<5){
-   const a=HEROES[rnd()%HEROES.length];let b=HEROES[rnd()%HEROES.length];
-   if(a.id===b.id||a.name.length===b.name.length)continue;
+   const a=pool[rnd()%pool.length];let b=pool[rnd()%pool.length];
+   if(a.id===b.id||HERO_AGES[a.id]===HERO_AGES[b.id])continue;
    const key=[a.id,b.id].sort().join("|");if(used.has(key))continue;used.add(key);
-   rounds.push({a:a.id,b:b.id,answer:a.name.length>b.name.length?a.id:b.id});
+   rounds.push({a:a.id,b:b.id,answer:HERO_AGES[a.id]>HERO_AGES[b.id]?a.id:b.id});
   }
   return{day,slot,type,title:"¿Quién es mayor?",rounds};
  }
@@ -1993,7 +1995,7 @@ function renderDaily(){
    ${isCreator()?'<div style="text-align:center"><button class="btn ghost" onclick="resetDaily()">Reiniciar juego diario de hoy · solo administrador</button></div>':""}`;
  }else if(c.type==="mayor"){
   const doneRounds=st.mayorAnswers.length;
-  body=`<div class="quote">En cada ronda, toca el héroe con el nombre más largo. Acierta al menos 3 de 5 para llevarte los sobres.</div>
+  body=`<div class="quote">En cada ronda, toca el héroe mayor de edad. Acierta al menos 3 de 5 para llevarte los sobres.</div>
    ${st.feedback?`<div class="feedback ${st.feedback.ok?"ok":"bad"}">${esc(st.feedback.text)}</div>`:""}
    ${c.rounds.map((r,i)=>{
     const a=heroById(r.a),b=heroById(r.b),picked=st.mayorAnswers[i];
@@ -2001,7 +2003,7 @@ function renderDaily(){
      let cls="";
      if(picked)cls=h.id===r.answer?"right":(picked===h.id?"wrong":"");
      return `<button class="${cls}" ${picked||i!==doneRounds?"disabled":""}
-       onclick="answerMayor('${h.id}')">${esc(h.name)}${picked?`<span class="age">${h.name.length} letras</span>`:""}</button>`};
+       onclick="answerMayor('${h.id}')">${esc(h.name)}${picked?`<span class="age">${HERO_AGES[h.id]} años</span>`:""}</button>`};
     return `<div class="mayor-round"><div class="rlab">Ronda ${i+1} de 5${i===doneRounds?" · tu turno":""}</div>
      <div class="mayor-pair">${btn(a)}${btn(b)}</div></div>`}).join("")}`;
  }else{

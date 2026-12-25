@@ -73,7 +73,8 @@ function playSound(kind){
    open:[[523,0,.09],[784,.07,.12]],
    flip:[[659,0,.07]],
    match:[[784,0,.1],[1046,.08,.16]],
-   no:[[330,0,.1],[262,.07,.12]]}[kind]||[];
+   no:[[330,0,.1],[262,.07,.12]],
+   aviso:[[1046,0,.14],[1568,.1,.22]]}[kind]||[];
   for(const[f,off,dur]of notes){
    const o=_audioCtx.createOscillator(),g=_audioCtx.createGain();
    o.type="sine";o.frequency.value=f;
@@ -143,7 +144,7 @@ normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
 function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();scheduleSharedSync()}
-function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save()}
+function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save();playSound("aviso")}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
 function closeModal(){$("#modal").classList.remove("on");$("#mbox").className="mbox"}
@@ -2470,7 +2471,7 @@ function badges(){
 function checkBadges(){
  const now=badges().filter(b=>b.got).map(b=>b.name);
  now.filter(n=>!S.seenBadges.includes(n)).forEach(n=>
-  S.notices.unshift({id:uid(),title:"🏅 Insignia desbloqueada: "+n,body:"La tienes en Juego · Retos semanales y en tu perfil.",at:Date.now(),read:false,scope:"Para ti"}));
+  {S.notices.unshift({id:uid(),title:"🏅 Insignia desbloqueada: "+n,body:"La tienes en Juego · Retos semanales y en tu perfil.",at:Date.now(),read:false,scope:"Para ti"});playSound("aviso")});
  S.seenBadges=now;
 }
 
@@ -3780,8 +3781,12 @@ function applyShared(name,data){
  if(name==="notices"){
   const personal=S.notices.filter(n=>n.scope!=="Comunidad");
   const readIds=new Set(S.notices.filter(n=>n.read).map(n=>n.id));
+  const known=new Set(S.notices.map(n=>n.id));
+  const fresh=sharedReady&&data.some(n=>!known.has(n.id));
   S.notices=[...data.map(n=>({...n,read:readIds.has(n.id)})),...personal]
-   .sort((a,b)=>(b.at||0)-(a.at||0));return;
+   .sort((a,b)=>(b.at||0)-(a.at||0));
+  if(fresh)playSound("aviso");
+  return;
  }
  if(name==="challenges"){
   const mine=new Map(S.challenges.map(c=>[c.id,c]));

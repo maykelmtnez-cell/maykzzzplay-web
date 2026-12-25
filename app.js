@@ -1862,6 +1862,19 @@ function pickClassic(id){
  inp.value=heroById(id)?.name||"";answerDaily();
 }
 
+
+/* Pistas sin letras: nada de número de letras ni letra final,
+   que con el rol pueden dejar una sola respuesta posible. */
+function heroHints(h,conRol){
+ const c=classicOf(h);
+ const origen=Array.isArray(c.origin)?c.origin.join(" / "):c.origin;
+ const lista=[["Tipo","Es "+String(c.species).toLowerCase()],
+  ["Origen","Es de "+origen],
+  ["Año y salud","Salió en "+c.year+" y tiene "+c.health+" de salud"],
+  ["Habilidad","Una de sus habilidades es «"+c.ability+"»"]];
+ return conRol?[["Rol","Es "+h.role],lista[1],lista[2],lista[3]]:lista;
+}
+
 let dailySlot=0;
 const DAILY_TYPES=["pistas","ulti","mapa","mayor","habilidades","siluetas","categorias"];
 function dailyChallenge(slot=dailySlot){
@@ -1877,9 +1890,7 @@ function dailyChallenge(slot=dailySlot){
   const h=HEROES[rnd()%HEROES.length];
   const titles={habilidades:"¿De quién es esta habilidad?",siluetas:"Adivina la silueta"};
   return{day,slot,type,title:titles[type],answer:h.name,hero:h,quote:titles[type],
-   hints:[["Rol","Es "+h.role],["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
-    ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
-    ["Ulti",h.ulti?"Su ulti es «"+h.ulti+"»":"Es un héroe reciente"]]};
+   hints:heroHints(h,true)};
  }
  if(type==="mayor"){
   const rounds=[],used=new Set();
@@ -1895,10 +1906,7 @@ function dailyChallenge(slot=dailySlot){
   const pool=HEROES.filter(h=>h.ulti),h=pool[rnd()%pool.length];
   return{day,slot,type,title:"¿De quién es esta ulti?",answer:h.name,hero:h,
    quote:"«"+h.ulti+"»",
-   hints:[["Rol","Es "+h.role],
-    ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
-    ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
-    ["Nombre",h.name.includes(" ")?"Su nombre tiene más de una palabra":"Su nombre es una sola palabra"]]};
+   hints:heroHints(h,true)};
  }
  if(type==="mapa"){
   const m=MAPS[rnd()%MAPS.length];
@@ -1909,10 +1917,7 @@ function dailyChallenge(slot=dailySlot){
  const h=HEROES[rnd()%HEROES.length];
  return{day,slot,type,title:"Adivina el héroe por pistas",answer:h.name,hero:h,
   quote:"Es "+h.role+". ¿Quién es?",
-  hints:[["Rol","Juega de "+h.role],
-   ["Letras","Su nombre tiene "+h.name.replace(/[^a-záéíóú]/gi,"").length+" letras"],
-   ["Final","Su nombre acaba en «"+h.name.slice(-1)+"»"],
-   ["Ulti",h.ulti?"Su ulti es «"+h.ulti+"»":"Su nombre "+(h.name.includes(" ")?"tiene más de una palabra":"es una sola palabra")]]};
+  hints:heroHints(h,false)};
 }
 let dailyStates={};
 function getDailyState(c){

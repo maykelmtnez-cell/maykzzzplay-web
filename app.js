@@ -1891,7 +1891,7 @@ function dailyChallenge(slot=dailySlot){
   const h=HEROES[rnd()%HEROES.length];
   const titles={habilidades:"¿De quién es esta habilidad?",siluetas:"Adivina la silueta"};
   return{day,slot,type,title:titles[type],answer:h.name,hero:h,quote:titles[type],
-   hints:heroHints(h,true)};
+   hints:type==="habilidades"?[]:heroHints(h,true)};
  }
  if(type==="mayor"){
   const rounds=[],used=new Set();

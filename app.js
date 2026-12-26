@@ -74,12 +74,12 @@ function playSound(kind){
    flip:[[659,0,.07]],
    match:[[784,0,.1],[1046,.08,.16]],
    no:[[330,0,.1],[262,.07,.12]],
-   aviso:[[1046,0,.14],[1568,.1,.22]]}[kind]||[];
+   aviso:[[1046,0,.25],[1568,.16,.4]]}[kind]||[];
   for(const[f,off,dur]of notes){
    const o=_audioCtx.createOscillator(),g=_audioCtx.createGain();
    o.type="sine";o.frequency.value=f;
    g.gain.setValueAtTime(0.0001,t+off);
-   g.gain.exponentialRampToValueAtTime(kind==="aviso"?0.22:0.045,t+off+0.015);
+   g.gain.exponentialRampToValueAtTime(kind==="aviso"?0.9:0.045,t+off+0.015);
    g.gain.exponentialRampToValueAtTime(0.0001,t+off+dur);
    o.connect(g).connect(_audioCtx.destination);o.start(t+off);o.stop(t+off+dur+0.02);
   }

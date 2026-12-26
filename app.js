@@ -79,7 +79,7 @@ function playSound(kind){
    const o=_audioCtx.createOscillator(),g=_audioCtx.createGain();
    o.type="sine";o.frequency.value=f;
    g.gain.setValueAtTime(0.0001,t+off);
-   g.gain.exponentialRampToValueAtTime(0.045,t+off+0.015);
+   g.gain.exponentialRampToValueAtTime(kind==="aviso"?0.22:0.045,t+off+0.015);
    g.gain.exponentialRampToValueAtTime(0.0001,t+off+dur);
    o.connect(g).connect(_audioCtx.destination);o.start(t+off);o.stop(t+off+dur+0.02);
   }
@@ -144,7 +144,7 @@ normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
 function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();scheduleSharedSync()}
-function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save();playSound("aviso")}
+function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save();if(scope!=="Comunidad")playSound("aviso")}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
 function closeModal(){$("#modal").classList.remove("on");$("#mbox").className="mbox"}

@@ -1001,7 +1001,7 @@ VIEWS.miequipo=function(){
 /* ---------------- MENSAJES PRIVADOS (reales, en D1) ----------------
    Ya no viven en el navegador: se guardan en el servidor y la otra
    persona los recibe. Escribir exige sesión Twitch/Battle.net. */
-let serverUnread=0,unreadTimer=null,conversationsTimer=null;
+let serverUnread=0,unreadTimer=null,conversationsTimer=null,unreadInit=false;
 /* Nombre pulsable -> perfil completo (por clave de miembro si la hay) */
 function profileNameBtn(name,key,cls="friend-name"){
  return `<button type="button" class="${cls}" data-key="${esc(key||"")}" data-name="${esc(name||"")}"
@@ -1090,9 +1090,11 @@ async function refreshUnread(){
  try{
   const{r,data}=await apiJson("/api/messages/unread");
   if(r.ok&&data?.ok&&data.unread!==serverUnread){
+   if(unreadInit&&data.unread>serverUnread)playSound("aviso");
    serverUnread=data.unread;renderChrome();
    if(tab==="mensajes"&&!$("#modal").classList.contains("on"))loadConversations();
   }
+  unreadInit=true;
  }catch(e){/* sin conexión se queda como estaba */}
 }
 function startUnreadPolling(){
@@ -3381,7 +3383,7 @@ function msgTimeLabel(at){
  return d.toDateString()===hoy.toDateString()?hora
   :d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+", "+hora;
 }
-let chatMessages=[],chatLoaded=false,chatTimer=null;
+let chatMessages=[],chatLoaded=false,chatTimer=null,chatKnownIds=null;
 function toggleChat(){
  const box=$("#chatBox");box.classList.toggle("on");
  if(box.classList.contains("on")){
@@ -3423,6 +3425,8 @@ async function loadChatMessages(){
   const{r,data}=await apiJson("/api/chat");
   if(!r.ok||!data?.ok)throw new Error(msgErrorText(data,r.status));
   chatMessages=Array.isArray(data.messages)?data.messages:[];
+  if(chatKnownIds&&chatMessages.some(m=>!m.mine&&!chatKnownIds.has(m.id)))playSound("aviso");
+  chatKnownIds=new Set(chatMessages.map(m=>m.id));
   chatLoaded=true;renderChatMessages();
  }catch(e){
   if(!chatLoaded){

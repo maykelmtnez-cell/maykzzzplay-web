@@ -483,7 +483,7 @@ function updateFlashCountPill(){
  const el=document.querySelector(".flash-count");
  if(!el)return;
  const n=flashOthersCount();
- el.textContent=n===null?0:n;
+ el.textContent=n===null?"…":n;
  el.title=n===null?"Buscando dúo ahora"
   :n+" buscando dúo ahora (sin contarte)";
 }
@@ -530,7 +530,7 @@ function renderChrome(){
       title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">
       <span class="hex pink">⚡</span>
       <span><span class="t">BUSCAR DÚO</span><div class="s">${flash?"Flash activo · "+hms(S.duo.flashUntil):"FLASH · BUSCO YA"}</div></span>
-      <span class="pill green flash-count" title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">${flashCount===null?0:flashCount}</span></button>
+      <span class="pill green flash-count" title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">${flashCount===null?"…":flashCount}</span></button>
     </div>
    </div>
   </div>

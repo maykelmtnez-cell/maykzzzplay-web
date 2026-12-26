@@ -298,7 +298,7 @@ async function subPack(env, request) {
 
 /* ---------- D1: registro de usuarios + presencia ---------- */
 const ONLINE_MS = 2 * 60 * 1000;
-let dbReady = null;
+let dbReady = null; let dbError = "";
 /* Columnas del perfil público de Miembros. Se añaden solas a la tabla
    users que ya existe en producción (migración sin SQL manual). */
 const PROFILE_COLUMNS = {
@@ -428,7 +428,7 @@ const pmInfo = await env.DB.prepare("PRAGMA table_info(private_messages)").all()
            ON chat_messages (created_at)`).run();
       await env.DB.prepare("UPDATE users SET server='América' WHERE server IN ('Latinoamérica','Norteamérica')").run();
       return true;
-    })().catch(() => { dbReady = null; return false; });
+    })().catch((e) => { dbError = String(e && e.message || e); dbReady = null; return false; });
   }
   return (await dbReady) ? env.DB : null;
 }
@@ -862,7 +862,7 @@ function parseJsonArray(v) {
 }
 async function members(env) {
   const db = await getDb(env);
-  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  if (!db) return json({ ok: false, error: "db_no_conectada", detalle: dbError }, 503);
   const now = Date.now();
   // Sin last_seen: en Miembros no se ve quién está conectado. Sí va
   // la fecha de registro (miembro desde) y las cuentas vinculadas,
@@ -1587,7 +1587,7 @@ async function adminPanel(env, request) {
   if (!user || !isAdmin(env, user))
     return json({ ok: false, error: "solo_admin" }, 403);
   const db = await getDb(env);
-  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  if (!db) return json({ ok: false, error: "db_no_conectada", detalle: dbError }, 503);
   const now = Date.now();
   const { results } = await db.prepare(
     `SELECT u.provider, u.provider_id, u.login, u.display_name, u.profile_name,

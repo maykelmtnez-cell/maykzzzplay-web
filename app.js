@@ -1099,7 +1099,7 @@ async function refreshUnread(){
 }
 function startUnreadPolling(){
  clearInterval(unreadTimer);refreshUnread();
- unreadTimer=setInterval(refreshUnread,20000);
+ unreadTimer=setInterval(refreshUnread,60000);
 }
 let conversationsPage=0,conversationsCache=[];
 VIEWS.mensajes=function(){conversationsPage=0;
@@ -4022,8 +4022,8 @@ showChristmasIfDue();
 initChristmasTheme();
 VIEWS.inicio();
 loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
-sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},20000);
-setInterval(refreshFlashCount,20000);
+sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},60000);
+setInterval(refreshFlashCount,60000);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible")refreshFlashCount()});
 tickCountdowns();

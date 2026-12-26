@@ -860,7 +860,9 @@ function parseJsonArray(v) {
   try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; }
   catch { return []; }
 }
+let membersCache={at:0,data:null};
 async function members(env) {
+  if(membersCache.data&&Date.now()-membersCache.at<60000)return json(membersCache.data);
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada", detalle: dbError }, 503);
   const now = Date.now();
@@ -938,7 +940,7 @@ async function members(env) {
       subMonths: memberSub.privileges ? memberSub.months : 0,
     };
   }));
-  return json({ ok: true, members: list, now });
+  membersCache={at:Date.now(),data:{ok:true,members:list,now}};return json(membersCache.data);
 }
 
 /* ---------- Mensajería real: privados 1a1 + chat general ----------

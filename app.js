@@ -456,7 +456,7 @@ function ensureMembersCount(){
  membersCountLoading=true;
  fetchMembers()
   .then(()=>{membersCountFailedAt=0;refreshHeroCounters();updateFlashCountPill()})
-  .catch(()=>{membersCountFailedAt=Date.now();refreshHeroCounters()})
+  .catch(()=>{membersCountFailedAt=Date.now();refreshHeroCounters();updateFlashCountPill()})
   .finally(()=>{membersCountLoading=false});
 }
 /* Numerito del botón superior BUSCAR DÚO: cuánta gente tiene el
@@ -483,7 +483,7 @@ function updateFlashCountPill(){
  const el=document.querySelector(".flash-count");
  if(!el)return;
  const n=flashOthersCount();
- el.textContent=n===null?"…":n;
+ el.textContent=n===null?0:n;
  el.title=n===null?"Buscando dúo ahora"
   :n+" buscando dúo ahora (sin contarte)";
 }
@@ -530,7 +530,7 @@ function renderChrome(){
       title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">
       <span class="hex pink">⚡</span>
       <span><span class="t">BUSCAR DÚO</span><div class="s">${flash?"Flash activo · "+hms(S.duo.flashUntil):"FLASH · BUSCO YA"}</div></span>
-      <span class="pill green flash-count" title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">${flashCount===null?"…":flashCount}</span></button>
+      <span class="pill green flash-count" title="${flashCount===null?"Buscando dúo ahora":flashCount+" buscando dúo ahora (sin contarte)"}">${flashCount===null?0:flashCount}</span></button>
     </div>
    </div>
   </div>
@@ -3098,8 +3098,9 @@ function mergeLocalMember(list){
  return list;
 }
 async function fetchMembers(){
- const r=await fetch("/api/members",{headers:{accept:"application/json"},
-  cache:"no-store",credentials:"same-origin"});
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),6000);
+ let r;try{r=await fetch("/api/members",{headers:{accept:"application/json"},
+  cache:"no-store",credentials:"same-origin",signal:ctl.signal})}finally{clearTimeout(to)}
  const data=await r.json().catch(()=>null);
  if(!r.ok||!data?.ok)throw new Error(data?.error||"miembros");
  membersData=mergeLocalMember((Array.isArray(data.members)?data.members:[]).map(m=>({...m,server:normServer(m.server)})));

@@ -1898,11 +1898,113 @@ function heroHints(h,conRol){
 
 const HERO_AGES={"ana": 62, "anran": 22, "ashe": 41, "baptiste": 38, "bastion": 32, "brigitte": 25, "cassidy": 39, "d-mon": 28, "d-va": 21, "doctrine": 77, "domina": 32, "doomfist": 47, "echo": 14, "emre": 44, "freja": 34, "genji": 37, "hanzo": 40, "hazard": 24, "hudson": 46, "illari": 18, "junker-queen": 31, "junkrat": 27, "juno": 19, "kiriko": 21, "lifeweaver": 31, "lucio": 28, "mauga": 37, "mei": 33, "mercy": 39, "mizuki": 22, "moira": 50, "orisa": 1, "pharah": 34, "ramattra": 28, "reaper": 60, "reinhardt": 63, "roadhog": 50, "shion": 28, "sierra": 25, "sigma": 64, "sojourn": 51, "soldado-76": 58, "sombra": 32, "symmetra": 30, "torbjorn": 59, "tracer": 28, "vendetta": 29, "venture": 26, "widowmaker": 35, "winston": 31, "wrecking-ball": 16, "wuyang": 19, "zarya": 30, "zenyatta": 33};
 let dailySlot=0;
-const DAILY_TYPES=["pistas","ulti","mapa","mayor","habilidades","siluetas","categorias"];
+const DAILY_TYPES=["pistas","ulti","mapa","mayor","habilidades","siluetas","categorias",
+ "habilidad4","cooldown-mayor","cooldown-cuanto","perk","vida","dano"];
+const DAILY_SLOTS=5;
+/* 5 tipos al día, sin repetir, rotando entre todos: baraja determinista por día. */
+function dailyTypesForDay(day){
+ const types=[...DAILY_TYPES],rnd=seeded(day+"-types",100000);
+ for(let i=types.length-1;i>0;i--){const j=rnd()%(i+1);[types[i],types[j]]=[types[j],types[i]]}
+ return types.slice(0,DAILY_SLOTS);
+}
+/* Cooldowns (s) y daño de un impacto sin crítico, 5v5.
+   Verificados 27 dic 2026 en Counterpick Wiki; tabla y fuentes en ability-data-research.md.
+   dmg:null = sin daño directo claro, no entra en el juego de daño. */
+const ABILITY_DATA=[
+ ["ana","Dardo sedante","Duerme a un enemigo.",14,5],
+ ["ana","Granada biótica","Cura y potencia la curación aliada; daña y bloquea la curación enemiga.",12,60],
+ ["ashe","Escopeta recortada","Empuja a los enemigos y a Ashe hacia atrás.",10,null],
+ ["ashe","Dinamita","Explota y quema a los enemigos.",12,50],
+ ["baptiste","Estallido regenerativo","Cura a Baptiste y a los aliados cercanos.",12,null],
+ ["baptiste","Campo de inmortalidad","Un dispositivo impide morir a los aliados dentro.",20,null],
+ ["brigitte","Azote","Lanza el mangual, daña y empuja a un enemigo.",4,70],
+ ["brigitte","Carga con escudo","Embiste con el escudo y empuja a un enemigo.",5,70],
+ ["brigitte","Kit de reparación","Cura a un aliado durante un rato.",6,null],
+ ["genji","Corte veloz","Se lanza hacia delante dañando a quien atraviesa.",8,60],
+ ["genji","Desvío","Desvía los proyectiles enemigos.",8,null],
+ ["hazard","Salto violento","Salta y corta a un enemigo al caer.",5.5,70],
+ ["hazard","Muro afilado","Levanta un muro que daña al tocarlo.",12,50],
+ ["junkrat","Mina de conmoción","Mina que explota y empuja a los enemigos.",7,120],
+ ["junkrat","Cepo","Trampa que inmoviliza a quien la pisa.",10,100],
+ ["juno","Impulso de planeo","Planea horizontalmente.",6,null],
+ ["juno","Hiperanillo","Anillo que acelera a los aliados que lo cruzan.",14,null],
+ ["kiriko","Paso veloz","Se teletransporta junto a un aliado.",7,null],
+ ["kiriko","Suzu de protección","Vuelve invulnerables y limpia efectos a los aliados.",14,null],
+ ["lifeweaver","Plataforma de pétalo","Plataforma que se eleva al pisarla.",12,null],
+ ["lifeweaver","Agarre vital","Trae a un aliado hasta su posición protegiéndolo.",18,null],
+ ["mercy","Ángel de la guarda","Vuela hacia un aliado.",1.5,null],
+ ["moira","Desvanecimiento","Se desvanece y se mueve más rápido.",7,null],
+ ["moira","Orbe biótico","Orbe que cura aliados o daña enemigos.",8,null],
+ ["pharah","Disparo de conmoción","Explosión que empuja a los enemigos.",8,30],
+ ["ramattra","Barrera del vacío","Coloca una barrera temporal.",12,null],
+ ["ramattra","Vórtice voraz","Vórtice que atrae y ralentiza enemigos.",11,30],
+ ["reaper","Forma espectral","Se vuelve intangible y más rápido.",8,null],
+ ["reaper","Paso sombrío","Se teletransporta a un punto lejano.",10,null],
+ ["reinhardt","Embestida","Carga y aplasta a un enemigo contra la pared.",7,300],
+ ["reinhardt","Onda de fuego","Proyectil de fuego que atraviesa enemigos.",6,125],
+ ["roadhog","Garfio","Arrastra a un enemigo hasta Roadhog.",6,25],
+ ["roadhog","Compactador de basura","Absorbe proyectiles y los devuelve explosivos.",10,null],
+ ["sigma","Agarre cinético","Absorbe proyectiles y los convierte en salud temporal.",12,null],
+ ["sigma","Acreción","Lanza una masa de escombros que derriba.",10,null],
+ ["soldado-76","Cohetes Hélix","Ráfaga de cohetes explosivos.",6,120],
+ ["soldado-76","Campo biótico","Campo que cura a los aliados dentro.",15,null],
+ ["torbjorn","Desplegar torreta","Despliega una torreta automática.",12,null],
+ ["torbjorn","Sobrecarga","Gana salud temporal y velocidad.",10,null],
+ ["tracer","Regresión","Vuelve a su posición y salud de hace unos segundos.",12,null],
+ ["wrecking-ball","Escudo adaptable","Gana escudo temporal, más por cada enemigo cercano.",15,null],
+ ["wrecking-ball","Impacto demoledor","Se estrella contra el suelo atrayendo enemigos.",7,100],
+ ["wuyang","Torrente impetuoso","Se desplaza sobre una corriente de agua.",8,null],
+ ["wuyang","Ola guardiana","Ola que cura aliados y daña y empuja enemigos.",14,80],
+ ["zarya","Barrera de partículas","Barrera personal que carga su arma.",12,null],
+ ["zarya","Barrera proyectada","Barrera para un aliado que carga su arma.",9,null],
+ ["junker-queen","Grito de mando","Acelera y da salud temporal a su equipo.",10,null]
+].map(([hero,name,desc,cd,dmg])=>({hero,name,desc,cd,dmg}));
+function pickOptions(rnd,pool,correct,n){
+ const opts=[correct],seen=new Set([correct]);
+ while(opts.length<n){const x=pool[rnd()%pool.length];if(!seen.has(x)){seen.add(x);opts.push(x)}}
+ for(let i=opts.length-1;i>0;i--){const j=rnd()%(i+1);[opts[i],opts[j]]=[opts[j],opts[i]]}
+ return opts;
+}
 function dailyChallenge(slot=dailySlot){
  const day=madridDay(),rnd=seeded(day+"-"+slot,100000);
- const base=daySeed(day)%DAILY_TYPES.length;
- const type=DAILY_TYPES[slot===0?base:(base+3)%DAILY_TYPES.length];
+ const type=dailyTypesForDay(day)[slot]||DAILY_TYPES[0];
+ if(type==="habilidad4"||type==="perk"){
+  const pool=type==="perk"?HEROES.filter(h=>(HERO_DATA[h.id]?.p||[]).flat().length):HEROES;
+  const h=pool[rnd()%pool.length];
+  const perk=type==="perk"?(HERO_DATA[h.id].p.flat())[rnd()%HERO_DATA[h.id].p.flat().length]:null;
+  const options=pickOptions(rnd,HEROES.map(x=>x.id),h.id,4);
+  return{day,slot,type,hero:h,perk,options,correctValue:h.id,
+   title:type==="perk"?"¿De quién es esta perk?":"¿De quién es esta habilidad?",
+   answer:h.name+(perk?" · perk «"+perk+"»":"")};
+ }
+ if(type==="cooldown-mayor"||type==="dano"){
+  const pool=type==="dano"?ABILITY_DATA.filter(x=>x.dmg!=null):ABILITY_DATA;
+  let x,y,tries=0;
+  do{x=pool[rnd()%pool.length];y=pool[rnd()%pool.length];tries++}
+  while(tries<200&&(x===y||(type==="dano"?x.dmg===y.dmg:x.cd===y.cd)));
+  const win=type==="dano"?(x.dmg>y.dmg?x:y):(x.cd>y.cd?x:y);
+  const fmt=v=>type==="dano"?v.dmg+" de daño":v.cd+" s de cooldown";
+  return{day,slot,type,pair:[x,y],correctValue:win.hero+"|"+win.name,
+   title:type==="dano"?"¿Cuál hace más daño?":"¿Qué habilidad tiene más cooldown?",
+   answer:win.name+" ("+heroById(win.hero).name+"): "+fmt(win)+" frente a "+
+    (win===x?y:x).name+" ("+heroById((win===x?y:x).hero).name+"): "+fmt(win===x?y:x)};
+ }
+ if(type==="cooldown-cuanto"){
+  const x=ABILITY_DATA[rnd()%ABILITY_DATA.length];
+  const options=pickOptions(rnd,[...new Set(ABILITY_DATA.map(v=>v.cd))],x.cd,4).sort((p,q)=>p-q);
+  return{day,slot,type,ability:x,options,correctValue:String(x.cd),
+   title:"¿Cuánto cooldown tiene?",
+   answer:x.name+" ("+heroById(x.hero).name+") tiene "+x.cd+" s de cooldown"};
+ }
+ if(type==="vida"){
+  let x,y,tries=0;
+  do{x=HEROES[rnd()%HEROES.length];y=HEROES[rnd()%HEROES.length];tries++}
+  while(tries<200&&(x.id===y.id||classicOf(x).health===classicOf(y).health));
+  const win=classicOf(x).health>classicOf(y).health?x:y,los=win===x?y:x;
+  return{day,slot,type,pair:[x,y],correctValue:win.id,title:"¿Quién tiene más vida?",
+   answer:win.name+": "+classicOf(win).health+" de vida total frente a "+
+    los.name+": "+classicOf(los).health+" (5v5, con armadura y escudos)"};
+ }
  if(type==="categorias"){
   const h=HEROES[rnd()%HEROES.length];
   return{day,slot,type,title:"Adivina el héroe de hoy",answer:h.name,hero:h,
@@ -1954,7 +2056,7 @@ function dailyResult(day,slot){
  return slot===0?r:null;
 }
 function dailyPendingCount(){
- const day=madridDay();return [0,1].filter(i=>!dailyResult(day,i)).length;
+ const day=madridDay();return Array.from({length:DAILY_SLOTS},(_,i)=>i).filter(i=>!dailyResult(day,i)).length;
 }
 function gameTotals(){
  const res=Object.values(S.game.results).flatMap(r=>Array.isArray(r.games)?r.games.filter(Boolean):[r]);
@@ -1963,7 +2065,7 @@ function gameTotals(){
 VIEWS.juego=function(){
  const pending=dailyPendingCount();
  $("#main").innerHTML=`<h1 class="game-title">🎮 Juego diario</h1>
- <p class="mut" style="margin:0">Dos retos nuevos cada día, sobres solo al completar los dos, de cartas según tu racha y retos semanales con insignias.</p>
+ <p class="mut" style="margin:0">Cinco retos nuevos cada día, sobres solo al completar los cinco, de cartas según tu racha y retos semanales con insignias.</p>
  <div class="game-subtabs">
   <button class="${sub.juego==="reto"?"on":""}" onclick="sub.juego='reto';VIEWS.juego()"><span class="ic" style="color:#2fd6a3">🎮</span>Retos diarios${pending?`<span class="badge">${pending}</span>`:""}</button>
   <button class="${sub.juego==="coleccion"?"on":""}" onclick="sub.juego='coleccion';VIEWS.juego()"><span class="ic" style="color:#ffd23f">🃏</span>Colección${S.packs?`<span class="badge">${S.packs}</span>`:""}</button>
@@ -2014,6 +2116,33 @@ function renderDaily(){
     :S.packs?`<div class="packs-won">🎁 Tienes ${S.packs} sobre(s) por abrir.<br>
      <button class="btn" style="margin-top:12px" onclick="sub.juego='coleccion';VIEWS.juego()">Abrir mis sobres</button></div>`:""}
    ${isCreator()?'<div style="text-align:center"><button class="btn ghost" onclick="resetDaily()">Reiniciar juego diario de hoy · solo administrador</button></div>':""}`;
+ }else if(c.correctValue!==undefined){
+  const heroBtn=id=>{const h=heroById(id);
+   return `<button class="choice-hero" onclick="answerChoice('${id}')">
+    <img src="assets/heroes/${h.id}.png" alt=""><span>${esc(h.name)}</span></button>`};
+  const abilityCard=x=>{const h=heroById(x.hero);
+   return `<button class="choice-ability" onclick="answerChoice('${x.hero}|${esc(x.name)}')">
+    <img src="assets/heroes/${h.id}.png" alt="">
+    <span><b>${esc(x.name)}</b><small>${esc(h.name)} · ${esc(x.desc)}</small></span></button>`};
+  if(c.type==="habilidad4")
+   body=`<div class="quote">Mira el icono completo y toca de quién es. Un solo intento.</div>
+    <div class="ability-box plain"><img src="assets/abilities/${c.hero.id}.png" alt="Icono de habilidad" onerror="this.src='assets/heroes/${c.hero.id}.png'"></div>
+    <div class="choice-grid">${c.options.map(heroBtn).join("")}</div>`;
+  else if(c.type==="perk")
+   body=`<div class="quote">¿Qué héroe tiene esta perk? Un solo intento.</div>
+    <div class="perk-name">«${esc(c.perk)}»</div>
+    <div class="choice-grid">${c.options.map(heroBtn).join("")}</div>`;
+  else if(c.type==="vida")
+   body=`<div class="quote">Toca el héroe con más vida total en 5v5, contando armadura y escudos. Un solo intento.</div>
+    <div class="choice-grid two">${c.pair.map(h=>heroBtn(h.id)).join("")}</div>`;
+  else if(c.type==="cooldown-cuanto")
+   body=`<div class="quote"><b>${esc(c.ability.name)}</b> de ${esc(heroById(c.ability.hero).name)}: ${esc(c.ability.desc)} ¿Cuánto cooldown tiene? Un solo intento.</div>
+    <div class="choice-grid">${c.options.map(v=>`<button class="choice-time" onclick="answerChoice('${v}')">${v} s</button>`).join("")}</div>`;
+  else
+   body=`<div class="quote">${c.type==="dano"
+     ?"Toca la habilidad que hace más daño en un impacto, sin crítico. Un solo intento."
+     :"Toca la habilidad con más cooldown. Pueden ser del mismo héroe o de distinto. Un solo intento."}</div>
+    <div class="choice-grid two">${c.pair.map(abilityCard).join("")}</div>`;
  }else if(c.type==="mayor"){
   const doneRounds=st.mayorAnswers.length;
   body=`<div class="quote">En cada ronda, toca el héroe mayor de edad. Acierta al menos 3 de 5 para llevarte los sobres.</div>
@@ -2085,14 +2214,14 @@ function renderDaily(){
  </div>
  <div class="game-layout">
   <div class="card challenge-card">
-   <div class="row" style="margin-bottom:10px">${[0,1].map(i=>`<button class="btn ${dailySlot===i?"":"ghost"}" onclick="dailySlot=${i};renderDaily()">Juego ${i+1} · ${esc(dailyChallenge(i).title)}${dailyResult(c.day,i)?" ✓":""}</button>`).join("")}</div>
+   <div class="row" style="margin-bottom:10px">${Array.from({length:DAILY_SLOTS},(_,i)=>i).map(i=>`<button class="btn ${dailySlot===i?"":"ghost"}" onclick="dailySlot=${i};renderDaily()">Juego ${i+1} · ${esc(dailyChallenge(i).title)}${dailyResult(c.day,i)?" ✓":""}</button>`).join("")}</div>
    <span class="tag org">🎮 ${esc(c.title)}</span>
    <h2>${esc(c.title)}</h2>
    <div class="challenge-meta">${new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})}
-    · ${res?"completado":c.type==="mayor"?st.mayorAnswers.length+"/5 rondas":st.attempts.length+"/5 intentos"}</div>
+    · ${res?"completado":c.type==="mayor"?st.mayorAnswers.length+"/5 rondas":c.correctValue!==undefined?"una respuesta":st.attempts.length+"/5 intentos"}</div>
    <div class="challenge-chips">
     <span class="chip">⏰ Reinicio 00:00 · Vuelve en <span class="cd" data-cd="day">${countdown(nextMidnightMadrid())}</span></span>
-    ${dailyPendingCount()?`<span class="chip gold">🎁 Completa los dos juegos: ${packsReward} sobre(s)</span>`:""}
+    ${dailyPendingCount()?`<span class="chip gold">🎁 Completa los cinco juegos: ${packsReward} sobre(s)</span>`:""}
     ${S.packs?`<button class="chip packs" onclick="sub.juego='coleccion';VIEWS.juego()">🎴 ${S.packs} sobre(s) por abrir</button>`:""}
    </div>
    ${body}
@@ -2104,7 +2233,8 @@ function renderDaily(){
 }
 function finishDaily(c,ok,points,attempts){
  const dayRes=S.game.results[c.day]&&Array.isArray(S.game.results[c.day].games)
-  ?S.game.results[c.day]:{games:[null,null],packsAwarded:false};
+  ?S.game.results[c.day]:{games:Array(DAILY_SLOTS).fill(null),packsAwarded:false};
+ while(dayRes.games.length<DAILY_SLOTS)dayRes.games.push(null);
  dayRes.games[c.slot]={ok,points,attempts,packs:0,answer:c.answer||""};
  if(c.type==="categorias"){
   const st=dailyStates[c.day+"-"+c.slot];
@@ -2112,9 +2242,9 @@ function finishDaily(c,ok,points,attempts){
  }
  S.game.results[c.day]=dayRes;S.game.points+=points;
  let packs=0;
- if(dayRes.games[0]&&dayRes.games[1]&&!dayRes.packsAwarded){
+ if(dayRes.games.slice(0,DAILY_SLOTS).every(Boolean)&&!dayRes.packsAwarded){
   dayRes.packsAwarded=true;
-  if(dayRes.games.every(g=>g.ok)){
+  if(dayRes.games.slice(0,DAILY_SLOTS).every(g=>g.ok)){
    S.game.streak=S.game.lastDay===madridDay(-1)?S.game.streak+1:1;
    packs=S.game.streak>=3?3:S.game.streak;S.packs+=packs;
    dayRes.games[c.slot].packs=packs;
@@ -2123,7 +2253,7 @@ function finishDaily(c,ok,points,attempts){
  }
  S.game.bestStreak=Math.max(S.game.bestStreak||0,S.game.streak);
  notify(ok?"🎉 Juego superado":"Juego completado",
-  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s) por completar los dos":"")+".");
+  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s) por completar los cinco":"")+".");
  checkBadges();save();if(packs>0)playSound("pack");renderDaily();
 }
 function answerDaily(){
@@ -2174,6 +2304,14 @@ function answerMayor(id){
   ?"✅ ¡Ese era el de nombre más largo! Llevas "+correct+" aciertos."
   :"❌ Era "+heroById(round.answer).name+". Llevas "+correct+" aciertos."};
  renderDaily();
+}
+
+/* Juegos de una respuesta (habilidad4, perk, vida, cooldowns, daño):
+   un solo intento, 100 puntos si acierta y 10 si falla, como el resto. */
+function answerChoice(value){
+ const c=dailyChallenge();if(dailyResult(c.day,c.slot))return;
+ const ok=String(value)===String(c.correctValue);
+ finishDaily(c,ok,ok?100:10,1);
 }
 
 /* ---------- Cartas ---------- */

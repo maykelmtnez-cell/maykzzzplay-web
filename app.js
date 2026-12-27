@@ -37,6 +37,12 @@ const heroById=id=>HEROES.find(h=>h.id===id);
 const HERO_DATA={"d-mon":{"c":["pharah","echo","juno"],"p":[["Beast Within","MEKA Mobility"],["Overstrike","Focused Fusion"]]},"d-va":{"c":["mei","symmetra","zarya"],"p":[["Bunny Power","Extended Boosters"],["Shield System","Precision Fusion"]]},"domina":{"c":["reaper","vendetta","mei","sombra","winston","moira"],"p":[["Efficient Design","Extended Power"],["Disruptive Detonation","Corporate Retreat"]]},"doomfist":{"c":["echo","pharah","mei"],"p":[["One-Two","Survival of the Fittest"],["Aftershock","Power Matrix"]]},"hazard":{"c":["d-va","ana","orisa","sombra"],"p":[["Reconstitution","Anarchic Zeal"],["Deep Leap","Explosive Impalements"]]},"junker-queen":{"c":["orisa","bastion","mei","kiriko"],"p":[["Rampant Charge","Battle Shout"],["Willy-Willy","Savage Satiation"]]},"mauga":{"c":["sigma","kiriko","d-va","sojourn","sombra"],"p":[["Kinetic Bandolier","Pyromaniac"],["Firewalker","Combat Fuel"]]},"orisa":{"c":["bastion","d-va","winston","lifeweaver","zarya","sombra","zenyatta"],"p":[["Defense Protocol","Mobile Fortification"],["Heavy Javelin","Protective Barrier"]]},"ramattra":{"c":["hudson","zenyatta","orisa","hazard"],"p":[["Relentless Form","Prolonged Barrier"],["Void Surge","Nanite Repair"]]},"reinhardt":{"c":["ramattra","sombra","pharah","junkrat"],"p":[["Crusader's Fire","Crusader's Resolve"],["Shield Slam","Ignited Fury"]]},"roadhog":{"c":["ashe","sojourn","orisa"],"p":[["Scrap Hook","Here, Piggy Piggy"],["Hogdrogen Exposure","Toxic Exhaust"]]},"sigma":{"c":["zarya","ramattra","sombra","bastion","symmetra"],"p":[["Kinetic Cycle","Hyper Regeneration"],["Hyper Strike","Levitation"]]},"winston":{"c":["bastion","d-va"],"p":[["Electric Charge","Heavy Landing"],["Chain Lightning","Revitalizing Barrier"]]},"wrecking-ball":{"c":["sombra","cassidy","tracer","roadhog","brigitte"],"p":[["Pack Rat","Multi-Ball"],["Hang Time","Steamroller"]]},"zarya":{"c":["reinhardt","soldado-76","cassidy","ashe","lifeweaver"],"p":[["Jump-Ups","Spotter"],["Extra Oomph","Energy Lance"]]},"anran":{"c":["cassidy","kiriko","reaper"],"p":[["Smoulder","Heat Shield"],["Short Fuse","Hungering Blaze"]]},"ashe":{"c":["genji","winston","doomfist","widowmaker","kiriko"],"p":[["Remote Detonator","Double-Barreled"],["Viper's Sting","Airburst"]]},"bastion":{"c":["genji","sigma","ana"],"p":[["Smart Bomb","Configuration Reload"],["Lindholm Explosives","Self-Repair"]]},"cassidy":{"c":["widowmaker","tracer","mei"],"p":[["Bang Bang","Giddy Up"],["Rollin' Round-Up","Silver Bullet"]]},"echo":{"c":["cassidy","ashe","soldado-76"],"p":[["Aerial Munitions","Partial Scan"],["Full Salvo","Focused Rush"]]},"emre":{"c":["d-va","sombra"],"p":[["Suppressive Security","Enhanced Agility"],["Heat Sink","Cyber Adhesion"]]},"freja":{"c":["cassidy","soldado-76","d-va"],"p":[["Relentless Barrage","Momentum Boost"],["Aerial Recovery","Rising Winds"]]},"genji":{"c":["moira","symmetra","winston","zarya"],"p":[["Swift Cuts","Dragon's Thirst"],["Blade Twisting","Meditation"]]},"hanzo":{"c":["winston","d-va","echo","genji"],"p":[["Sonic Disruption","Dragon Fury"],["Frost Arrow","Scatter Arrows"]]},"hudson":{"c":["mizuki","brigitte","cassidy"],"p":[["Storm Protection","Wiretap"],["Static Recharge","Knockout"]]},"junkrat":{"c":["pharah","echo"],"p":[["Nitro Boost","Bomb Voyage"],["Mine Recycling","Frag Cannon"]]},"mei":{"c":["orisa","kiriko","pharah"],"p":[["Skating Rink","Glacial Propulsion"],["Deep Freeze","Cryo-Storm"]]},"pharah":{"c":["cassidy","widowmaker","soldado-76","symmetra"],"p":[["Concussive Force","Helix Shields"],["Fuel Stores","Rocket Salvo"]]},"reaper":{"c":["d-va","pharah","echo"],"p":[["Soul Reaving","Lingering Wraith"],["Shadow Blink","Trigger Finger"]]},"shion":{"c":["junkrat","sombra","ana"],"p":[["Survival Instinct","X Machina"],["Refuel","Faces of Death"]]},"sierra":{"c":["cassidy","soldado-76","freja"],"p":[["Full Flight","Tight Grip"],["Medi-Drone","Locked In"]]},"sojourn":{"c":["d-va","widowmaker","winston","tracer"],"p":[["Overcharged","Deceleration Field"],["Friction Generators","Dual Thrusters"]]},"soldado-76":{"c":["d-va","winston","widowmaker","ashe","lucio"],"p":[["Helix Propulsion","Tactical Salvo"],["Full Stride","Stim Pack"]]},"symmetra":{"c":["winston","zarya","pharah"],"p":[["Sentry Capacity","Perfect Alignment"],["Hovering Barrier","Shield Battery"]]},"torbjorn":{"c":["winston","ramattra","widowmaker","sombra","junkrat"],"p":[["Hammer Time","Pre-Heated"],["Anchor Bolts","Overloaded Turret"]]},"tracer":{"c":["torbjorn","moira","symmetra"],"p":[["Temporal Regen","Kinetic Reload"],["Blink Packs","Quantum Entanglement"]]},"vendetta":{"c":["cassidy","sigma"],"p":[["Extra Edge","Raging Storm"],["Siphoning Strike","Relentless"]]},"venture":{"c":["mei","sombra","pharah","echo"],"p":[["Deep Burrow","Excavation Exhilaration"],["SMART Extender","Covered In Dirt"]]},"widowmaker":{"c":["winston","d-va","wrecking-ball","genji","sombra","lucio"],"p":[["Scoped Efficiency","Sniper's Instinct"],["Seeker Mine","Widow's Bite"]]},"ana":{"c":["winston","kiriko","widowmaker"],"p":[["Local Anesthetic","Speed Serum"],["Biotic Bounce","Headhunter"]]},"baptiste":{"c":["sombra","reaper","venture"],"p":[["Expanded Field","Assault Burst"],["Automated Healing","Rocket Boots"]]},"brigitte":{"c":["ramattra","junkrat","baptiste"],"p":[["Combat Medic","Morale Boost"],["Inspiring Strike","Whiplash"]]},"doctrine":{"c":["sombra","kiriko"],"p":[["Saving Grace","Sanguine Siphon"],["Transfusion","Cost of Life"]]},"illari":{"c":["d-va","genji","sombra","kiriko"],"p":[["Rapid Construction","Summer Solstice"],["Solar Flare","Sunburn"]]},"jetpack-cat":{"c":["soldado-76","cassidy","ashe","sombra"],"p":[["Ulterior Motive","Transport Shielding"],["Purrfect Form","Claws Out"]]},"juno":{"c":["sombra","ashe","orisa"],"p":[["Familiar Vitals","Locked On"],["Lift Off","Faster Blaster"]]},"kiriko":{"c":["winston","pharah","echo"],"p":[["Urgent Care","Fortune Teller"],["Ready Step","Foxtrot"]]},"lifeweaver":{"c":["sombra","d-va","pharah"],"p":[["Petal Protection","Dashing Escape"],["Sow the Seed","Superbloom"]]},"lucio":{"c":["ramattra","sombra","moira"],"p":[["Soundwave Rider","Beat Drop"],["Noise Violation","Accelerando"]]},"mercy":{"c":["sombra","soldado-76","cassidy","widowmaker"],"p":[["Angelic Resurrection","Winged Reach"],["Chain Boost","Double Dose"]]},"mizuki":{"c":["pharah","echo"],"p":[["Wellspring","Exposed Soul"],["Resonant Return","Quickstep"]]},"moira":{"c":["d-va","brigitte","reaper"],"p":[["Destruction's Divide","Ethical Nourishment"],["Reversal","Phantom Step"]]},"sombra":{"c":["hanzo","moira","zenyatta"],"p":[["Life Hack","CTRL ALT ESC"],["Data Packet","Cybersecurity"]]},"wuyang":{"c":["d-va","winston"],"p":[["Overflow","Balance"],["Ebb and Flow","Falling Rain"]]},"zenyatta":{"c":["sombra","tracer","junker-queen","zarya"],"p":[["Discordant Repair","Ascendance"],["Focused Destruction","Dual Harmony"]]}};
 const HERO_REASONS={"hudson|brigitte":"Shield Bash atraviesa el paraguas de Hudson.","hudson|doomfist":"Rocket Punch atraviesa el paraguas de Hudson.","hudson|sombra":"EMP cancela el paraguas de Hudson.","d-va|zarya":"El rayo de Zarya no lo absorbe la Matriz de Defensa.","d-va|symmetra":"El rayo de Symmetra no lo absorbe la Matriz de Defensa.","d-va|moira":"El rayo de Moira no lo absorbe la Matriz de Defensa.","d-va|winston":"El rayo de Winston no lo absorbe la Matriz de Defensa.","pharah|cassidy":"Hitscan: presiona a Pharah en el aire.","echo|cassidy":"Hitscan: presiona a Echo en el aire.","pharah|soldado-76":"Hitscan: presiona a Pharah en el aire.","echo|soldado-76":"Hitscan: presiona a Echo en el aire.","ana|kiriko":"Suzu limpia la granada biótica de Ana.","ashe|kiriko":"Suzu limpia la dinamita de Ashe."};
 const HERO_REVIEW=new Set(["wrecking-ball","reinhardt","hazard","echo","doctrine"]);
+/* Perks en español (nombres y descripciones oficiales es-es, vía
+   wiki.counterpick.app/es-es/perks, consultado 27-dic-2026). Mismo orden
+   e índices que HERO_DATA.p en inglés: los votos guardados no se pierden. */
+const HERO_PERKS_ES={"d-mon":[[["Bestia interior","Los impactos de Sable de plasma sanan 40 de salud a Barrera de energía."],["Movilidad de MEKA","Al mantener pulsado Barrera de energía, el combustible consumido por Propulsores se reduce un 30%."]],[["Golpetazo","Golpe arrollador obtiene un 125% de robo de salud."],["Fusión concentrada","El cañón automático de fusión dispara con más potencia, sin dispersión y con una cadencia menor."]]],"d-va":[[["Superconejito","Eyección otorga 75 de exceso de salud temporal y el radio de daño de Meca aumenta un 50%."],["Impulsores mejorados","Golpear a un enemigo con Impulsores inflige un 40% más de daño y aumenta su duración en 0,4 s."]],[["Sistema de escudo","Convierte 100 de salud en escudo. Matriz de defensa recupera escudo por valor de un 25% del daño absorbido."],["Fusión de precisión","Pulsa R para reducir la dispersión de Cañones de fusión un 75% durante 3 s."]]],"domina":[[["Diseño eficiente","Tras usar Matriz de barrera, restaura 50 de escudo y activa la regeneración pasiva de salud."],["Poder ampliado","El alcance del disparo principal de Cañón de fotones aumenta un 20%."]],[["Detonación disruptiva","Los enemigos golpeados por la explosión de Carga de cristal se ralentizan un 30% durante 2 segundos."],["Retiro corporativo","Mientras Matriz de barrera está activa, se puede mover una vez a otra ubicación."]]],"doomfist":[[["Doblete","Golpear a un enemigo contra la pared con Puño cohete recarga la munición del cañón de mano y aumenta la munición en 2."],["Supervivencia del más apto","La mejor defensa... otorga 25 de exceso de salud por eliminaciones y el exceso de salud máximo aumenta en 50."]],[["Réplica","Golpear a un enemigo con Golpe sísmico lo ralentiza un 40% durante 2 s."],["Matriz de poder","Bloqueo de poder absorbe proyectiles durante los primeros 0,8 segundos de duración."]]],"hazard":[[["Reconstitución","Los golpes de Muro afilado sobrecargan Protección de púas con un 25% de energía adicional."],["Celo anárquico","Las púas de Protección de púas obtienen un 40% de robo de salud."]],[["Salto profundo","El alcance de Salto violento aumenta un 20%."],["Empalamientos explosivos","Lanzaespinas marca a los objetivos con espinas. El cuerpo a cuerpo rápido y Salto violento las detonan e infligen 30 de daño explosivo."]]],"junker-queen":[[["Carga desenfrenada","Obtén Imparable y reduce todos los tiempos de reutilización 6 s al usar Masacre."],["Grito de batalla","Grito de mando recarga por completo la escopeta y aumenta la velocidad de recarga de los aliados un 50%."]],[["Willy-Willy","Al recuperar Cuchilla dentada, su radio aumenta un 100% e inflige 30 de daño de impacto adicional."],["Saciedad salvaje","El daño por impacto de Matanza obtiene un 100% de robo de salud."]]],"mauga":[[["Bandolera cinética","Arrollar recarga hasta 150 de munición durante el primer segundo de carga."],["Piromanía","Abrasar a los enemigos con Cañón de cadena incendiario otorga 50 de exceso de salud."]],[["Fuego camina conmigo","Arrollar quema a los enemigos al impactar."],["Combustible de combate","Los críticos otorgan a Mauga 4 de exceso de salud temporal para el siguiente uso de Sobreestimulación cardíaca, hasta un máximo de 150 de exceso de salud."]]],"orisa":[[["Protocolo de defensa","Regeneras 100 de salud cada segundo mientras cargas Terraluvión."],["Fortificación móvil","Mientras Fortificación está activo, Orisa no tiene reducción de velocidad de movimiento ni generación de calor."]],[["Jabalina pesada","La repulsión de Jabalina de energía aumenta un 25% y el daño de impacto contra muros aumenta 15."],["Barrera protectora","Transforma Girojabalina para que lance una barrera."]]],"ramattra":[[["Forma implacable","Las eliminaciones alargan 2 s la duración de Forma de némesis cuando está activa. Este efecto se reduce a la mitad durante Aniquilación."],["Barrera prolongada","La duración y el tamaño de Barrera de vacío aumentan un 25%."]],[["Ráfaga de vacío","El acelerador de vacío lanza periódicamente una ráfaga de 6 proyectiles adicionales durante sus disparos continuos."],["Nanorreparación","Ramattra se sana 100 de salud por segundo mientras permanezca dentro de Vórtice voraz."]]],"reinhardt":[[["Fuego del cruzado","Recupera una carga de Onda de fuego al aturdir a un enemigo, y se pueden conseguir hasta 3."],["Determinación cruzada","Al usar Campo protector, la regeneración pasiva de salud se activa un 75 % antes."]],[["Embate con escudo","Mientras Campo protector está activo, puedes usar para dañar y repeler a los enemigos."],["Furia ardiente","Por cada enemigo que golpeas con Onda de fuego, obtienes un 25% de aumento en la velocidad de ataque durante 2 s."]]],"roadhog":[[["Garfio de chatarra","Acertar con Garfio recarga 4 de munición."],["Ven, cochinillo","El tiempo de reutilización de Garfio se reduce un 80% durante Juego sucio."]],[["Exposición al hogdrógeno","Inhalador también sana a los aliados cercanos un 50% de su capacidad de sanación."],["Tubo de escape tóxico","Los enemigos que se encuentren frente a Roadhog mientras Compactadora de basura esté activa sufren una reducción de velocidad del 30% y reciben 20 de daño por segundo."]]],"sigma":[[["Ciclo cinético","Absorber proyectiles con Agarre cinético también reduce el tiempo de reutilización de Acreción."],["Hiperregeneración","El 30% del daño de las hiperesferas restaura la salud de Barrera experimental."]],[["Hiperasalto","Cada 5 golpes directos con Hiperesferas, tu siguiente ataque cuerpo a cuerpo rápido hace levitar a los enemigos y los repele."],["Levitación","Activa y mantén el doble salto para levitar ligeramente hacia arriba."]]],"winston":[[["Carga eléctrica","Winston obtiene un 7% de velocidad de movimiento por cada enemigo que daña con el disparo principal de Cañón tesla, hasta un 30%."],["Aterrizaje pesado","Durante Rabia primigenia, el daño y el área de Salto potenciado aumentan hasta un 75% mientras estás en el aire."]],[["Cadena de relámpagos","Los disparos secundarios totalmente cargados rebotan hasta a 2 objetivos adicionales."],["Barrera revitalizadora","Campo de fuerza sana a los aliados en su interior 30 de salud por segundo."]]],"wrecking-ball":[[["Rata de rapiña","Los packs de salud recuperan 100 de salud adicional."],["Multibola","Pulsa Q en un periodo de 5 segundos tras usar Campo de minas para desplegar 7 minas más."]],[["Tiempo aéreo","Impacto demoledor se carga durante más tiempo, lo que te otorga control mientras estás en el aire e inflige hasta un 50% más de daño."],["Apisonadora","Los impactos con Bola arrolladora infligen un 125% más de daño a los tanques."]]],"zarya":[[["Saltos y más saltos","La autorrepulsión del disparo secundario aumenta un 75%."],["Refuerzo","Barrera proyectada activa la regeneración de salud aliada y aumenta su velocidad de movimiento un 15%."]],[["Más chicha","Cuando una barrera está activa, infligir daño con el haz de Cañón de partículas genera energía."],["Lanza de energía","El haz del cañón de partículas atraviesa a los enemigos."]]],"anran":[[["A fuego lento","Los enemigos afectados por Ignición arden durante 1,5 segundos más"],["Escudo de calor","Obtienes 50 de exceso de salud cuando usas tu definitiva y por cada enemigo que incendies con ella."]],[["Mecha corta","Impactar en un enemigo con Carga infernal reduce su tiempo de reutilización en 1 s."],["Llama hambrienta","Aumenta en 25 la sanación de los golpes posteriores de Llama danzante."]]],"ashe":[[["Detonador a distancia","Tras usar dinamita, pulsar de nuevo E lo hace denotar tras un retardo de 0,5 segundos."],["Doble cañón","Tras repeler a un enemigo con Recortada, podrás volver a utilizarla una vez más durante 2 segundos."]],[["Picadura de víbora","Acertar 2 disparos con mira consecutivos en un mismo objetivo inflige 25 de daño adicional."],["Ráfaga de aire","Mientras está en el aire, el radio de explosión de Dinamita aumenta un 40%, y devuelve 6 de munición cuando se lanza."]]],"bastion":[[["Bomba inteligente","La repulsión a uno mismo de Granada táctica A-36 aumenta un 25% y no inflige daño."],["Modo recarga","Reduce el tiempo de reutilización de Granada táctica A-36 en 4 segundos cuando se cambian las configuraciones."]],[["Explosivos Lindholm","El arma de Modo asalto dispara proyectiles explosivos lentamente en lugar de usar un cañón rotativo."],["Autorreparación","Pulsa E para sanarte rápidamente."]]],"cassidy":[[["Bang, bang","Cassidy lanza una segunda Granada cegadora que llega más lejos, pero ambas granadas infligen un 40% menos de daño."],["¡Arre!","Después de usar Evasión, Cassidy obtiene un 45% de aumento de velocidad de movimiento que se reduce a lo largo de 2 s."]],[["Resumen rodante","Evasión también sana 15 de salud por cada bala recargada."],["Bala de plata","El disparo secundario de Pacificador se sustituye con un disparo perforador que inflige sangrado. Evasión y Sin perdón restablecen sus tiempos de reutilización."]]],"echo":[[["Municiones aéreas","Echo tiene munición infinita durante el vuelo."],["Escáner parcial","Duplicado comienza con un 30% de su carga de la definitiva."]],[["Andanada total","Bombas lapa dispara 2 proyectiles adicionales."],["Carga concentrada","El alcance de Haz enfocado aumenta 8 metros y la velocidad de movimiento se incrementa un 20% cuando está activo."]]],"emre":[[["Seguridad supresiva","Los proyectiles ligeros de Protocolo de anulación ralentizan a los enemigos un 30% durante 1,5 segundos."],["Agilidad mejorada","Se ha aumentado la velocidad de movimiento de Pistola sifonadora un 15% cuando no está disparando."]],[["Disipador térmico","Los golpes directos con la Pistola sifonadora disipan un 60% de calor y aumentan su duración en 0,1 segundos."],["Adhesión cibernética","Granada cibernética ahora se pega al tocarla, infligiendo 40 puntos de daño extra a los enemigos pegados."]]],"freja":[[["Andanada implacable","Los golpes directos con Apuntado recuperan 5 de munición del virote automático."],["Potenciador de impulso","La distancia de Desplazamiento veloz está aumentada un 20%."]],[["Recuperación aérea","Tras usar Corriente ascendente, sana por 30 de salud cada segundo hasta que Freja toca el suelo."],["Vientos crecientes","Corriente ascendente obtiene una carga adicional."]]],"genji":[[["Cortes fugaces","Cuerpo a cuerpo rápido reduce el tiempo de reutilización de Corte veloz 3 s."],["Sed de dragón","Los tajos de Hoja del dragón obtienen un 30% de robo de salud."]],[["Giro de hoja","Corte veloz inflige 25 de daño adicional en el tiempo si el enemigo tiene menos de la mitad de salud."],["Meditación","Regeneras 50 de salud por segundo mientras Desvío esté activo."]]],"hanzo":[[["Disrupción sónica","Flecha sónica hackea los packs de salud cercanos durante 30 s."],["Furia del dragón","Tras golpear a un enemigo con el disparo principal, tu velocidad de ataque aumenta un 20% durante 1,5 s."]],[["Flecha de escarcha","Pulsa R para preparar una flecha de escarcha explosiva, ralentizando a los enemigos golpeados un 35% durante 2 segundos."],["Flechas de dispersión","En su primer rebote, Tormenta de flechas se divide en 5 proyectiles que infligen un 33% de daño y rebota una vez más."]]],"hudson":[[["Protección antitormentas","La duración de Paraguas blindado aumenta 1 segundo."],["Escucha","Los packs de salud restauran 30 de salud adicional y detectan a los enemigos que los recogen."]],[["Recarga estática","Convierte 100 de salud en escudo. Refriega regenera 75 de escudo en 2 segundos al impactar."],["Derribo","Las eliminaciones restablecen el tiempo de reutilización de Refriega."]]],"junkrat":[[["Nitro","Usa MAYÚS IZQ mientras Rueda explosiva está activa para obtener un impulso rápido de velocidad. Esto reduce el daño de Rueda explosiva un 50%."],["¡Bueeen viaje!","Tras lanzarse por los aires con Mina de conmoción, Junkrat obtiene un 35% más de velocidad de ataque durante 3 s."]],[["Reciclaje de mina","Las eliminaciones con Mina de conmoción restauran una carga."],["Cañón de lanzamiento","Se ha aumentado la velocidad de los proyectiles de Lanzagranadas un 25%."]]],"mei":[[["Pista de patinaje","Los aliados con Ventisca obtienen un 20% de velocidad de movimiento aumentada y sanación de 50 de salud por segundo."],["Propulsión glacial","El doble salto crea un pequeño pilar de hielo que impulsa a Mei hacia el aire."]],[["Criogenización","Golpear continuamente a los enemigos con el disparo principal los congela durante un breve período."],["Criotormenta","Criónica ralentiza a los enemigos cercanos e inflige 70 de daño por segundo."]]],"pharah":[[["Fuerza de conmoción","Disparo de conmoción inflige hasta 30 de daño de explosión."],["Escudos Helix","Convierte 125 de salud en escudo. Los golpes directos con el lanzacohetes activan la regeneración pasiva de escudo."]],[["Reservas de combustible","Impulso proporciona un 50% de combustible. Aumenta la sobrecarga de combustible máxima un 100%."],["Salva de cohetes","Tras usar una habilidad de movimiento, tu siguiente disparo principal también dispara dos minicohetes en espiral, cada uno de los cuales explota e inflige 30 de daño."]]],"reaper":[[["Siega de almas","Reúnes almas de los enemigos caídos para restaurar 50 de salud."],["Espectro persistente","Salir de Forma espectral otorga un 20% de velocidad de movimiento durante 2 s."]],[["Traslación sombría","Paso de las tinieblas ahora es un 25% más rápido, pero se reduce el alcance un 25%."],["Dedo suelto","Usar una habilidad restablece el tiempo de reutilización de Gatillos calamitosos."]]],"shion":[[["Instinto de supervivencia","La duración del exceso de salud de Evasión aumenta en 1 s."],["Máquina X","Ejecución inflige un 20% más de daño a los enemigos con menos de la mitad de salud."]],[["Repostar","Vuelta salvaje restaura inmediatamente 50 de salud y regenera 20 de salud cada segundo mientras está activa."],["Caras de la muerte","Obtiene el resto de pasivas de funciones secundarias de daño (reconocimiento, especialista y tirador)."]]],"sierra":[[["Vuelo completo","Aumenta el vuelo de Dron de anclaje y el alcance del enganche un 20%."],["Agarre firme","La dispersión de las balas de Rifle hélice se reduce un 70% más rápido y se amplia un 30% más lento."]],[["Drones médicos","Los drones de anclaje tienen un botiquín que puede sanar a Sierra."],["Fijada","Golpear a un enemigo con Disparo rastreador aumenta tu velocidad de ataque un 20% durante 2 segundos."]]],"sojourn":[[["Sobrecarga","La energía máxima del cañón de riel aumenta en 50 mientras Supercarga está activa."],["Campo de deceleración","Los enemigos golpeados por Disparo inmovilizador se ralentizan un 25%."]],[["Generadores de fricción","Maniobra evasiva genera hasta 75 de energía."],["Doble propulsor","Maniobra evasiva obtiene una carga adicional y la altura del salto pasa a ser movimiento lateral. El tiempo de reutilización aumenta 2 s."]]],"soldado-76":[[["Propulsión de hélices","Se ha aumentado la velocidad de los proyectiles de Cohetes hélice un 50%."],["Salva táctica","Durante Visor táctico, el tiempo de reutilización de Cohetes hélice se reduce un 80% y no interrumpe los disparos de Rifle de pulsos pesado."]],[["Zancada completa","La bonificación de velocidad de movimiento de Sprint aumenta gradualmente un 20% adicional a lo largo de 1,5 s."],["Estimulantes","Estimulantes sustituye a Campo biótico. Al usarlo, Soldado: 76 recupera 30 de salud cada s y obtiene un 20% más de velocidad de ataque durante 5 s."]]],"symmetra":[[["Capacidad de vigilancia","Torreta centinela obtiene una carga adicional."],["Alineamiento perfecto","El alcance del disparo principal de Proyector de fotones aumenta un 20%."]],[["Barrera flotante","En su lugar, Teletransportador obtiene la opción de crear una barrera que se mueve hacia delante. Pulsar de nuevo E ralentiza el movimiento de la barrera."],["Batería de escudo","Symmetra regenera 20 de escudo por segundo mientras está a 10 m de su teletransportador."]]],"torbjorn":[[["Hora del martillo","Te mueves un 15% más rápido si Martillo de forja está equipado."],["Precalentado","Fusión nuclear activa Sobrecarga."]],[["Pernos de anclaje","El alcance de lanzamiento de Desplegar torreta aumenta un 25% y se puede colocar en paredes y techos."],["Torreta sobrecargada","Sobrecarga mejora tu torreta durante 5 s, lo que aumenta su salud y el daño que inflige."]]],"tracer":[[["Regeneración temporal","La regeneración de salud pasiva se activa un 100% más rápido."],["Recarga cinética","Los golpes cuerpo a cuerpo recargan 12 de munición."]],[["Packs de traslación","Los packs de salud restauran 1 carga de Traslación."],["Entramado cuántico","Regresión otorga 50 de exceso de salud y 20 de munición que se reduce con el tiempo."]]],"vendetta":[[["Filo extra","Corte proyectado cuesta un 25% menos de energía."],["Tormenta enfurecida","Espiral de tajos continúa girando, golpeando 3 veces más por 30 de daño en una zona amplia."]],[["Golpe drenante","Los golpes desde arriba obtienen un 40% de robo de salud."],["Implacable","Arremetida se puede acumular 3 veces más, aumentando la velocidad de ataque un 5% y la velocidad de movimiento un 3% por acumulación."]]],"venture":[[["Excavación profunda","La distancia de Perforación es un 50% mayor mientras está bajo tierra."],["Emoción de la excavación","Mientras Impacto tectónico está activo, los tiempos de reutilización se recargan un 300% más rápido."]],[["Extensor inteligente","Potencia Excavación inteligente con E para aumentar su alcance máximo de proyectil un 100 % durante 4 s."],["De barro hasta arriba","Infligir daño con Paliza otorga hasta 40 de escudo de Determinación exploradora."]]],"widowmaker":[[["Eficiencia con la mira","Los disparos con la mira cuestan 3 de munición en lugar de 5."],["Instinto de francotirador","Los disparos con mira cargan un 100% más rápido durante 2 s tras usar Gancho."]],[["Mina rastreadora","Mina venenosa ahora dispara dardos con veneno a los enemigos a menos de 10 m y permanece encendida después de activarse."],["Mordisco de viuda","Los disparos con mira pueden cargarse hasta un 125%, atravesando a los enemigos cuando están completamente cargados."]]],"ana":[[["Anestesia local","Dardo sedante explota al impactar, lo que ralentiza a los enemigos y les inflige 45 de daño durante 3 s."],["Suero de velocidad","Nanoestimulantes otorga un aumento de un 25% de la velocidad de movimiento a Ana y a su objetivo."]],[["Rebote biótico","Tras explotar, Granada biótica rebota y vuelve a explotar, lo que causa 60 de daño y sanación."],["Cazarrecompensas","Los disparos con la mira del rifle biótico pueden infligir críticos a los enemigos."]]],"baptiste":[[["Campo expandido","El radio de Campo de inmortalidad es un 30% más grande."],["Energía de asalto","Energía regeneradora ahora otorga a Baptiste un 20% más de velocidad de ataque durante 3 s."]],[["Sanación automatizada","Al usar una habilidad, se activa la torreta sobre el hombro de Baptiste, la cual dispara periódicamente hasta 3 veces a aliados. Cada disparo restaura 40 de salud."],["Botas cohete","Mientras estés en el aire con las Exobotas, usa ESPACIO para lanzarte hacia delante horizontalmente."]]],"brigitte":[[["Médica de combate","Los ataques cuerpo a cuerpo contra enemigos reducen el tiempo de reutilización de Kit de reparación en 0,75 s."],["Subida de moral","Inspiración dura 3 segundos más cuando se activa con Lanzamiento de mangual."]],[["Golpe inspirador","Carga con escudo otorga un 25% más de velocidad de movimiento durante 2 s. Al golpear a un enemigo con Carga con escudo se aplica inmediatamente un efecto de sanación completo de Inspiración."],["Latigazo cervical","La repulsión de Lanzamiento de mangual puede estampar a los enemigos contra las paredes, lo que inflige 60 de daño adicional."]]],"doctrine":[[["Salvación","Drones vigorizantes sanan 40 de salud al aplicarlos."],["Succión sanguinaria","Te sanas un 50% del daño infligido con Cetro eterno con Imbuir."]],[["Transfusión","El daño infligido reduce el tiempo de reutilización de Imbuir."],["El precio de la vida","Sacrificas 25 de salud máxima. La sanación de Cetro eterno aumenta un 20%."]]],"illari":[[["Construcción rápida","Helioterapia se construye un 300% más rápido y su tiempo de reutilización se reduce 2 segundos."],["Solsticio de verano","Sol cautivo le otorga a Illari un 20% de aumento en la velocidad de ataque y vuelo y alarga su vuelo 3 segundos."]],[["Erupción solar","Pulsa mientras usas el haz sanador de Rifle solar para sanar a los aliados frente a Illari hasta un máximo de 100 p. de salud."],["Quemadura solar","Erupción quema a los enemigos y les inflige 50 de daño adicional durante 3 s."]]],"jetpack-cat":[[["Segundas intenciones","Un 12% de sanación de Patiproyectiles bióticos se recupera en combustible."],["Transporte protegido","Obtén hasta 50 de salud de escudo extra mientras transportas a otro héroe."]],[["Ronroneo perfecto","Cada pulso de Ronroneo contiene 3 olas."],["Garras fuera","Cuerpo a cuerpo rápido se potencia cada 6 segundos, hiriendo a los enemigos con 40 de daño y ralentizándolos un 30% durante 1 s."]]],"juno":[[["Constantes vitales familiares","Torpedos de púlsar fijan a los aliados un 35% más rápido."],["Objetivo fijado","El tiempo de reutilización de Torpedos de púlsar se reduce en 1 s por cada enemigo golpeado."]],[["Despegue","Cubrebotas marciano ahora puede tener un triple salto."],["Mediarma rápida","Mientras Impulso de planeo está activo, Mediarma dispara continuamente."]]],"kiriko":[[["Atención de urgencia","La velocidad de proyectil de Ofuda de sanación aumenta un 50 % al rastrear aliados que tienen menos de la mitad de salud."],["Vidente","Los impactos de kunái lanzan 2 Ofudas de sanación a un aliado que tengas delante."]],[["Paso preparado","Paso ligero otorga a Kiriko un 40% de ataque aumentado y velocidad de recarga durante 3 segundos."],["Baile","Suzu de protección otorga un 25% más de velocidad de movimiento a los aliados durante 4 segundos."]]],"lifeweaver":[[["Protección petaloide","Los aliados recuperan 20 de salud por segundo mientras están en la Plataforma petaloide."],["Escape vertiginoso","La distancia de Paso regenerador ha aumentado un 20%."]],[["Siembra de semillas","Realiza un ataque cuerpo a cuerpo con Brote sanador para lanzar una semilla. Otro aliado puede recogerla para obtener exceso de salud y velocidad de movimiento."],["Floración masiva","Cuando se clavan suficientes espinas en 2,5 s, estallan e infligen 40 de daño adicional."]]],"lucio":[[["Trotaondas sonoras","Trotamuros potencia la próxima Onda sonora, aumentando su repulsión un 25% y su daño un 50%."],["Subidón","Subidón está activo durante 4 s al lanzar Barrera de sonido."]],[["Música muy alta","El alcance de Cambio de pista aumenta un 150% mientras Subidón esté activo."],["Acelerando","Consigue un 15% de velocidad de ataque mientras está activa la canción de velocidad de Lúcio, triplicado durante Subidón."]]],"mercy":[[["Resurrección angelical","Mercy obtiene 100 de exceso de salud tras lanzar Resurrección."],["Alcance alado","El alcance de Ángel de la guarda aumenta un 20%."]],[["Potenciación en cadena","El aumento de daño de Bastón caduceo aumenta un 5% y se vincula a un segundo aliado cercano."],["Doble dosis","Sanación instantánea obtiene una carga adicional, pero la sanación base se reduce en 10."]]],"mizuki":[[["Manantial","La generación de Aura reparadora se ha aumentado un 25%."],["Alma expuesta","Golpear a un enemigo con Cadena vinculante aumenta el daño que le infliges un 30% durante 2 segundos."]],[["Regreso resonante","Sanación Kasa rebota una vez más. Cada rebote aumenta la sanación en 10 puntos."],["Paso rápido","Mientras está activo Regreso Katashiro, los aliados en el Aura reparadora obtienen un 15% de aumento de velocidad de movimiento."]]],"moira":[[["División destructora","Coalescencia permite alternar entre sanación pura o daño puro, con un 30% más de efecto."],["Nutrición ética","Orbe biótico sana 30 de salud instantáneamente a los aliados con los que interactúe."]],[["Reversión","La reactivación de Orbe biótico invierte su trayectoria."],["Paso fantasmal","Evanescencia dura 0,5 s más y aumenta la altura del salto un 50%."]]],"sombra":[[["Hackeo vital","PEM aplica Parche a todos los aliados cercanos."],["CTRL ALT ESC","Teletransportarse con Baliza de translocación inicia una regeneración de salud pasiva cuando tienes menos de la mitad de salud."]],[["Paquete de datos","Si hackeas los packs de salud con Parche, su tiempo de reutilización principal se reduce en 4 s."],["Ciberseguridad","La sanación de Ciberespacio se duplica en aliados con la salud por debajo de la mitad."]]],"wuyang":[[["Desborde","Obtienes 10 de munición y un 50% de recursos de sanación mientras Torrente impetuoso esté activo."],["Equilibrio","Cuando infliges daño con orbes de agua, aumenta un 30% la sanación de la pasiva Flujo restaurativo durante 2 s."]],[["Flujo y reflujo","Ola guardiana retorna hasta su ubicación inicial."],["Lluvia arreciante","Controla 3 orbes de agua a la vez que infligen un 60% menos de daño y tiene un 25% menos de radio de explosión potenciada."]]],"zenyatta":[[["Reparación discordante","Zenyatta obtiene un 15% de robo de vida contra enemigos con Orbe de discordia."],["Ascensión","Activa y mantén el doble salto para planear hasta 3 s."]],[["Destrucción concentrada","El disparo secundario se carga un 20% más rápido y se puede almacenar 1 orbe de destrucción extra."],["Armonía dual","Obtienes un segundo Orbe de armonía, pero ambos sanan con una efectividad de un 70%."]]]};
+const perkEs=(id,level,i)=>HERO_PERKS_ES[id]?.[level]?.[i]||[(HERO_DATA[id]?.p[level]||[])[i]||"",""];
+const perkNamesEs=id=>[0,1].flatMap(l=>[0,1].map(i=>perkEs(id,l,i)[0]));
 
 const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
 const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon","Top 500":"top-500"};
@@ -1861,7 +1867,7 @@ function categoryRowsHtml(c,st,animate=true){
 function classicClueHtml(c,st){
  const fails=st.attempts.filter(a=>!a.ok).length;
  if(fails<4)return `<div class="hint-row locked"><span class="bulb">🔒</span><span class="hlab">Pista final</span><span>Se desbloquea al cuarto fallo, para tu último intento (llevas ${fails})</span></div>`;
- const perks=((HERO_DATA[c.hero.id]||{}).p||[]).flat();
+ const perks=perkNamesEs(c.hero.id);
  const pool=[{lab:"Pista de habilidad",txt:"Una de sus habilidades es «"+classicOf(c.hero).ability+"»"},
   ...perks.map(p=>({lab:"Pista de perk",txt:"Una de sus perks es «"+p+"»"}))];
  const clue=pool[seeded(c.day+"-clue-"+c.hero.id,pool.length)()];
@@ -1971,7 +1977,7 @@ function dailyChallenge(slot=dailySlot){
  if(type==="habilidad4"||type==="perk"){
   const pool=type==="perk"?HEROES.filter(h=>(HERO_DATA[h.id]?.p||[]).flat().length):HEROES;
   const h=pool[rnd()%pool.length];
-  const perk=type==="perk"?(HERO_DATA[h.id].p.flat())[rnd()%HERO_DATA[h.id].p.flat().length]:null;
+  const perk=type==="perk"?perkNamesEs(h.id)[rnd()%4]:null;
   const options=pickOptions(rnd,HEROES.map(x=>x.id),h.id,4);
   return{day,slot,type,hero:h,perk,options,correctValue:h.id,
    title:type==="perk"?"¿De quién es esta perk?":"¿De quién es esta habilidad?",
@@ -3733,13 +3739,14 @@ VIEWS.panel=function(){
 
 
 /* ---------- HÉROES PRIVADO (solo admin, en pruebas) ----------
-   Fichas, counters, cara a cara, comparador 5v5 y perks con voto.
+   Fichas, counters, comparador 5v5, recomendación y perks con voto.
    Datos: counters esports.gg 15-dic-2026; perks wiki.counterpick
    (nombres desde Blizzard). Sin motivos inventados: si no consta,
    se dice "sin verificar" para que Maykzzz lo compruebe en juego. */
-let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",a:"ana",b:"tracer",
+let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",
  compA:["reinhardt","cassidy","ashe","ana","brigitte"],
  compB:["winston","tracer","genji","lucio","kiriko"],
+ recRival:["winston","tracer","genji","lucio","kiriko"],
  perkHero:"ana",perkAll:false};
 let perkVotes={counts:{},mine:{},loaded:false};
 const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map(h=>h.id);
@@ -3796,7 +3803,6 @@ function hxFichaView(){
     ${HERO_REVIEW.has(h.id)?'<p class="hx-warn">⚠️ Counters en revisión: las fuentes no coinciden del todo.</p>':""}
     <div class="hx-actions">
      <button class="btn" onclick="heroUI.mode='counters';VIEWS.heroes()">Ver counters</button>
-     <button class="btn ghost" onclick="heroUI.a='${h.id}';heroUI.mode='cara';VIEWS.heroes()">Cara a cara</button>
      <button class="btn ghost" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
     </div>
     <h3 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h3>
@@ -3806,9 +3812,8 @@ function hxFichaView(){
    </div></div>
   <div class="hx-perk-mini"><h3>⭐ Perks</h3>
    <div class="hx-perk-cols">
-    <div><div class="hx-level minor">NIVEL 1 · MENOR</div>${perks[0].map(p=>`<div class="hx-perk-name">${esc(p)}</div>`).join("")}</div>
-    <div><div class="hx-level major">NIVEL 2 · MAYOR</div>${perks[1].map(p=>`<div class="hx-perk-name">${esc(p)}</div>`).join("")}</div>
-   </div><p class="small mut">Nombres en inglés de momento, sin verificar en español. Vota en la pestaña Perks.</p></div>
+    ${[0,1].map(l=>`<div><div class="hx-level ${l?"major":"minor"}">NIVEL ${l+1} · ${l?"MAYOR":"MENOR"}</div>${perks[l].map((p,i)=>{const [n,d]=perkEs(h.id,l,i);return `<div class="hx-perk-name">${esc(n)}${d?`<span class="hx-perk-desc">${esc(d)}</span>`:""}</div>`}).join("")}</div>`).join("")}
+   </div><p class="small mut">Perks en español. Vota cuál prefieres en la pestaña Perks.</p></div>
  </section>`;
 }
 function heroCountersView(){
@@ -3818,7 +3823,7 @@ function heroCountersView(){
    <div><div class="hx-eyebrow">COUNTERS DE</div><h2>${esc(h.name)}</h2>
    <div class="hx-actions"><button class="btn ghost small-btn" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
    <button class="btn ghost small-btn" onclick="heroUI.perkHero='${h.id}';heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
-   <button class="btn ghost small-btn" onclick="heroUI.a='${h.id}';heroUI.mode='cara';VIEWS.heroes()">Cara a cara</button></div></div></div>
+</div></div></div>
   <h3 class="hx-h bad">🔴 Le hacen counter</h3>
   <div class="hx-cards big">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
   <h3 class="hx-h good">🟢 Le va bien contra</h3>
@@ -3828,29 +3833,6 @@ function heroCountersView(){
 }
 function heroOptions(role,sel){return HEROES.filter(h=>!role||h.role===role)
  .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("")}
-function heroVerdict(a,b){
- if(a===b)return{win:"",text:"Es el mismo héroe: espejo total, manda quién lo juega mejor."};
- const aWins=heroCounters(b).includes(a),bWins=heroCounters(a).includes(b);
- if(aWins&&!bWins)return{win:a,text:heroById(a).name+" es favorable contra "+heroById(b).name+"."};
- if(bWins&&!aWins)return{win:b,text:heroById(b).name+" es favorable contra "+heroById(a).name+"."};
- return{win:"",text:"Sin ventaja clara en la lista de counters: igualado no demostrado, depende de mapa, ultis y nivel."};
-}
-function heroCara(){
- const a=heroById(heroUI.a),b=heroById(heroUI.b),v=heroVerdict(a.id,b.id);
- const loser=v.win?(v.win===a.id?b:a):null;
- const alts=loser?heroCounters(loser.id===a.id?b.id:a.id).slice(0,4):[];
- const side=(h,key)=>`<div class="hx-face ${v.win===h.id?"win":v.win?"lose":""}">
-   ${v.win===h.id?'<span class="hx-crown">👑 GANA</span>':""}
-   <img src="assets/renders/${h.id}.png" alt="${esc(h.name)}" onerror="this.src='assets/heroes/${h.id}.png'">
-   <select onchange="heroUI.${key}=this.value;VIEWS.heroes()" aria-label="Elegir héroe">${heroOptions("",h.id)}</select>
-   <div class="hx-face-role">${esc(h.role)}</div></div>`;
- return `<section class="hx-detail"><h2 class="hx-title">CARA A <span>CARA</span></h2>
-  <p class="mut">Elige dos héroes y mira quién lleva ventaja según la lista de counters. Sin porcentajes inventados.</p>
-  <div class="hx-face-wrap">${side(a,"a")}<div class="hx-vs-big">VS</div>${side(b,"b")}</div>
-  <div class="hx-verdict"><b>${esc(v.text)}</b>
-   ${loser?`<p>Si juegas ${esc(loser.name)} y te cuesta, prueba: ${alts.map(id=>esc(heroById(id).name)).join(", ")||"sin alternativas en la lista"}.</p>`:""}
-   <p class="small mut">${esc(heroReason(loser?.id||"",v.win)||"Motivo sin verificar todavía.")}</p></div></section>`;
-}
 const COMP_ROLES=["Tanque","DPS","DPS","Support","Support"];
 function heroCompScore(A,B){
  let score=0,known=0;const edges=[];
@@ -3862,18 +3844,88 @@ function heroCompScore(A,B){
 }
 function heroComp(){
  const r=heroCompScore(heroUI.compA,heroUI.compB);
- const label=r.score>=3?"Ventaja clara de tu equipo":r.score>0?"Ventaja ligera de tu equipo":
-  r.score<=-3?"Ventaja clara del rival":r.score<0?"Ventaja ligera del rival":"Sin ventaja según counters conocidos";
+ const wins=r.edges.filter(e=>e[2]>0),losses=r.edges.filter(e=>e[2]<0);
+ const neutros=25-r.known;
+ const label=r.score>=3?"🟢 Ventaja clara de tu equipo":r.score>0?"🟢 Ventaja ligera de tu equipo":
+  r.score<=-3?"🔴 Ventaja clara del rival":r.score<0?"🔴 Ventaja ligera del rival":
+  "⚪ Neutro: ningún equipo lleva ventaja según los counters conocidos";
  const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
-    <span><span class="hx-slot-role">${COMP_ROLES[i]}</span>
+    <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
     <select onchange="heroUI.${key}[${i}]=this.value;VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+ const edgeList=(edges,cls,empty)=>edges.length
+  ?`<div class="hx-edges">${edges.map(([x,y])=>`<span class="hx-edge ${cls}">${esc(heroById(x).name)} › ${esc(heroById(y).name)}</span>`).join("")}</div>`
+  :`<p class="small mut">${empty}</p>`;
  return `<section class="hx-detail"><h2 class="hx-title">TU EQUIPO <span>VS</span> RIVAL</h2>
-  <p class="mut">Comparador 5v5: puntúa solo los cruces de counter conocidos. No garantiza la partida: mapa, ultis y nivel mandan.</p>
-  <div class="hx-comp">${col(heroUI.compA,"compA","🟦 Tu equipo")}<div class="hx-vs-big">VS</div>${col(heroUI.compB,"compB","🟧 Rival")}</div>
+  <p class="mut">Elige los cinco héroes de cada equipo (1 tanque, 2 de daño y 2 supports) y te digo quién lleva ventaja <b>solo por counters</b>.</p>
+  <div class="hx-how">
+   <span><b class="good">+1 ventaja</b> cada vez que un héroe tuyo hace counter a uno rival.</span>
+   <span><b class="bad">−1 desventaja</b> cada vez que un héroe rival hace counter a uno tuyo.</span>
+   <span><b>0 neutro</b> si en la lista no consta counter entre esos dos (no significa empate seguro).</span>
+  </div>
+  <div class="hx-comp">${col(heroUI.compA,"compA","🟦 Tu equipo")}<div class="hx-vs-big">VS</div>${col(heroUI.compB,"compB","🟧 Equipo rival")}</div>
   <div class="hx-verdict ${r.score>0?"good":r.score<0?"bad":""}"><b>${label}</b>
-   <p>Puntuación de cruces: <b>${r.score>0?"+":""}${r.score}</b> · cruces con counter conocido: ${r.known} de 25.</p>
-   ${r.edges.length?`<div class="hx-edges">${r.edges.map(([x,y,s])=>`<span class="hx-edge ${s>0?"good":"bad"}">${esc(heroById(x).name)} › ${esc(heroById(y).name)}</span>`).join("")}</div>`:""}
+   <p>Puntuación total: <b>${r.score>0?"+":""}${r.score}</b> = ${wins.length} ventaja${wins.length===1?"":"s"} − ${losses.length} desventaja${losses.length===1?"":"s"}.
+   De los 25 cruces posibles (5 tuyos × 5 rivales), ${neutros} son neutros o sin counter conocido.</p>
+   <h3 class="hx-h good">🟢 Tus ventajas (${wins.length}) · tu héroe › rival al que counterea</h3>
+   ${edgeList(wins,"good","Ningún héroe tuyo consta como counter de los rivales.")}
+   <h3 class="hx-h bad">🔴 Tus desventajas (${losses.length}) · rival › tu héroe al que counterea</h3>
+   ${edgeList(losses,"bad","Ningún rival consta como counter de los tuyos.")}
+   <p class="small mut">Ojo: esto no garantiza ganar. El mapa, las ultis, las perks y quién juega mejor pesan tanto o más que los counters.</p>
+  </div></section>`;
+}
+/* Recomendación: mejor equipo counter (1 tanque, 2 daño, 2 supports)
+   contra un equipo rival, solo con la lista de counters existente.
+   Puntos por candidato: +2 por rival al que counterea, −1 por rival que
+   le hace counter a él. Al equipo se le suma +3 por cada rival que quede
+   countereado por al menos uno de los cinco (cobertura). Se prueban todas
+   las combinaciones 1/2/2 y gana la de más puntos. Los héroes rivales no
+   pueden salir recomendados (nada de espejo): se busca counter, no copia. */
+function heroRecommend(rival){
+ const cand=role=>HEROES.filter(h=>h.role===role&&!rival.includes(h.id)).map(h=>{
+  const beats=rival.filter(y=>heroCounters(y).includes(h.id));
+  const weak=rival.filter(y=>heroCounters(h.id).includes(y));
+  return{id:h.id,role,beats,weak,pts:beats.length*2-weak.length}});
+ const tanks=cand("Tanque"),dps=cand("DPS"),sups=cand("Support");
+ let best=null;
+ for(const t of tanks)for(let i=0;i<dps.length;i++)for(let j=i+1;j<dps.length;j++)
+  for(let k=0;k<sups.length;k++)for(let l=k+1;l<sups.length;l++){
+   const team=[t,dps[i],dps[j],sups[k],sups[l]];
+   const covered=new Set(team.flatMap(c=>c.beats)).size;
+   const score=team.reduce((s,c)=>s+c.pts,0)+covered*3;
+   if(!best||score>best.score)best={team,score,covered};
+  }
+ return best;
+}
+function heroRec(){
+ const rival=heroUI.recRival,r=heroRecommend(rival);
+ const used=new Set(rival);
+ const opts=(role,sel)=>HEROES.filter(h=>h.role===role&&(!used.has(h.id)||h.id===sel))
+  .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("");
+ const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>`
+   <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
+    <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
+    <select onchange="heroUI.recRival[${i}]=this.value;VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+ const pick=c=>{const h=heroById(c.id);
+  const rev=c.beats.some(y=>heroEdgeReview(y,c.id));
+  return `<div class="hx-rec-pick">
+   <img src="assets/heroes/${c.id}.png" alt="">
+   <div><b>${esc(h.name)}</b> <span class="hx-card-role" style="display:inline">${c.role==="DPS"?"Daño":esc(c.role)}</span>
+   ${rev?'<span class="hx-chip review" style="position:static">REVISAR</span>':""}
+   <div class="small">${c.beats.length
+     ?"🟢 Counterea a: <b>"+c.beats.map(y=>esc(heroById(y).name)).join(", ")+"</b>"
+     :"⚪ Sin counter conocido contra este equipo: entra para completar el rol."}
+   ${c.weak.length?`<br>🔴 Ojo, le hacen counter: ${c.weak.map(y=>esc(heroById(y).name)).join(", ")}`:""}</div></div></div>`};
+ const sinCubrir=rival.filter(y=>!r.team.some(c=>c.beats.includes(y)));
+ return `<section class="hx-detail"><h2 class="hx-title">EQUIPO <span>RECOMENDADO</span></h2>
+  <p class="mut">Pon los cinco héroes del <b>equipo rival</b> y te devuelvo el equipo que mejor les hace counter según la lista: <b>1 tanque, 2 de daño y 2 supports</b>, sin repetir héroe y sin copiar a ningún rival.</p>
+  <div class="hx-comp" style="grid-template-columns:1fr 1fr">${rivalCol}
+   <div class="hx-comp-col"><h3>🟩 Juega esto contra ellos</h3>
+   ${r.team.map(pick).join("")}</div></div>
+  <div class="hx-verdict ${sinCubrir.length?"":"good"}">
+   <p><b>Cobertura:</b> este equipo counterea a <b>${r.covered} de los 5</b> rivales.
+   ${sinCubrir.length?"Sin counter en la lista para: <b>"+sinCubrir.map(y=>esc(heroById(y).name)).join(", ")+"</b> (puede ser que la lista no lo recoja, no que no exista).":"Todos los rivales tienen al menos un counter en tu equipo. 🎉"}</p>
+   <p class="small mut">Cómo se calcula: cada héroe suma por los rivales a los que counterea y resta si algún rival le hace counter a él; además se premia cubrir a rivales distintos. Solo usa la lista de counters de esta sección, sin sinergias inventadas: mapa, ultis y nivel siguen mandando.</p>
   </div></section>`;
 }
 async function loadPerkVotes(){
@@ -3905,17 +3957,18 @@ function heroPerks(){
     const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
     return `<button type="button" class="hx-allperk" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()">
      <img src="assets/heroes/${h.id}.png" alt=""><b>${esc(h.name)}</b>
-     <span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(p[0][w0])}</span>
-     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(p[1][w1])}</span></button>`}).join("")}</div></section>`;
+     <span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(perkEs(h.id,0,w0)[0])}</span>
+     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(perkEs(h.id,1,w1)[0])}</span></button>`}).join("")}</div></section>`;
  }
  const h=heroById(heroUI.perkHero),perks=HERO_DATA[h.id].p;
  const pair=(level,idx,title)=>{const c=perkVotes.counts[h.id+"|"+level]||[0,0];
   const total=c[0]+c[1],mine=perkVotes.mine[h.id+"|"+level];
   return `<div class="hx-perk-pair"><div class="hx-level ${level}">${title}</div>
-   ${perks[idx].map((p,i)=>{const pct=total?Math.round(c[i]/total*100):0;
+   ${perks[idx].map((p,i)=>{const pct=total?Math.round(c[i]/total*100):0;const [pn,pd]=perkEs(h.id,idx,i);
     return `<button type="button" class="hx-perk ${mine===i?"mine":""} ${total&&perkWinner(h.id,level)===i?"winner":""}"
      onclick="votePerk('${h.id}','${level}',${i})">
-     <span class="hx-perk-top"><b>${esc(p)}</b><span>${total?pct+"%":"–"}</span></span>
+     <span class="hx-perk-top"><b>${esc(pn)}</b><span>${total?pct+"%":"–"}</span></span>
+     ${pd?`<span class="hx-perk-desc">${esc(pd)}</span>`:""}
      <span class="hx-bar"><span style="width:${pct}%"></span></span>
      <span class="small mut">${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
     </button>`}).join("")}</div>`};
@@ -3927,7 +3980,7 @@ function heroPerks(){
    <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
    <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>
   <div class="hx-perk-cols">${pair("minor",0,"NIVEL 1 · MENOR")}${pair("major",1,"NIVEL 2 · MAYOR")}</div>
-  <p class="small mut">Votos de la comunidad de MaykzzzPlay, no pick rate del juego. Nombres en inglés sin verificar en español.</p>
+  <p class="small mut">Votos de la comunidad de MaykzzzPlay, no pick rate del juego. Perks en español, con su descripción.</p>
  </section>`;
 }
 VIEWS.heroes=function(){
@@ -3938,18 +3991,18 @@ VIEWS.heroes=function(){
    ${AUTH.user?"":'<button class="btn" onclick="openLogin()">Iniciar sesión</button>'}</div>`;
   return;
  }
- const modes=[["fichas","📇 Fichas"],["counters","🎯 Counters"],["cara","⚔️ Cara a cara"],
-  ["equipos","🛡️ Equipos 5v5"],["perks","⭐ Perks"]];
+ const modes=[["fichas","📇 Fichas"],["counters","🎯 Counters"],
+  ["equipos","🛡️ Equipos 5v5"],["recomendacion","🧭 Recomendación"],["perks","⭐ Perks"]];
  $("#main").innerHTML=`<div class="hx-wrap">
   <div class="hx-banner"><div><div class="hx-eyebrow">🔒 PRIVADO · SOLO TÚ · EN PRUEBAS</div>
    <h1>HÉROES <span>Y COUNTERS</span></h1>
-   <p>55 héroes · counters · cara a cara · comparador de equipos · perks con votación.</p></div>
+   <p>55 héroes · counters · comparador de equipos · recomendación counter · perks en español con votación.</p></div>
    <img src="assets/logo.png" alt=""></div>
   <div class="hx-tabs">${modes.map(([id,label])=>`<button class="${heroUI.mode===id?"on":""}"
    onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
   ${heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
-    heroUI.mode==="cara"?heroCara():heroUI.mode==="equipos"?heroComp():heroPerks()}
-  <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks wiki.counterpick.app (nombres desde Blizzard).
+    heroUI.mode==="equipos"?heroComp():heroUI.mode==="recomendacion"?heroRec():heroPerks()}
+  <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks en español wiki.counterpick.app/es-es (nombres y descripciones desde Blizzard).
   Lo marcado «revisar» o «sin verificar» no se publica hasta que lo compruebes en partida.</p></div>`;
 };
 
@@ -4092,6 +4145,7 @@ function closeWelcome(){
  try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}
  document.querySelector("#welcomeOverlay")?.remove();
  showChristmasIfDue();
+ showNewsIfDue();
 }
 function showWelcomeIfFirst(){
  try{if(localStorage.getItem(WELCOME_KEY))return}catch(e){return}
@@ -4126,6 +4180,7 @@ const XMAS_KEY="maykzzzplay-navidad-2026-vista";
 function closeChristmas(){
  try{localStorage.setItem(XMAS_KEY,"1")}catch(e){}
  document.querySelector("#christmasOverlay")?.remove();
+ showNewsIfDue();
 }
 function showChristmasIfDue(){
  if(madridDay()>="2026-12-27")return;
@@ -4156,6 +4211,36 @@ function showChristmasIfDue(){
  ov.addEventListener("click",e=>{if(e.target===ov)closeChristmas()});
  document.body.appendChild(ov);
  ov.querySelector(".xmas-discord")?.focus();
+}
+
+
+/* Novedades 27 dic 2026: una sola vez por navegador. */
+const NEWS_KEY="maykzzzplay-novedades-20261227-vista";
+function closeNews(){
+ try{localStorage.setItem(NEWS_KEY,"1")}catch(e){}
+ document.querySelector("#newsOverlay")?.remove();
+}
+function showNewsIfDue(){
+ try{if(localStorage.getItem(NEWS_KEY))return}catch(e){return}
+ if(document.querySelector("#newsOverlay"))return;
+ if(document.querySelector("#welcomeOverlay"))return;
+ if(document.querySelector("#christmasOverlay"))return;
+ const ov=document.createElement("div");
+ ov.id="newsOverlay";ov.className="welcome-overlay";
+ ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
+ ov.setAttribute("aria-label","Novedades de MaykzzzPlay");
+ ov.innerHTML=`<div class="welcome-card">
+  <button class="welcome-x" onclick="closeNews()" aria-label="Cerrar novedades">✕</button>
+  <img class="welcome-logo" src="${logoSrc()}" alt="MaykzzzPlay">
+  <div class="welcome-kicker">✨ Novedades ✨</div>
+  <h2 class="welcome-title">¡NOVEDADES EN<br><span class="welcome-brand">MAYKZZZ<span>PLAY</span></span>!</h2>
+  <p class="welcome-text">🎮 Ahora hay <b>cinco juegos diarios</b> con retos nuevos. Complétalos para ganar sobres y seguir completando tu colección de cartas. 🃏</p>
+  <p class="welcome-text" style="margin-top:12px">🏆 Y recuerda: <b>torneo todos los domingos</b> en directo. Crea tu equipo y apuntaos en la sección Torneos.</p>
+  <button class="btn welcome-btn" onclick="closeNews()">¡A jugar! 🎮</button>
+ </div>`;
+ ov.addEventListener("click",e=>{if(e.target===ov)closeNews()});
+ document.body.appendChild(ov);
+ ov.querySelector(".welcome-btn")?.focus();
 }
 
 /* Tema navideño temporal: no cambia botones ni estructura, solo
@@ -4200,6 +4285,7 @@ function initChristmasTheme(){
 renderChrome();
 showWelcomeIfFirst();
 showChristmasIfDue();
+showNewsIfDue();
 initChristmasTheme();
 VIEWS.inicio();
 loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});

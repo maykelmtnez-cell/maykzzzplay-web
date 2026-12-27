@@ -1249,3 +1249,9 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 @media(max-width:560px){.xmas-logo{width:120px;height:120px}}
 
 .member-card.online-glow{border:2px solid #2ecc71;box-shadow:0 0 14px rgba(46,204,113,.55),0 0 4px rgba(46,204,113,.8)}
+
+.switch-wrap{display:inline-flex;align-items:center;gap:8px}
+.switch{width:52px;height:28px;border-radius:999px;border:2px solid var(--border);background:#3a4356;position:relative;cursor:pointer;padding:0;transition:background .2s}
+.switch .switch-dot{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:#2ecc71;border-color:#2ecc71}
+.switch.on .switch-dot{left:26px}

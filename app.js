@@ -1460,10 +1460,14 @@ function tCard(t){
   ${t.waitlist.length?`<br>En espera: ${t.waitlist.map((s,i)=>(i+1)+". "+esc(s.name)).join(", ")}`:""}
   ${t.winner?`<br>🏆 Ganador: <b>${esc(t.winner)}</b>`:""}</p>
   <div class="row">
+   ${isAdmin()?`<span class="switch-wrap" title="${t.open===false?"Inscripciones cerradas":"Inscripciones abiertas"}">
+      <button type="button" class="switch ${t.open===false?"":"on"}" onclick="toggleTournamentOpen('${t.id}')" aria-label="Abrir o cerrar inscripciones"><span class="switch-dot"></span></button>
+      <span class="small">${t.open===false?"Cerrado":"Abierto"}</span></span>`:""}
    ${mine?`<button class="btn ghost" onclick="leaveTournament('${t.id}')">Retirarme</button>`
      :wait?`<span class="tag red">En lista de espera · puesto ${waitPos}</span>
             <button class="btn ghost" onclick="leaveTournament('${t.id}')">Salir de la espera</button>`
-     :`<button class="btn" onclick="joinTournament('${t.id}')">Apuntarme</button>`}
+     :t.open===false?`<button class="btn red" disabled style="opacity:.85;cursor:not-allowed">Próximamente</button>`
+     :`<button class="btn" style="background:#2ecc71;border-color:#2ecc71;color:#0b1220" onclick="joinTournament('${t.id}')">Apuntarme</button>`}
    ${t.desc?`<button class="btn ghost" onclick="showTournamentRules('${t.id}')">📜 Reglas</button>`:""}
    ${isAdmin()?`<button class="btn ghost" onclick="editTournament('${t.id}')">Editar torneo</button>`:""}
    ${isAdmin()&&!t.winner?`<button class="btn ghost" onclick="closeTournament('${t.id}')">Marcar ganador</button>`:""}
@@ -1512,14 +1516,21 @@ function saveTournament(id){
   while(t.cap&&t.signups.length<t.cap&&t.waitlist.length)t.signups.push(t.waitlist.shift());
   if(dateChanged&&t.signups.length)
    notify("Cambio de fecha: "+title,"El torneo se mueve al "+new Date(data.when).toLocaleString("es-ES")+". Avisa a tu equipo.");}
- else{S.tournaments.unshift({id:uid(),signups:[],waitlist:[],invites:[],winner:"",...data});
+ else{S.tournaments.unshift({id:uid(),signups:[],waitlist:[],invites:[],winner:"",open:false,...data});
   notify("Nuevo torneo: "+title,data.format+" en "+data.server+", el "+new Date(data.when).toLocaleString("es-ES")+".","Comunidad");}
  save();closeModal();VIEWS[tab]();
 }
 function deleteTournament(id){
  if(!adminOnly())return;
  if(confirm("¿Borrar este torneo?")){S.tournaments=S.tournaments.filter(t=>t.id!==id);save();closeModal();VIEWS[tab]()}}
+function toggleTournamentOpen(id){
+ if(!adminOnly())return;
+ const t=S.tournaments.find(x=>x.id===id);if(!t)return;
+ t.open=!t.open;save();VIEWS[tab]();
+}
 function joinTournament(id){
+ const tt=S.tournaments.find(x=>x.id===id);
+ if(tt&&tt.open===false){alert("Las inscripciones de este torneo todavía no están abiertas.");return}
  if(!needProfile())return;
  const t=S.tournaments.find(x=>x.id===id),team=myTeam();
  if((t.format==="5v5"||t.format==="6v6")&&!team){

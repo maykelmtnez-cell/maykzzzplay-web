@@ -861,8 +861,11 @@ function parseJsonArray(v) {
   catch { return []; }
 }
 let membersCache={at:0,data:null};
-async function members(env) {
-  if(membersCache.data&&Date.now()-membersCache.at<60000)return json(membersCache.data);
+async function members(env, request) {
+  const sessionUser = request ? await readSession(env, request) : null;
+  const viewer = sessionUser ? await resolveUser(env, sessionUser) : null;
+  const viewerAdmin = isAdmin(env, viewer);
+  if(!viewerAdmin&&membersCache.data&&Date.now()-membersCache.at<60000)return json(membersCache.data);
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada", detalle: dbError }, 503);
   const now = Date.now();
@@ -874,7 +877,7 @@ async function members(env) {
             u.avatar, u.profile_name, u.rank, u.role, u.server, u.team,
             u.heroes, u.instagram, u.twitch_social, u.discord,
             u.profile_battletag, u.wins_solo, u.wins_team, u.badges,
-            u.flash_until, u.created_at, u.game_points, u.game_streak,
+            u.flash_until, u.created_at, u.last_seen, u.game_points, u.game_streak,
             u.best_streak, u.cards_owned, u.packs_opened, u.platform,
             u.presentation, u.duo_hours, u.duo_roles, u.duo_modes,
             u.name_color, u.firma, u.sub_tier, u.sub_since, u.sub_last_seen, u.sub_checked_at,
@@ -938,9 +941,10 @@ async function members(env) {
       nameColor: memberSub.privileges ? cleanNameColor(r.name_color) : "",
       firma: memberSub.privileges ? cleanFirma(r.firma) : "",
       subMonths: memberSub.privileges ? memberSub.months : 0,
+      ...(viewerAdmin ? { lastSeen: r.last_seen || 0 } : {}),
     };
   }));
-  membersCache={at:Date.now(),data:{ok:true,members:list,now}};return json(membersCache.data);
+  if(!viewerAdmin)membersCache={at:Date.now(),data:{ok:true,members:list,now}};return json({ok:true,members:list,now});
 }
 
 /* ---------- Mensajería real: privados 1a1 + chat general ----------
@@ -1865,7 +1869,7 @@ export default {
     if (path === "/api/presence/offline" && request.method === "POST") return presence(env, request, true);
     if (path === "/api/presence/status" && request.method === "POST") return presenceStatus(env, request);
     if (path === "/api/profile" && request.method === "POST") return syncProfile(env, request);
-    if (path === "/api/members" && request.method === "GET") return members(env);
+    if (path === "/api/members" && request.method === "GET") return members(env, request);
     if (path === "/api/messages" && request.method === "GET") return listConversations(env, request);
     if (path === "/api/messages" && request.method === "POST") return sendPrivateMessage(env, request);
     if (path === "/api/messages/thread" && request.method === "GET") return getThread(env, request);

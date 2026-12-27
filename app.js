@@ -3138,6 +3138,19 @@ async function loadMembers(force){
  }
  if(tab==="miembros")renderMembersList();
 }
+
+function lastSeenLabel(m){
+ if(!isAdmin()||!m.lastSeen)return "";
+ const diff=Date.now()-m.lastSeen;
+ let txt,color;
+ if(diff<=2*60000){txt="En línea";color="#2ecc71";}
+ else if(diff<3600000){const n=Math.max(1,Math.round(diff/60000));txt=`Hace ${n} min`;color="#2ecc71";}
+ else if(diff<86400000){const n=Math.round(diff/3600000);txt=`Hace ${n} hora${n===1?"":"s"}`;color="#2ecc71";}
+ else if(diff<7*86400000){const n=Math.round(diff/86400000);txt=`Hace ${n} día${n===1?"":"s"}`;color="#f1c40f";}
+ else if(diff<30*86400000){const n=Math.round(diff/(7*86400000));txt=`Hace ${n} semana${n===1?"":"s"}`;color="#e67e22";}
+ else{const n=Math.round(diff/(30*86400000));txt=`Hace ${n} mes${n===1?"":"es"}`;color="#e74c3c";}
+ return `<div class="small" style="color:${color};font-weight:700">● ${txt}</div>`;
+}
 function memberCard(m,idx,showFlashCountdown=false){
  const flash=m.flashUntil>Date.now();
  const compact=showFlashCountdown;
@@ -3173,6 +3186,7 @@ function memberCard(m,idx,showFlashCountdown=false){
    ${compact?(platform?`<span class="tag platform-chip">${platform==="PC"?"🖥️ PC":"🎮 Consola"}</span>`:'<span class="small">Sin plataforma</span>'):""}
   </div>
   <div class="small member-team">${m.team?"🛡️ "+esc(m.team):"Sin equipo"}</div>
+  ${lastSeenLabel(m)}
   ${showFlashCountdown&&flash?`<div class="member-flash">⚡ Visible <b data-cd="${m.flashUntil}">${countdown(m.flashUntil)}</b></div>`:""}
  </article>`;
 }

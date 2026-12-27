@@ -1439,7 +1439,7 @@ VIEWS.torneos=function(){
  $("#main").innerHTML=`<div class="spread"><h1>🏆 Torneos</h1>
  ${isAdmin()?'<button class="btn" style="font-size:20px" onclick="editTournament()">+ Crear torneo</button>':""}</div>
  <p class="mut">Lo especial de la comunidad. Formatos <b>1v1</b>, <b>3v3</b>, <b>5v5</b> y <b>6v6</b>, con cupo y lista de espera. Los crea el administrador; tú solo tienes que apuntarte.</p>
- <div class="grid">${S.tournaments.length?S.tournaments.map(t=>tCard(t)).join("")
+ <div class="grid">${S.tournaments.length?[...S.tournaments].sort((a,b)=>new Date(a.when)-new Date(b.when)).map(t=>tCard(t)).join("")
   :`<div class="card"><p class="mut">Sin torneos anunciados. El primero saldrá aquí y en Inicio.</p></div>`}</div>`;
  tickCountdowns();
 };

@@ -1452,7 +1452,7 @@ function tCard(t){
   <div class="spread"><h3 style="margin:0">${esc(t.title)}</h3>
    <span class="chiprow"><span class="tag org">${esc(t.format)}</span>
    <span class="tag" style="background:${SERVER_COLOR[t.server]};color:#0b1220">${esc(t.server)}</span></span></div>
-  ${t.desc?`<p class="mut">${esc(t.desc)}</p>`:""}
+
   <p class="small">📅 ${new Date(t.when).toLocaleString("es-ES",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}<br>
   👥 ${t.signups.length}${t.cap?"/"+t.cap:""} apuntados${t.cap?" · "+Math.max(0,t.cap-t.signups.length)+" cupos libres":""}${t.waitlist.length?" · "+t.waitlist.length+" en lista de espera":""}</p>
   ${prizes?`<p style="margin:8px 0"><b class="cond" style="font-size:19px">Premios</b>${prizes}</p>`:""}
@@ -1464,9 +1464,16 @@ function tCard(t){
      :wait?`<span class="tag red">En lista de espera · puesto ${waitPos}</span>
             <button class="btn ghost" onclick="leaveTournament('${t.id}')">Salir de la espera</button>`
      :`<button class="btn" onclick="joinTournament('${t.id}')">Apuntarme</button>`}
+   ${t.desc?`<button class="btn ghost" onclick="showTournamentRules('${t.id}')">📜 Reglas</button>`:""}
    ${isAdmin()?`<button class="btn ghost" onclick="editTournament('${t.id}')">Editar torneo</button>`:""}
    ${isAdmin()&&!t.winner?`<button class="btn ghost" onclick="closeTournament('${t.id}')">Marcar ganador</button>`:""}
   </div></div>`;
+}
+function showTournamentRules(id){
+ const t=S.tournaments.find(x=>x.id===id);if(!t)return;
+ modal(`<h2 style="margin-top:0">📜 ${esc(t.title)}</h2>
+ <div style="white-space:pre-wrap;line-height:1.55">${esc(t.desc||"")}</div>
+ <div class="row" style="margin-top:16px"><button class="btn" onclick="closeModal()">Cerrar</button></div>`);
 }
 function editTournament(id){
  if(!adminOnly())return;

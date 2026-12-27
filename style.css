@@ -1247,3 +1247,5 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 
 .xmas-logo{width:150px;height:150px;border-radius:0;object-fit:contain}
 @media(max-width:560px){.xmas-logo{width:120px;height:120px}}
+
+.member-card.online-glow{border:2px solid #2ecc71;box-shadow:0 0 14px rgba(46,204,113,.55),0 0 4px rgba(46,204,113,.8)}

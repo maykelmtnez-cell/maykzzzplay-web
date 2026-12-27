@@ -3067,7 +3067,7 @@ function toggleDuoHidden(){S.duo.hidden=!S.duo.hidden;save();renderDuoSettings(t
 function saveDuoSettings(){saveDuoCard()}
 
 /* ---------------- MIEMBROS + PERFIL PÚBLICO ---------------- */
-let membersData=null,membersError="",membersQ="",membersRole="",membersTimer=null;
+let membersData=null,membersError="",membersQ="",membersRole="",membersSort="",membersTimer=null;
 function localMember(){
  const p=S.profile;if(!p)return null;
  const payload=publicProfilePayload()||{name:p.name,rank:p.rank,role:p.role,server:p.server,
@@ -3117,6 +3117,13 @@ VIEWS.miembros=function(){
   <select id="mb-role" style="max-width:220px" onchange="membersRole=this.value;renderMembersList()">
    <option value="">Todos los roles</option>
    ${["Tanque","DPS","Support","Flex"].map(r=>`<option ${r===membersRole?"selected":""}>${r}</option>`).join("")}
+  </select>
+  <select id="mb-sort" style="max-width:260px" onchange="membersSort=this.value;renderMembersList()">
+   <option value="" ${!membersSort?"selected":""}>Ordenar por…</option>
+   <option value="rank-desc" ${membersSort==="rank-desc"?"selected":""}>Rango: de más a menos</option>
+   <option value="rank-asc" ${membersSort==="rank-asc"?"selected":""}>Rango: de menos a más</option>
+   <option value="seen-desc" ${membersSort==="seen-desc"?"selected":""}>Conexión: más reciente primero</option>
+   <option value="seen-asc" ${membersSort==="seen-asc"?"selected":""}>Conexión: más antigua primero</option>
   </select>
  </div><div id="friendsBody"></div><div id="membersBody"><div class="card"><p class="mut">Cargando miembros…</p></div></div>`;
  loadMembers(!!membersData);loadFriends();
@@ -3172,7 +3179,8 @@ function memberCard(m,idx,showFlashCountdown=false){
    :matches===1?" · Coincide solo "+(sameServer?"el servidor":"la plataforma")+" contigo"
    :" · No coincide ni servidor ni plataforma contigo";
  }
- return `<article class="card hoverable member-card${compact?" flash-card"+flashMatchClass:""}${normFirma(m.firma)?" has-firma":""}" style="${firmaStyle(m.firma)}" onclick="openPublicProfileByIndex(${idx})"
+ const onlineGlow=isAdmin()&&m.lastSeen&&Date.now()-m.lastSeen<=2*60000;
+ return `<article class="card hoverable member-card${onlineGlow?" online-glow":""}${compact?" flash-card"+flashMatchClass:""}${normFirma(m.firma)?" has-firma":""}" style="${firmaStyle(m.firma)}" onclick="openPublicProfileByIndex(${idx})"
    title="Ver perfil de ${esc(m.name)}${flashMatchTitle}">
   <div class="member-head">${av}
    <div style="flex:1;min-width:0">
@@ -3198,7 +3206,10 @@ function renderMembersList(){
  const filtered=indexed.filter(({m})=>
   (!membersRole||m.role===membersRole)&&
   (!q||[m.name,m.team,m.server,m.role,m.battletag].join(" ").toLowerCase().includes(q)));
- const flash=filtered.filter(({m})=>m.flashUntil>Date.now());
+ if(membersSort==="rank-desc")filtered.sort((x,y)=>RANKS.indexOf(y.m.rank)-RANKS.indexOf(x.m.rank));
+ else if(membersSort==="rank-asc")filtered.sort((x,y)=>RANKS.indexOf(x.m.rank)-RANKS.indexOf(y.m.rank));
+ else if(membersSort==="seen-desc")filtered.sort((x,y)=>(y.m.lastSeen||0)-(x.m.lastSeen||0));
+ else if(membersSort==="seen-asc")filtered.sort((x,y)=>(x.m.lastSeen||0)-(y.m.lastSeen||0));
  clearTimeout(membersTimer);
  const nextExpiry=Math.min(...membersData.map(m=>m.flashUntil).filter(t=>t>Date.now()),Infinity);
  if(Number.isFinite(nextExpiry))

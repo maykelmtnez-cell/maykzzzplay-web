@@ -2560,8 +2560,6 @@ function finishDaily(c,ok,points,attempts){
   S.game.lastDay=c.day;
  }
  S.game.bestStreak=Math.max(S.game.bestStreak||0,S.game.streak);
- notify(ok?"🎉 Juego superado":"Juego completado",
-  "Has ganado "+points+" puntos"+(packs?" y "+packs+" sobre(s) por completar los cinco":"")+".");
  checkBadges();save();if(packs>0)playSound("pack");renderDaily();
 }
 function answerDaily(){

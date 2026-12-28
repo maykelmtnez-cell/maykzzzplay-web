@@ -892,6 +892,30 @@ async function syncProfile(env, request) {
    reinicio diario (resetDays) solo la puede crear el administrador,
    y solo en su propia cuenta. */
 const PERSONAL_RARITIES = ["comun", "rara", "epica", "legendaria", "arte"];
+/* Rareza asignada por fecha de salida (misma tabla que en app.js):
+   10 épicas más antiguas, 15 raras y 30 comunes más modernas. La
+   rareza guardada común/rara/épica se pone donde le toca al limpiar
+   el estado; legendaria y arte completo no se tocan. */
+const ASSIGNED_RARITY = {
+  bastion: "epica", cassidy: "epica", "d-va": "epica", genji: "epica",
+  hanzo: "epica", junkrat: "epica", lucio: "epica", mei: "epica",
+  mercy: "epica", pharah: "epica",
+  reaper: "rara", reinhardt: "rara", roadhog: "rara", "soldado-76": "rara",
+  symmetra: "rara", torbjorn: "rara", tracer: "rara", widowmaker: "rara",
+  winston: "rara", zarya: "rara", zenyatta: "rara", ana: "rara",
+  sombra: "rara", orisa: "rara", doomfist: "rara",
+  moira: "comun", brigitte: "comun", "wrecking-ball": "comun",
+  ashe: "comun", baptiste: "comun", sigma: "comun", echo: "comun",
+  "junker-queen": "comun", kiriko: "comun", sojourn: "comun",
+  ramattra: "comun", lifeweaver: "comun", illari: "comun",
+  mauga: "comun", venture: "comun", juno: "comun", hazard: "comun",
+  freja: "comun", wuyang: "comun", vendetta: "comun", anran: "comun",
+  domina: "comun", emre: "comun", "jetpack-cat": "comun",
+  mizuki: "comun", sierra: "comun", shion: "comun", "d-mon": "comun",
+  doctrine: "comun", hudson: "comun" };
+const storedRarity = (id, rarity) =>
+  rarity === "legendaria" || rarity === "arte"
+    ? rarity : (ASSIGNED_RARITY[id] || "comun");
 const personalNum = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));
 const personalDayOk = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 function cleanPersonalResult(r) {
@@ -943,7 +967,8 @@ function cleanPersonalState(src) {
     const c = rawCol[id];
     if (!c || typeof c !== "object") continue;
     collection[id] = {
-      rarity: PERSONAL_RARITIES.includes(c.rarity) ? c.rarity : "comun",
+      rarity: storedRarity(id,
+        PERSONAL_RARITIES.includes(c.rarity) ? c.rarity : "comun"),
       count: Math.min(10000, Math.max(1, personalNum(c.count, 10000) || 1)) };
   }
   const streak = personalNum(g.streak, 10000);

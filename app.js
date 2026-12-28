@@ -166,6 +166,41 @@ if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.i
    nuevos tras el reinicio llevan finishedAt posterior y se quedan. */
 // __PERSONAL_MERGE_START__
 const PERSONAL_RARITIES=["comun","rara","epica","legendaria","arte"];
+/* Rareza asignada del álbum por fecha de salida del héroe (28 dic 2026):
+   los 10 más antiguos épicos, los 15 siguientes raras y los 30 más
+   modernos comunes. Los 21 de lanzamiento (24 may 2016) se desempatan
+   por orden alfabético. Legendaria y arte completo siguen saliendo
+   para todos en los sobres. La rareza guardada de cada carta ya
+   conseguida se pone donde le toca según esta tabla (suba o baje),
+   salvo legendaria y arte completo, que no se tocan nunca. */
+const ASSIGNED_RARITY={
+ /* Épicas (10): Bastion, Cassidy, D.Va, Genji, Hanzo, Junkrat, Lúcio,
+    Mei, Mercy, Pharah */
+ bastion:"epica",cassidy:"epica","d-va":"epica",genji:"epica",hanzo:"epica",
+ junkrat:"epica",lucio:"epica",mei:"epica",mercy:"epica",pharah:"epica",
+ /* Raras (15): Reaper, Reinhardt, Roadhog, Soldado: 76, Symmetra,
+    Torbjörn, Tracer, Widowmaker, Winston, Zarya, Zenyatta, Ana, Sombra,
+    Orisa, Doomfist */
+ reaper:"rara",reinhardt:"rara",roadhog:"rara","soldado-76":"rara",
+ symmetra:"rara",torbjorn:"rara",tracer:"rara",widowmaker:"rara",
+ winston:"rara",zarya:"rara",zenyatta:"rara",ana:"rara",sombra:"rara",
+ orisa:"rara",doomfist:"rara",
+ /* Comunes (30): Moira, Brigitte, Wrecking Ball, Ashe, Baptiste, Sigma,
+    Echo, Junker Queen, Kiriko, Sojourn, Ramattra, Lifeweaver, Illari,
+    Mauga, Venture, Juno, Hazard, Freja, Wuyang, Vendetta, Anran, Domina,
+    Emre, Jetpack Cat, Mizuki, Sierra, Shion, D.Mon, Doctrine, Hudson */
+ moira:"comun",brigitte:"comun","wrecking-ball":"comun",ashe:"comun",
+ baptiste:"comun",sigma:"comun",echo:"comun","junker-queen":"comun",
+ kiriko:"comun",sojourn:"comun",ramattra:"comun",lifeweaver:"comun",
+ illari:"comun",mauga:"comun",venture:"comun",juno:"comun",hazard:"comun",
+ freja:"comun",wuyang:"comun",vendetta:"comun",anran:"comun",domina:"comun",
+ emre:"comun","jetpack-cat":"comun",mizuki:"comun",sierra:"comun",
+ shion:"comun","d-mon":"comun",doctrine:"comun",hudson:"comun"};
+function assignedRarity(id){return ASSIGNED_RARITY[id]||"comun"}
+/* Rareza que se guarda de una carta conseguida: legendaria/arte se
+   quedan como están; común/rara/épica pasa a la asignada por fecha. */
+function storedRarity(id,rarity){
+ return rarity==="legendaria"||rarity==="arte"?rarity:assignedRarity(id)}
 function personalNum(v,max){const n=Math.floor(Number(v)||0);return Math.min(max,Math.max(0,n))}
 function personalDayOk(d){return typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)}
 function normalizePersonalResult(r){
@@ -214,7 +249,8 @@ function normalizePersonalState(src){
  for(const id of Object.keys(rawCol).sort().slice(0,55)){
   if(!/^[a-z0-9-]{2,30}$/.test(id))continue;
   const c=rawCol[id];if(!c||typeof c!=="object")continue;
-  collection[id]={rarity:PERSONAL_RARITIES.includes(c.rarity)?c.rarity:"comun",
+  collection[id]={rarity:storedRarity(id,
+    PERSONAL_RARITIES.includes(c.rarity)?c.rarity:"comun"),
    count:Math.min(10000,Math.max(1,personalNum(c.count,10000)||1))};
  }
  const streak=personalNum(g.streak,10000);
@@ -282,6 +318,21 @@ function mergePersonalStates(a,b){
   seenBadges:[...x.seenBadges,...y.seenBadges]});
 }
 // __PERSONAL_MERGE_END__
+/* Migración al cargar: las cartas ya conseguidas se mueven a la
+   rareza que les toca por fecha (Ana en común pasa a rara, una
+   moderna en épica baja a común). Legendaria/arte no se tocan y
+   no se pierde ninguna carta ni cantidad. */
+if(S.collection&&typeof S.collection==="object"&&!Array.isArray(S.collection)){
+ let changed=false;
+ for(const id of Object.keys(S.collection)){
+  const c=S.collection[id];
+  if(c&&typeof c==="object"){
+   const r=storedRarity(id,c.rarity);
+   if(r!==c.rarity){c.rarity=r;changed=true}
+  }
+ }
+ if(changed)try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}
+}
 function personalStateFromS(){
  return normalizePersonalState({game:S.game,packs:S.packs,
   collection:S.collection,credits:S.credits,opened:S.opened,
@@ -2578,12 +2629,7 @@ const RARITIES=[["comun","Común",65,"#9fb3c8",30],["rara","Rara",26,"#3fa9f5",6
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
-function assignedRarity(id){
- let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;
- let r=h%100;
- for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return RARITIES[i][0];r-=RARITIES[i][2]}
- return "arte";
-}
+/* assignedRarity y ASSIGNED_RARITY están arriba, junto al estado personal. */
 function cardHtml(h,rarity,count){
  const meta=rarityMeta(rarity),idx=HEROES.indexOf(h)+1;
  const roleIcon={"Tanque":"🛡️","DPS":"⚔️","Support":"✚"}[h.role];
@@ -2631,7 +2677,7 @@ function packHtml(withBadge=true){
    <div class="pt">Sobre de héroes</div>
    <img src="assets/logo.png" alt="Sobre MaykzzzPlay">
    <div class="pc">5 cartas</div>
-   <div class="pb">La última es la mejor</div>
+   <div class="pb">¿Te tocará una legendaria?</div>
   </div>
   ${withBadge&&S.packs?`<span class="pack-badge">${S.packs}</span>`:""}
  </div>`;
@@ -2651,8 +2697,7 @@ function renderCollection(){
   <div class="pack-title" style="font-size:40px">${S.packs} sobre(s)</div>
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
-  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre, la última siempre épica o mejor
-  y todos los héroes con la misma probabilidad: común 65 %, rara 26 %, épica 7 %, legendaria 1,5 % y arte completo 0,5 %. Las duplicadas dan créditos para crear la carta que te falte.</p>
+  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre y todos los héroes con la misma probabilidad. Cada héroe tiene su rareza fija por fecha de salida: 30 comunes, 15 raras y 10 épicas. En el sobre puede salirte en legendaria dorada (1,5 %) o arte completo (0,5 %). Las duplicadas dan créditos para crear la carta que te falte.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>
@@ -2688,7 +2733,7 @@ function startOpenPack(){
  packState={phase:"sealed",cards:[],revealed:0};
  modal(`<div class="pack-kicker">Sobre de héroes</div>
   <div class="pack-title">¿Qué te tocará?</div>
-  <p class="pack-sub">Toca el sobre para abrirlo. 5 cartas, la última es la mejor.</p>
+  <p class="pack-sub">Toca el sobre para abrirlo. 5 cartas, ¿te tocará una legendaria?</p>
   <button class="pack-tap" onclick="tearPack()" aria-label="Abrir el sobre">${packHtml(false)}</button>
   <div class="row" style="justify-content:center;margin-top:18px">
    <button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`,"pack-mbox");
@@ -2707,10 +2752,18 @@ function dealPack(){
  const cards=[];
  for(let i=0;i<5;i++){
   const h=HEROES[Math.floor(Math.random()*HEROES.length)];
-  const ri=rollRarity(i===4?2:0),rarity=RARITIES[ri][0];
-  const dup=!!S.collection[h.id],credits=dup?ri+1:0;
-  if(dup){S.collection[h.id].count++;S.credits+=credits;
-   if(RARITIES.findIndex(r=>r[0]===S.collection[h.id].rarity)<ri)S.collection[h.id].rarity=rarity}
+  const ri=rollRarity(i===4?2:0),rolled=RARITIES[ri][0];
+  const existing=S.collection[h.id],dup=!!existing,credits=dup?ri+1:0;
+  /* La rareza base de cada héroe es fija por fecha: en el sobre solo
+     puede subir a legendaria/arte (y arte no baja a legendaria). Si
+     sale común/rara/épica, la carta queda en su rareza asignada. Se
+     muestra la rareza final guardada, la misma que verá en el álbum. */
+  const rarity=(rolled==="legendaria"||rolled==="arte"||
+    existing?.rarity==="legendaria"||existing?.rarity==="arte")
+   ?PERSONAL_RARITIES[Math.max(PERSONAL_RARITIES.indexOf(rolled),
+     PERSONAL_RARITIES.indexOf(existing?.rarity||"comun"))]
+   :assignedRarity(h.id);
+  if(dup){existing.count++;S.credits+=credits;existing.rarity=rarity}
   else S.collection[h.id]={rarity,count:1};
   cards.push({h,rarity,dup,credits});
  }
@@ -2724,10 +2777,10 @@ function renderPackReveal(){
  modal(`<div class="pack-kicker">Sobre de héroes</div>
   <div class="pack-title">${all?"¡Esto te ha tocado!":"Carta "+Math.min(revealed+1,5)+" de 5"}</div>
   <p class="pack-sub">${all?"Pasa el ratón por encima para ver el brillo de cada carta."
-   :"Toca la siguiente carta para darle la vuelta. La última es la mejor."}</p>
+   :"Toca la siguiente carta para darle la vuelta."}</p>
   <div class="reveal-row" id="reveal-row">${cards.map((c,i)=>{
    const flipped=i<revealed,isNext=i===revealed;
-   const foot=!flipped?(isNext?(i===4?"⭐ La mejor… ¡tócame!":"Tócame"):"···")
+   const foot=!flipped?(isNext?(i===4?"⭐ ¡La última, tócame!":"Tócame"):"···")
     :c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} créditos</span>`
     :`<span class="flip-foot new">¡Nueva en tu álbum!</span>`;
    const sparks=legendary&&i===4?Array.from({length:22},(_,k)=>
@@ -2773,7 +2826,7 @@ function revealNextCard(){
  const next=document.querySelector(`.flip-wrap[data-i="${packState.revealed}"] .flip`);
  if(next){next.classList.add("next");next.setAttribute("onclick","revealNextCard()");
   const nf=next.closest(".flip-wrap").querySelector(".flip-foot");
-  nf.textContent=packState.revealed===4?"⭐ La mejor… ¡tócame!":"Tócame"}
+  nf.textContent=packState.revealed===4?"⭐ ¡La última, tócame!":"Tócame"}
  const title=document.querySelector(".pack-mbox .pack-title");
  if(title)title.textContent=packState.revealed>=5?"¡Esto te ha tocado!":"Carta "+(packState.revealed+1)+" de 5";
  if(packState.revealed>=5)setTimeout(renderPackReveal,780);

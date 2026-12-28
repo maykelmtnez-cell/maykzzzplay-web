@@ -1,5 +1,12 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 28 dic 2026 (caché v=20261228w): Counters deja el diseño de pares
+> ganador > flecha > perdedor con cruz (eso se queda solo en los
+> cruces de Equipos 5v5) y se ve igual que Fichas: arte principal
+> grande, rol/ulti y nombre, y tarjetas «TE GANA» / «COUNTER» con
+> foto grande, nombre y rol, sin parte de perks. La ventana al pulsar
+> una tarjeta usa esa misma tarjeta, sin flecha ni cruz.
+>
 > 28 dic 2026 (caché v=20261228u): en la selección de personaje de
 > Fichas y Counters ya no va el logo de rol sobre la foto (tapaba la
 > cara); la selección de Perks ya no lo llevaba. Counters pasa a la

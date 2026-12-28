@@ -1092,30 +1092,6 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-chip{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;letter-spacing:.6px;padding:3px 7px;border-radius:999px}
 .hx-chip.bad{background:#c62f42;color:#fff}.hx-chip.good{background:#15965c;color:#fff}
 .hx-chip.review{top:auto;bottom:40px;background:#ffd23f;color:#231a00}
-/* Counters como la ficha: tarjetas grandes ganador > flecha > tachado */
-.hx-vs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(252px,100%),1fr));gap:10px}
-.hx-vs-card{border:1px solid #2b5ea8;background:#0c1e3c;color:#fff;padding:12px 10px 10px;cursor:pointer;
- text-align:center;transition:.15s;overflow:hidden}
-.hx-vs-card:hover{transform:translateY(-3px)}
-.hx-vs-card.bad{border-color:#8e2f3c}.hx-vs-card.good{border-color:#1f7a4d}
-.hx-vs-row{display:flex;align-items:flex-start;justify-content:center;gap:8px}
-.hx-vs-side{display:grid;justify-items:center;gap:2px;min-width:0}
-.hx-vs-pic{position:relative;display:block;width:92px;height:92px}
-.hx-vs-pic img{width:92px;height:92px;object-fit:cover;display:block;border:2px solid #3fa9f5;box-sizing:border-box;background:#081831}
-.hx-vs-card.good .hx-vs-side.win img{border-color:#2fd6a3;box-shadow:0 0 0 2px rgba(47,214,163,.35)}
-.hx-vs-card.bad .hx-vs-side.win img{border-color:#ff5a6e;box-shadow:0 0 0 2px rgba(255,90,110,.35)}
-.hx-vs-side.lose img{opacity:.88;filter:grayscale(.25) brightness(.85)}
-.hx-vs-pic .hx-edge-cross::before,.hx-vs-pic .hx-edge-cross::after{height:8px}
-.hx-vs-name{font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
-.hx-vs-role{color:#9fb6d4;font-size:11px}
-.hx-vs-arrow{display:grid;place-items:center;height:92px;flex:0 0 auto}
-.hx-vs-arrow .hx-edge-arrow{width:34px;height:24px;margin-top:0}
-.hx-vs-card.good .hx-vs-arrow{color:#2fd6a3;filter:drop-shadow(0 0 5px rgba(47,214,163,.65))}
-.hx-vs-card.bad .hx-vs-arrow{color:#ff5a6e;filter:drop-shadow(0 0 5px rgba(255,90,110,.7))}
-.hx-vs-foot{display:flex;justify-content:center;gap:6px;margin-top:9px}
-.hx-vs-tag{font-size:10px;font-weight:800;letter-spacing:.6px;padding:3px 8px;border-radius:999px}
-.hx-vs-tag.bad{background:#c62f42;color:#fff}.hx-vs-tag.good{background:#15965c;color:#fff}
-.hx-vs-tag.review{background:#ffd23f;color:#231a00}
 .hx-warn{background:rgba(255,210,63,.14);border:1px solid #ffd23f;color:#ffe29a;padding:9px 12px;border-radius:6px}
 .hx-perk-head{display:flex;gap:18px;align-items:center}
 .hx-perk-head>img{height:150px;max-width:180px;object-fit:contain}
@@ -1186,15 +1162,11 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-allperk img{width:64px;height:64px;object-fit:cover}
 .hx-allperk span{color:#cfe2ff;font-size:14px}
 .hx-pop{text-align:center}
-.hx-pop-vs{display:flex;justify-content:center;align-items:center;gap:16px}
-.hx-pop-vs>span{display:grid;gap:6px;justify-items:center}
-.hx-pop-pic{position:relative;display:block;width:92px;height:92px}
-.hx-pop-vs img{width:92px;height:92px;object-fit:cover;border:2px solid #3fa9f5;box-sizing:border-box;display:block}
-.hx-pop-vs .win img{border-color:#2fd6a3;box-shadow:0 0 0 2px rgba(47,214,163,.35)}
-.hx-pop-vs .lose img{opacity:.88;filter:grayscale(.25) brightness(.85)}
-.hx-pop-pic .hx-edge-cross::before,.hx-pop-pic .hx-edge-cross::after{height:8px}
-.hx-vs{display:grid;place-items:center;color:#2fd6a3}
-.hx-vs .hx-edge-arrow{width:44px;height:30px;margin-top:0;filter:drop-shadow(0 0 6px rgba(47,214,163,.65))}
+.hx-pop-card{width:160px;margin:0 auto;cursor:default;text-align:left}
+.hx-pop-card:hover{transform:none}
+.hx-pop-card .hx-card-name{font-size:20px;padding:7px 9px 0}
+.hx-pop-card .hx-card-role{padding:0 9px 9px;font-size:13px}
+.hx-pop-card .hx-chip.review{bottom:52px}
 .hx-src{margin-top:4px}
 .hx-perk-desc{display:block;color:#b9c8dc;font-weight:400;font-size:14px;line-height:1.45;margin-top:5px}
 .hx-kitsune{color:#ffb020!important;font-weight:800;white-space:nowrap}
@@ -1222,8 +1194,6 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  .hx-comp{grid-template-columns:1fr}.hx-vs-big{margin:0 auto}
 .hx-banner img{display:none}
  .hx-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px}
- .hx-vs-pic,.hx-vs-pic img{width:78px;height:78px}
- .hx-vs-arrow{height:78px}
  .hx-detail{padding:14px}
 }
 

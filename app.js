@@ -4305,10 +4305,10 @@ const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map
 const heroCounters=id=>HERO_DATA[id]?.c||[];
 function heroEdgeReview(target,counter){return HERO_REVIEW.has(target)}
 function heroReason(target,counter){return HERO_REASONS[target+"|"+counter]||""}
-function heroCard(id,kind,target){
+function heroCard(id,kind,target,counter){
  const h=heroById(id);if(!h)return"";
- const rev=target&&heroEdgeReview(target,id);
- return `<button type="button" class="hx-card ${kind||""}" onclick="heroEdgeInfo('${target||heroUI.sel}','${id}')">
+ const rev=target&&heroEdgeReview(target,counter||id);
+ return `<button type="button" class="hx-card ${kind||""}" onclick="heroEdgeInfo('${target||heroUI.sel}','${counter||id}','${kind||""}')">
   <img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">
   <span class="hx-card-name">${esc(h.name)}</span>
   <span class="hx-card-role">${esc(h.role)}</span>
@@ -4321,13 +4321,19 @@ function hxMiniHero(id,cls){const h=heroById(id);if(!h)return"";
    verde en ventajas y rojo en desventajas según la clase del cruce. */
 const hxArrow=`<svg class="hx-edge-arrow" viewBox="0 0 36 24" aria-hidden="true" focusable="false"><path d="M4 3l9 9-9 9"/><path class="dim" d="M17 3l9 9-9 9"/></svg>`;
 const hxCross=`<span class="hx-edge-cross" aria-hidden="true"></span>`;
-function heroEdgeInfo(target,counter){
+function heroEdgeInfo(target,counter,kind){
  const t=heroById(target),c=heroById(counter);if(!t||!c)return;
  const reason=heroReason(target,counter),rev=heroEdgeReview(target,counter);
+ /* Misma tarjeta que en Fichas/Counters: en «bad» se enseña al que te
+    gana (TE GANA) y en «good» al rival al que ganas (COUNTER). */
+ const shown=kind==="good"?t:c,shownId=kind==="good"?target:counter;
  modal(`<div class="hx-pop">
-  <div class="hx-pop-vs"><span class="win"><span class="hx-pop-pic"><img src="assets/heroes/${counter}.png" alt=""></span><b>${esc(c.name)}</b></span>
-  <span class="hx-vs" title="gana a">${hxArrow}</span>
-  <span class="lose"><span class="hx-pop-pic"><img src="assets/heroes/${target}.png" alt="">${hxCross}</span><b>${esc(t.name)}</b></span></div>
+  <div class="hx-card ${kind||""} hx-pop-card">
+   <img src="assets/heroes/${shownId}.png" alt="${esc(shown.name)}">
+   <span class="hx-card-name">${esc(shown.name)}</span>
+   <span class="hx-card-role">${esc(shown.role)}</span>
+   ${kind==="bad"?'<span class="hx-chip bad">TE GANA</span>':kind==="good"?'<span class="hx-chip good">COUNTER</span>':""}
+   ${rev?'<span class="hx-chip review">REVISAR</span>':""}</div>
   <h2>${esc(c.name)} es favorable contra ${esc(t.name)}</h2>
   <p class="mut">${reason?esc(reason):"Motivo sin verificar todavía. Está en la lista de counters, pero falta que lo compruebes en partida antes de publicarlo."}</p>
   ${rev?'<p class="hx-warn">⚠️ Fila marcada para revisar: las fuentes no coinciden del todo.</p>':""}
@@ -4349,17 +4355,6 @@ function heroPickerGrid(onclickPrefix){
    <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}" loading="lazy">
    <span class="hx-tile-name">${esc(h.name)}</span></button>`).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
 }
-/* Tarjeta grande de counter, estética de ficha: ganador en grande,
-   flecha «gana a» y perdedor con cruz roja translúcida. */
-function heroVsCard(winner,loser,kind){
- const w=heroById(winner),l=heroById(loser);if(!w||!l)return"";
- const rev=heroEdgeReview(loser,winner);
- const side=(h,id,cls)=>`<span class="hx-vs-side ${cls}"><span class="hx-vs-pic"><img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">${cls==="lose"?hxCross:""}</span><span class="hx-vs-name">${esc(h.name)}</span><span class="hx-vs-role">${esc(h.role)}</span></span>`;
- return `<button type="button" class="hx-vs-card ${kind}" onclick="heroEdgeInfo('${loser}','${winner}')"
-  title="${esc(w.name)} gana a ${esc(l.name)}">
-  <span class="hx-vs-row">${side(w,winner,"win")}<span class="hx-vs-arrow">${hxArrow}</span>${side(l,loser,"lose")}</span>
-  <span class="hx-vs-foot"><span class="hx-vs-tag ${kind}">${kind==="bad"?"TE GANA":"LE GANAS"}</span>${rev?'<span class="hx-vs-tag review">REVISAR</span>':""}</span></button>`;
-}
 function heroSelect(id){heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
 function hxFichaView(){
  const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
@@ -4378,7 +4373,7 @@ function hxFichaView(){
     <h3 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h3>
     <div class="hx-cards">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
     <h3 class="hx-h good">🟢 Fuerte contra (${good.length})</h3>
-    <div class="hx-cards">${good.map(id=>heroCard(id,"good",id)).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
+    <div class="hx-cards">${good.map(id=>heroCard(id,"good",id,h.id)).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
    </div></div>
   <div class="hx-perk-mini"><h3>⭐ Perks</h3>
    <div class="hx-perk-cols">
@@ -4392,17 +4387,17 @@ function heroCountersView(){
   <div class="hx-hero-head">
    <div class="hx-art"><img src="assets/renders/${h.id}.png" alt="${esc(h.name)}" onerror="this.src='assets/heroes/${h.id}.png'"></div>
    <div class="hx-hero-info">
-    <div class="hx-eyebrow">COUNTERS DE · ${esc(h.role).toUpperCase()}</div>
+    <div class="hx-eyebrow">${esc(h.role).toUpperCase()}${h.ulti?" · ULTI: "+esc(h.ulti).toUpperCase():""}</div>
     <h2>${esc(h.name)}</h2>
     ${HERO_REVIEW.has(h.id)?'<p class="hx-warn">⚠️ Counters en revisión: las fuentes no coinciden del todo.</p>':""}
     <div class="hx-actions">
-     <button class="btn ghost" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
+     <button class="btn" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
      <button class="btn ghost" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
     </div>
     <h3 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h3>
-    <div class="hx-vs-cards">${bad.map(id=>heroVsCard(id,h.id,"bad")).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
+    <div class="hx-cards">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
     <h3 class="hx-h good">🟢 Fuerte contra (${good.length})</h3>
-    <div class="hx-vs-cards">${good.map(id=>heroVsCard(h.id,id,"good")).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
+    <div class="hx-cards">${good.map(id=>heroCard(id,"good",id,h.id)).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
     <p class="small mut">Pulsa cualquier tarjeta para ver el porqué. Si pone «sin verificar», es que aún tienes que comprobarlo tú.</p>
    </div></div>
  </section>`;

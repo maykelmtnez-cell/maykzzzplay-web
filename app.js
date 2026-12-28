@@ -2587,10 +2587,13 @@ function assignedRarity(id){
 function cardHtml(h,rarity,count){
  const meta=rarityMeta(rarity),idx=HEROES.indexOf(h)+1;
  const roleIcon={"Tanque":"🛡️","DPS":"⚔️","Support":"✚"}[h.role];
- return `<div class="pcard r-${rarity}" onmousemove="tiltCard(event,this)" onmouseleave="untiltCard(this)">
+ const full=rarity==="legendaria"||rarity==="arte";
+ const img=rarity==="legendaria"?`assets/legendarias/${h.id}.webp`:rarity==="arte"?`assets/renders/${h.id}.png`:`assets/heroes/${h.id}.png`;
+ const fallback=rarity==="legendaria"?` onerror="this.onerror=null;this.src='assets/renders/${h.id}.png'"`:"";
+ return `<div class="pcard r-${rarity}${full?" fullbody":""}" onmousemove="tiltCard(event,this)" onmouseleave="untiltCard(this)">
   <div class="pcard-in">
-   <img class="blur-copy" src="assets/heroes/${h.id}.png" alt="">
-   <img class="portrait" src="assets/heroes/${h.id}.png" alt="${esc(h.name)}">
+   <img class="blur-copy" src="${img}" alt=""${fallback}>
+   <img class="portrait" src="${img}" alt="${esc(h.name)}"${fallback}>
    <div class="cname">${esc(h.name)}</div>
    <div class="role-hex" title="${h.role}">${roleIcon}</div>
    <div class="plate"><div class="rar">${rarity==="legendaria"||rarity==="arte"?"★ ":""}${meta[1]}</div>

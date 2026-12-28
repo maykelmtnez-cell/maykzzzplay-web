@@ -1,5 +1,11 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 28 dic 2026 (caché v=20261228t): cruces de Equipos 5v5 con flecha
+> doble chevron SVG (como un «mayor que» bonito, verde en ventajas y
+> rojo en desventajas) en vez de ⚔️, y cruz roja translúcida sobre el
+> retrato del perdedor (se sigue viendo la cara). Mismo lenguaje en
+> la ventana de counter al pulsar una tarjeta.
+>
 > 28 dic 2026 (caché v=20261228l): TODO el estado personal va en la
 > cuenta (personal_states), no solo en el navegador: además de juegos,
 > sobres, colección y tier list, ahora también perfil (rango, rol,

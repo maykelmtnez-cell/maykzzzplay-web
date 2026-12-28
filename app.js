@@ -2863,8 +2863,8 @@ function answerChoice(value){
 }
 
 /* ---------- Cartas ---------- */
-const RARITIES=[["comun","Común",65,"#9fb3c8",30],["rara","Rara",26,"#3fa9f5",60],
- ["epica","Épica",7,"#b98cff",100],["legendaria","Legendaria",1.5,"#ffd23f",200],
+const RARITIES=[["comun","Común",65,"#9fb3c8",250],["rara","Rara",26,"#3fa9f5",500],
+ ["epica","Épica",7,"#b98cff",1000],["legendaria","Legendaria",1.5,"#ffd23f",200],
  ["arte","Arte completo",0.5,"#ff7ab6",300]];
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
@@ -2937,7 +2937,7 @@ function renderCollection(){
   <div class="pack-title" style="font-size:40px">${S.packs} sobre(s)</div>
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
-  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre y todos los héroes con la misma probabilidad. Cada héroe tiene su rareza fija por fecha de salida: 30 comunes, 15 raras y 10 épicas. En el sobre puede salirte en legendaria dorada (1,5 %) o arte completo (0,5 %). Las duplicadas dan créditos para crear la carta que te falte.</p>
+  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre y todos los héroes con la misma probabilidad. Cada héroe tiene su rareza fija por fecha de salida: 30 comunes, 15 raras y 10 épicas. En el sobre puede salirte en legendaria dorada (1,5 %) o arte completo (0,5 %). Las duplicadas dan créditos para crear la carta que te falte: ${rarityMeta("comun")[4]} créditos si es común, ${rarityMeta("rara")[4]} si es rara y ${rarityMeta("epica")[4]} si es épica.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>

@@ -662,3 +662,11 @@ sin oírte) y el motivo de parar siempre queda escrito. Botón
 del micrófono que usa Chrome y aviso si no llega señal o está
 ocupado por otra app. Sin servidor de transcripción propio: si el
 reconocimiento de Chrome no va, queda el cuadro manual.
+
+## Precios de crear cartas (28 dic 2026, caché v=20261228n)
+
+Crear una carta de la colección cuesta 250 créditos si es común,
+500 si es rara y 1000 si es épica (antes 30/60/100). Legendaria y
+arte completo siguen sin poder crearse, solo salen en sobres.
+Créditos ya ganados, duplicadas, sobres y porcentajes de
+legendaria/arte no cambian.

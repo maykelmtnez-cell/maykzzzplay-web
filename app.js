@@ -2578,12 +2578,37 @@ const RARITIES=[["comun","Común",65,"#9fb3c8",30],["rara","Rara",26,"#3fa9f5",6
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
-function assignedRarity(id){
- let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;
- let r=h%100;
- for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return RARITIES[i][0];r-=RARITIES[i][2]}
- return "arte";
-}
+/* Rareza asignada del álbum por fecha de salida del héroe (28 dic 2026):
+   los 10 más antiguos épicos, los 15 siguientes raras y los 30 más
+   modernos comunes. Los 21 de lanzamiento (24 may 2016) se desempatan
+   por orden alfabético. Legendaria y arte completo siguen saliendo
+   para todos en los sobres. Solo afecta a cartas no descubiertas
+   (boca abajo) y al coste de crearlas; la rareza guardada de cada
+   carta ya conseguida no se toca. */
+const ASSIGNED_RARITY={
+ /* Épicas (10): Bastion, Cassidy, D.Va, Genji, Hanzo, Junkrat, Lúcio,
+    Mei, Mercy, Pharah */
+ bastion:"epica",cassidy:"epica","d-va":"epica",genji:"epica",hanzo:"epica",
+ junkrat:"epica",lucio:"epica",mei:"epica",mercy:"epica",pharah:"epica",
+ /* Raras (15): Reaper, Reinhardt, Roadhog, Soldado: 76, Symmetra,
+    Torbjörn, Tracer, Widowmaker, Winston, Zarya, Zenyatta, Ana, Sombra,
+    Orisa, Doomfist */
+ reaper:"rara",reinhardt:"rara",roadhog:"rara","soldado-76":"rara",
+ symmetra:"rara",torbjorn:"rara",tracer:"rara",widowmaker:"rara",
+ winston:"rara",zarya:"rara",zenyatta:"rara",ana:"rara",sombra:"rara",
+ orisa:"rara",doomfist:"rara",
+ /* Comunes (30): Moira, Brigitte, Wrecking Ball, Ashe, Baptiste, Sigma,
+    Echo, Junker Queen, Kiriko, Sojourn, Ramattra, Lifeweaver, Illari,
+    Mauga, Venture, Juno, Hazard, Freja, Wuyang, Vendetta, Anran, Domina,
+    Emre, Jetpack Cat, Mizuki, Sierra, Shion, D.Mon, Doctrine, Hudson */
+ moira:"comun",brigitte:"comun","wrecking-ball":"comun",ashe:"comun",
+ baptiste:"comun",sigma:"comun",echo:"comun","junker-queen":"comun",
+ kiriko:"comun",sojourn:"comun",ramattra:"comun",lifeweaver:"comun",
+ illari:"comun",mauga:"comun",venture:"comun",juno:"comun",hazard:"comun",
+ freja:"comun",wuyang:"comun",vendetta:"comun",anran:"comun",domina:"comun",
+ emre:"comun","jetpack-cat":"comun",mizuki:"comun",sierra:"comun",
+ shion:"comun","d-mon":"comun",doctrine:"comun",hudson:"comun"};
+function assignedRarity(id){return ASSIGNED_RARITY[id]||"comun"}
 function cardHtml(h,rarity,count){
  const meta=rarityMeta(rarity),idx=HEROES.indexOf(h)+1;
  const roleIcon={"Tanque":"🛡️","DPS":"⚔️","Support":"✚"}[h.role];

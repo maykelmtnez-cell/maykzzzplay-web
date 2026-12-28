@@ -2867,6 +2867,8 @@ const RARITIES=[["comun","Común",65,"#9fb3c8",250],["rara","Rara",26,"#3fa9f5",
  ["epica","Épica",7,"#b98cff",1000],["legendaria","Legendaria",1.5,"#ffd23f",200],
  ["arte","Arte completo",0.5,"#ff7ab6",300]];
 const rarityMeta=r=>RARITIES.find(x=>x[0]===r)||RARITIES[0];
+/* Créditos por carta duplicada según su rareza final. */
+const DUP_CREDITS={comun:1,rara:2,epica:3,legendaria:5,arte:5};
 function rollRarity(minIdx=0){let r=Math.random()*100;
  for(let i=0;i<RARITIES.length;i++){if(r<RARITIES[i][2])return Math.max(i,minIdx);r-=RARITIES[i][2]}return 4}
 /* assignedRarity y ASSIGNED_RARITY están arriba, junto al estado personal. */
@@ -2937,7 +2939,7 @@ function renderCollection(){
   <div class="pack-title" style="font-size:40px">${S.packs} sobre(s)</div>
   ${packHtml()}
   <div><button class="btn btn-open-pack" ${S.packs?"":"disabled"} onclick="startOpenPack()">🎴 Abrir sobre</button></div>
-  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre y todos los héroes con la misma probabilidad. Cada héroe tiene su rareza fija por fecha de salida: 30 comunes, 15 raras y 10 épicas. En el sobre puede salirte en legendaria dorada (1,5 %) o arte completo (0,5 %). Las duplicadas dan créditos para crear la carta que te falte: ${rarityMeta("comun")[4]} créditos si es común, ${rarityMeta("rara")[4]} si es rara y ${rarityMeta("epica")[4]} si es épica.</p>
+  <p style="color:#b9c8dc;margin:14px auto 0;max-width:520px">5 cartas por sobre y todos los héroes con la misma probabilidad. Cada héroe tiene su rareza fija por fecha de salida: 30 comunes, 15 raras y 10 épicas. En el sobre puede salirte en legendaria dorada (1,5 %) o arte completo (0,5 %). Las duplicadas dan créditos para crear la carta que te falte: ${DUP_CREDITS.comun} crédito si es común, ${DUP_CREDITS.rara} si es rara, ${DUP_CREDITS.epica} si es épica, ${DUP_CREDITS.legendaria} si es legendaria y ${DUP_CREDITS.arte} si es arte completo.</p>
  </div>
  <div class="collection-head" style="margin-top:22px">
   <h2 style="margin:0">🃏 Mi colección</h2>
@@ -2993,7 +2995,7 @@ function dealPack(){
  for(let i=0;i<5;i++){
   const h=HEROES[Math.floor(Math.random()*HEROES.length)];
   const ri=rollRarity(i===4?2:0),rolled=RARITIES[ri][0];
-  const existing=S.collection[h.id],dup=!!existing,credits=dup?ri+1:0;
+  const existing=S.collection[h.id],dup=!!existing;
   /* La rareza base de cada héroe es fija por fecha: en el sobre solo
      puede subir a legendaria/arte (y arte no baja a legendaria). Si
      sale común/rara/épica, la carta queda en su rareza asignada. Se
@@ -3003,6 +3005,7 @@ function dealPack(){
    ?PERSONAL_RARITIES[Math.max(PERSONAL_RARITIES.indexOf(rolled),
      PERSONAL_RARITIES.indexOf(existing?.rarity||"comun"))]
    :assignedRarity(h.id);
+  const credits=dup?DUP_CREDITS[rarity]:0;
   if(dup){existing.count++;S.credits+=credits;existing.rarity=rarity}
   else S.collection[h.id]={rarity,count:1};
   cards.push({h,rarity,dup,credits});
@@ -3021,7 +3024,7 @@ function renderPackReveal(){
   <div class="reveal-row" id="reveal-row">${cards.map((c,i)=>{
    const flipped=i<revealed,isNext=i===revealed;
    const foot=!flipped?(isNext?(i===4?"⭐ ¡La última, tócame!":"Tócame"):"···")
-    :c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} créditos</span>`
+    :c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} crédito${c.credits===1?"":"s"}</span>`
     :`<span class="flip-foot new">¡Nueva en tu álbum!</span>`;
    const sparks=legendary&&i===4?Array.from({length:22},(_,k)=>
      `<span class="spark" style="left:${(k*41)%96}%;animation-delay:${(k%9)*.27}s"></span>`).join(""):"";
@@ -3059,7 +3062,7 @@ function revealNextCard(){
  flip.classList.remove("next");flip.classList.add("flipped");
  flip.removeAttribute("onclick");flip.removeAttribute("role");
  const foot=wrap.querySelector(".flip-foot");
- foot.innerHTML=c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} créditos</span>`
+ foot.innerHTML=c.dup?`<span class="flip-foot dup">Duplicada +${c.credits} crédito${c.credits===1?"":"s"}</span>`
   :`<span class="flip-foot new">¡Nueva en tu álbum!</span>`;
  if(!c.dup){const b=document.createElement("span");b.className="badge-new";b.textContent="¡Nueva!";
   flip.querySelector(".flip-back").appendChild(b)}

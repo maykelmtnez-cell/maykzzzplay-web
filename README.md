@@ -712,3 +712,11 @@ las tarjetas de «Le hacen counter / Fuerte contra», la ventana al
 pulsar una tarjeta, el contenido de perks del héroe elegido (render
 de cabecera y «Lo más votado») y los retratos de Equipos 5v5 y
 Recomendación.
+
+## Créditos por duplicadas (28 dic 2026, caché v=20261228v)
+
+Una carta duplicada da créditos según su rareza final: común 1,
+rara 2, épica 3, legendaria 5 y arte completo 5 (arte completo no
+cambia; legendaria sube de 4 a 5). El panel de la colección lo
+explica con esas cifras. Crear cartas sigue costando 250/500/1000
+y los porcentajes de sobres no cambian.

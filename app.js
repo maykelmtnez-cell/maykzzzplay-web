@@ -4294,8 +4294,8 @@ let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",
  compA:S.comp?.a?.some(Boolean)?[...S.comp.a]:[...COMP_DEF_A],
  compB:S.comp?.b?.some(Boolean)?[...S.comp.b]:[...COMP_DEF_B],
  recRival:S.comp?.b?.some(Boolean)?[...S.comp.b]:[...COMP_DEF_B],
- recVoiceText:"",recVoiceMsg:"",recShowMine:!!S.comp?.recShowMine,
- compVoiceText:"",compVoiceMsg:"",
+ recVoiceText:"",recVoiceMsg:"",recVoiceDiag:"",recShowMine:!!S.comp?.recShowMine,
+ compVoiceText:"",compVoiceMsg:"",compVoiceDiag:"",
  perkHero:"ana",perkAll:false};
 let perkVotes={counts:{},mine:{},loaded:false};
 const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map(h=>h.id);
@@ -4580,27 +4580,53 @@ function applyVoiceTeams(text,rival,mine,defaultTeam){
    equipo por defecto (rival en Recomendación, tu equipo en 5v5),
    los ids del DOM y dónde se guarda texto/mensaje. */
 let voiceTeams=null; /* estado del dictado, fuera del render */
+let micTest=null; /* prueba de micrófono, fuera del render */
 const VOICE_CTX={
- rec:{prefix:"rec",textKey:"recVoiceText",msgKey:"recVoiceMsg",defaultTeam:"rival",
+ rec:{prefix:"rec",textKey:"recVoiceText",msgKey:"recVoiceMsg",diagKey:"recVoiceDiag",defaultTeam:"rival",
   help:"Di por ejemplo: «el otro equipo tiene a Ashe, Reinhardt, Kiriko y Ana y mi equipo tiene a Winston y Tracer». Si no dices equipo, los héroes van al rival.",
   example:"contra Ashe, Reinhardt, Kiriko y Ana"},
- comp:{prefix:"comp",textKey:"compVoiceText",msgKey:"compVoiceMsg",defaultTeam:"mine",
+ comp:{prefix:"comp",textKey:"compVoiceText",msgKey:"compVoiceMsg",diagKey:"compVoiceDiag",defaultTeam:"mine",
   help:"Di por ejemplo: «mi equipo tiene a Winston, Tracer, Genji, Lúcio y Kiriko y el otro equipo tiene a Ashe, Reinhardt, Kiriko y Ana». Si no dices equipo, los héroes van a tu equipo.",
   example:"Winston, Tracer, Genji, Lúcio y Kiriko"}};
 function voiceBoxHtml(ctx){
  const c=VOICE_CTX[ctx];
+ const testing=!!(micTest&&micTest.ctx===ctx);
  return `<div class="hx-voice">
    <div class="hx-voice-row">
     <button type="button" class="btn${voiceListening(ctx)?" listening":""}" id="${c.prefix}-voice-btn" onclick="toggleVoiceTeams('${ctx}')">${voiceListening(ctx)?"⏹ Parar":"🎤 Dictar equipos"}</button>
+    <button type="button" class="btn ghost" id="${c.prefix}-mic-btn" onclick="toggleMicTest('${ctx}')">${testing?"⏹ Parar prueba":"🎙 Probar micrófono"}</button>
     <span class="small mut" id="${c.prefix}-voice-status">${voiceListening(ctx)?"🔴 Escuchando… pulsa para parar.":c.help}</span>
    </div>
+   <div class="hx-mic-meter" id="${c.prefix}-mic-meter" ${testing?"":"hidden"}><div id="${c.prefix}-mic-level"></div></div>
    <textarea id="${c.prefix}-voice-text" rows="2" placeholder="Aquí saldrá lo que digas. También puedes escribirlo a mano y pulsar Enviar."
     oninput="heroUI.${c.textKey}=this.value">${esc(heroUI[c.textKey]||"")}</textarea>
    <div class="hx-voice-row">
     <button type="button" class="btn green" onclick="sendVoiceTeams('${ctx}')">Enviar</button>
     ${heroUI[c.msgKey]?`<span class="hx-voice-msg">${esc(heroUI[c.msgKey])}</span>`:""}
    </div>
+   ${heroUI[c.diagKey]?`<div class="hx-voice-diag" id="${c.prefix}-voice-diag">${esc(heroUI[c.diagKey])}</div>`:""}
   </div>`;
+}
+function setVoiceDiag(ctx,text){
+ const c=VOICE_CTX[ctx];
+ heroUI[c.diagKey]=text;
+ const el=document.querySelector("#"+c.prefix+"-voice-diag");
+ if(el)el.textContent=text;
+ else if(text){ /* la caja aún no tiene línea de diagnóstico: crearla */
+  const box=document.querySelector("#"+c.prefix+"-voice-text");
+  if(box&&box.parentElement){
+   const d=document.createElement("div");
+   d.className="hx-voice-diag";d.id=c.prefix+"-voice-diag";d.textContent=text;
+   box.parentElement.appendChild(d);
+  }
+ }
+}
+function voiceDiag(state,event){
+ const parts=["Diagnóstico: "+event,
+  "sesiones "+state.sessions,
+  "cortes sin oírte "+state.cuts];
+ if(state.lastError)parts.push("último error: "+state.lastError);
+ setVoiceDiag(state.ctx,parts.join(" · "));
 }
 function voiceListening(ctx){
  return !!(voiceTeams&&voiceTeams.want&&(!ctx||voiceTeams.ctx===ctx));
@@ -4632,13 +4658,14 @@ function finalizeVoice(state){
  const box=document.querySelector("#"+c.prefix+"-voice-text");
  if(box)heroUI[c.textKey]=box.value;
  if(voiceTeams===state)voiceTeams=null;
- if(state.errorMsg){heroUI[c.msgKey]=state.errorMsg;VIEWS.heroes();return}
- const b=document.querySelector("#"+c.prefix+"-voice-btn");
- const st=document.querySelector("#"+c.prefix+"-voice-status");
- if(b){b.textContent="🎤 Dictar equipos";b.classList.remove("listening")}
- if(st)st.textContent=state.heard
+ /* El motivo de parar siempre queda escrito y sobrevive al re-render. */
+ heroUI[c.msgKey]=state.errorMsg||(state.heard
   ?"Revisa el texto y pulsa Enviar. Puedes corregirlo a mano antes."
-  :"No he oído nada. Pulsa «Dictar equipos» y habla cerca del micrófono.";
+  :"🎤 No he oído nada"+(state.lastError?" (último error: "+state.lastError+")":"")+
+   ". Pulsa «🎙 Probar micrófono» para comprobar que se te oye, o escribe los equipos en el cuadro.");
+ voiceDiag(state,state.errorMsg?"dictado parado: "+(state.lastError||"sin oírte")
+  :state.heard?"dictado parado, texto recibido":"dictado parado sin oírte");
+ VIEWS.heroes();
 }
 function stopVoice(state,errorMsg){
  state.want=false;
@@ -4649,16 +4676,28 @@ function stopVoice(state,errorMsg){
   state.finalizeTimer=setTimeout(()=>finalizeVoice(state),1500);
  }else finalizeVoice(state);
 }
+const VOICE_FATAL=new Set(["not-allowed","service-not-allowed","audio-capture"]);
+function scheduleVoiceRestart(state,delay){
+ clearTimeout(state.restartTimer);
+ state.restartTimer=setTimeout(()=>{
+  if(voiceTeams===state&&state.want&&!state.done&&!state.rec)
+   startRecognition(state);
+ },delay);
+}
 function startRecognition(state){
  const c=VOICE_CTX[state.ctx];
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  const rec=new SR();
- state.rec=rec;state.heardInSession=false;
- state.sessionStartedAt=Date.now();
+ state.rec=rec;state.heardInSession=false;state.audioInSession=false;
+ state.sessionStartedAt=Date.now();state.sessions++;
  rec.lang="es-ES";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+ rec.onstart=()=>voiceDiag(state,"escuchando");
+ rec.onaudiostart=()=>{state.audioInSession=true;
+  voiceDiag(state,"micrófono abierto, habla ahora")};
+ rec.onspeechstart=()=>voiceDiag(state,"te oigo hablar");
  rec.onresult=e=>{
   state.heard=true;state.heardInSession=true;
-  state.lastSpeechAt=Date.now();state.fastEnds=0;state.lastError="";
+  state.lastSpeechAt=Date.now();state.netFails=0;state.lastError="";
   let interim="";
   for(let k=e.resultIndex;k<e.results.length;k++){
    const t=e.results[k][0].transcript;
@@ -4668,79 +4707,153 @@ function startRecognition(state){
   heroUI[c.textKey]=value;
   const box=document.querySelector("#"+c.prefix+"-voice-text");
   if(box)box.value=value;
+  voiceDiag(state,"texto recibido");
  };
  rec.onerror=e=>{
-  state.lastError=e.error;
-  if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){
+  state.lastError=e.error||"desconocido";
+  voiceDiag(state,"error: "+state.lastError);
+  if(VOICE_FATAL.has(e.error)){
    state.want=false;state.errorMsg=VOICE_ERRORS[e.error];
   }
+  /* «network» y «no-speech» no matan la sesión: onend reintenta
+     con espera. Chrome manda el audio a su servicio; un corte de
+     red o un micrófono sin señal dan estos errores a los ~2 s. */
  };
  rec.onend=()=>{
   if(voiceTeams!==state||state.done)return;
-  state.rec=null;
+  state.rec=null; /* solo se rearranca desde aquí: sin «already started» */
   if(state.want&&!state.errorMsg){
-   const dur=Date.now()-state.sessionStartedAt;
-   if(dur<1000&&!state.heardInSession)state.fastEnds++;else state.fastEnds=0;
-   if(state.fastEnds>=5){
-    state.want=false;
-    state.errorMsg="🎤 El navegador corta el dictado al instante sin oír audio. "+
-     "Revisa que el micrófono correcto esté seleccionado y que ninguna otra app lo esté usando, "+
-     "o escribe los equipos en el cuadro y pulsa Enviar.";
-    finalizeVoice(state);return;
-   }
-   if(++state.restarts>40){
-    state.want=false;
-    state.errorMsg=VOICE_ERRORS["no-speech"];
-    finalizeVoice(state);return;
-   }
+   const dur=Math.round((Date.now()-state.sessionStartedAt)/100)/10;
+   if(!state.heardInSession)state.cuts++;
+   let delay=300;
+   if(state.lastError==="network"){
+    state.netFails++;
+    delay=Math.min(1000*Math.pow(2,state.netFails-1),8000);
+   }else if(!state.audioInSession)delay=600;
+   voiceDiag(state,"sesión cortada a los "+dur+" s"+
+    (state.audioInSession?"":" sin abrir micrófono")+
+    ", reintentando en "+(delay/1000)+" s… sigue hablando");
    updateVoiceUI();
-   state.restartTimer=setTimeout(()=>{
-    if(voiceTeams===state&&state.want&&!state.done)startRecognition(state);
-   },300);
+   scheduleVoiceRestart(state,delay);
    return;
   }
   finalizeVoice(state);
  };
  try{rec.start()}catch(err){
+  /* InvalidStateError y similares: transitorio, se reintenta sin
+     matar la sesión ni contar como error definitivo. */
   state.rec=null;
-  if(state.want&&++state.fastEnds<5){
-   state.restartTimer=setTimeout(()=>{
-    if(voiceTeams===state&&state.want&&!state.done)startRecognition(state);
-   },300);
-  }else{
-   state.want=false;
-   state.errorMsg="🎤 No se ha podido arrancar el dictado ("+(err&&err.name?err.name:"error")+
-    "). Escribe los equipos en el cuadro y pulsa Enviar.";
-   finalizeVoice(state);
-  }
+  voiceDiag(state,"no ha podido arrancar ("+(err&&err.name?err.name:"error")+"), reintentando…");
+  if(state.want)scheduleVoiceRestart(state,800);
+  else finalizeVoice(state);
  }
 }
 function toggleVoiceTeams(ctx){
  const c=VOICE_CTX[ctx];
  if(voiceTeams){stopVoice(voiceTeams);return}
+ if(micTest)stopMicTest();
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){
   heroUI[c.msgKey]="🎤 Este navegador no soporta dictado por voz. "+
    "Escribe los equipos en el cuadro y pulsa Enviar. La voz va en Chrome y Edge (también en el móvil Android).";
+  setVoiceDiag(ctx,"Diagnóstico: este navegador no tiene reconocimiento de voz");
   VIEWS.heroes();return;
  }
  const ta=document.querySelector("#"+c.prefix+"-voice-text");
  const state={ctx,want:true,rec:null,done:false,heard:false,heardInSession:false,
-  baseText:ta&&ta.value.trim()?ta.value.trim()+" ":"",finalText:"",
-  errorMsg:"",lastError:"",restarts:0,fastEnds:0,
+  audioInSession:false,baseText:ta&&ta.value.trim()?ta.value.trim()+" ":"",finalText:"",
+  errorMsg:"",lastError:"",sessions:0,cuts:0,netFails:0,
   startedAt:Date.now(),lastSpeechAt:0,sessionStartedAt:0,
   restartTimer:null,finalizeTimer:null,watchdog:null};
  voiceTeams=state;
+ heroUI[c.msgKey]="";
  state.watchdog=setInterval(()=>{
   if(voiceTeams!==state||!state.want||state.done)return;
   const now=Date.now();
   if(state.heard&&now-state.lastSpeechAt>9000)stopVoice(state);
-  else if(!state.heard&&now-state.startedAt>25000)
-   stopVoice(state,VOICE_ERRORS["no-speech"]);
-  else if(now-state.startedAt>120000)stopVoice(state);
+  else if(!state.heard&&now-state.startedAt>60000)
+   stopVoice(state,"🎤 Un minuto dictando sin oírte"+
+    (state.lastError?" (último error: "+state.lastError+")":"")+
+    ". Pulsa «🎙 Probar micrófono»: si ahí no se mueve el nivel, Chrome está usando otro micrófono o no le llega señal.");
+  else if(now-state.startedAt>180000)stopVoice(state);
  },500);
  updateVoiceUI();
+ voiceDiag(state,"arrancando");
  startRecognition(state);
+}
+/* Prueba de micrófono: nivel en directo con getUserMedia, para
+   distinguir «no llega señal» de «falla el reconocimiento». */
+function stopMicTest(resultMsg){
+ const t=micTest;if(!t)return;micTest=null;
+ cancelAnimationFrame(t.raf);clearTimeout(t.timer);
+ if(t.stream)t.stream.getTracks().forEach(tr=>tr.stop());
+ if(t.audioCtx)t.audioCtx.close().catch(()=>{});
+ const c=VOICE_CTX[t.ctx];
+ const pct=Math.round(Math.min(1,t.peak*3)*100);
+ if(resultMsg!==undefined){
+  heroUI[c.msgKey]=resultMsg||(t.peak>0.01
+   ?"🎙 Micrófono OK: se te oye (nivel máximo "+pct+"%)"+
+    (t.label?" — «"+t.label+"»":"")+". Si aun así el dictado no escribe, el fallo es del reconocimiento de Chrome, no del micrófono."
+   :"🎙 Sin señal: el micrófono que usa Chrome no capta sonido"+
+    (t.label?" — «"+t.label+"»":"")+
+    ". Revisa que sea el micrófono correcto (en Windows, dispositivo de entrada por defecto; en Chrome, candado junto a la dirección) y que ninguna otra app lo tenga ocupado.");
+  setVoiceDiag(t.ctx,"Diagnóstico micrófono: nivel máximo "+pct+"%"+
+   (t.label?" · "+t.label:""));
+ }
+ VIEWS.heroes();
+}
+async function toggleMicTest(ctx){
+ const c=VOICE_CTX[ctx];
+ if(micTest){stopMicTest();return}
+ if(voiceTeams){ /* parar el dictado ya, sin que su cierre pise el mensaje de la prueba */
+  const st=voiceTeams;st.want=false;st.done=true;
+  clearTimeout(st.restartTimer);clearTimeout(st.finalizeTimer);
+  clearInterval(st.watchdog);
+  if(st.rec)try{st.rec.stop()}catch(e){}
+  voiceTeams=null;
+ }
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  heroUI[c.msgKey]="🎙 Este navegador no deja probar el micrófono aquí. Escribe los equipos en el cuadro y pulsa Enviar.";
+  VIEWS.heroes();return;
+ }
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(err){
+  const name=err&&err.name?err.name:"error";
+  heroUI[c.msgKey]=name==="NotAllowedError"
+   ?"🎙 Permiso de micrófono denegado para esta página. Permítelo en el candado junto a la dirección y prueba otra vez."
+   :name==="NotFoundError"
+   ?"🎙 No se encuentra ningún micrófono. Conecta uno y revisa que Windows lo tenga como entrada por defecto."
+   :name==="NotReadableError"
+   ?"🎙 El micrófono está ocupado por otra app (OBS, Discord, el juego…). Ciérrala o libera el micrófono y prueba otra vez."
+   :"🎙 No se ha podido abrir el micrófono ("+name+"). Escribe los equipos en el cuadro y pulsa Enviar.";
+  setVoiceDiag(ctx,"Diagnóstico micrófono: error "+name);
+  VIEWS.heroes();return;
+ }
+ const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ const analyser=audioCtx.createAnalyser();analyser.fftSize=2048;
+ audioCtx.createMediaStreamSource(stream).connect(analyser);
+ const track=stream.getAudioTracks()[0];
+ const t={ctx,stream,audioCtx,analyser,raf:0,timer:null,peak:0,
+  label:track?track.label:""};
+ micTest=t;
+ heroUI[c.msgKey]="🎙 Habla ahora: la barra tiene que moverse con tu voz. Se para solo en 6 segundos.";
+ setVoiceDiag(ctx,"Diagnóstico micrófono: escuchando nivel"+
+  (t.label?" · "+t.label:""));
+ VIEWS.heroes();
+ const data=new Float32Array(analyser.fftSize);
+ const tick=()=>{
+  if(micTest!==t)return;
+  analyser.getFloatTimeDomainData(data);
+  let sum=0;for(let i=0;i<data.length;i++)sum+=data[i]*data[i];
+  const rms=Math.sqrt(sum/data.length);
+  if(rms>t.peak)t.peak=rms;
+  const bar=document.querySelector("#"+c.prefix+"-mic-level");
+  if(bar)bar.style.width=Math.min(100,Math.round(rms*300))+"%";
+  t.raf=requestAnimationFrame(tick);
+ };
+ tick();
+ t.timer=setTimeout(()=>{if(micTest===t)stopMicTest("")},6000);
 }
 function sendVoiceTeams(ctx){
  const c=VOICE_CTX[ctx];

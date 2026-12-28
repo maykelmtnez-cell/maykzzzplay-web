@@ -1287,3 +1287,6 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .ability-box.plain{height:auto}
 .ability-box.plain img{width:100%;display:block}
 @media(max-width:640px){.choice-grid{grid-template-columns:1fr 1fr}.choice-grid.two{grid-template-columns:1fr}}
+.hx-voice-diag{margin-top:8px;font-size:12px;color:#8fb4e8;word-break:break-word}
+.hx-mic-meter{height:14px;background:#081831;border:1px solid #2b5ea8;margin:10px 0;overflow:hidden}
+.hx-mic-meter>div{height:100%;width:0;background:#35d07f;transition:width .08s linear}

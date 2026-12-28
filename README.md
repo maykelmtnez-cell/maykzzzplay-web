@@ -645,3 +645,20 @@ vincular Twitch y Battle.net, el estado personal del duplicado se
 fusiona en la cuenta que queda. Subir `_worker.js`, `app.js`,
 `index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
 solo, caché `v=20261228a`. `_worker.js` SÍ cambia en esta entrega.
+
+## Dictado de equipos con diagnóstico (28 dic 2026, caché v=20261228m)
+
+El dictado por voz de 🧭 Recomendación y 🛡️ Equipos 5v5 ya no se
+rinde tras cortes instantáneos repetidos (antes: 5 cortes de menos
+de 1 s, unos 2 s en total, y paraba). Ahora reintenta hasta que el
+usuario pulse Parar, haya texto y silencio, pase un minuto sin oír
+nada o llegue un error definitivo (`not-allowed`,
+`service-not-allowed`, `audio-capture`). Los errores `network` y
+`no-speech` se reintentan con espera creciente. Solo se rearranca
+desde `onend`, sin chocar con «already started». La caja muestra
+diagnóstico en texto pequeño (último evento/error, sesiones, cortes
+sin oírte) y el motivo de parar siempre queda escrito. Botón
+«🎙 Probar micrófono»: nivel en directo con `getUserMedia`, nombre
+del micrófono que usa Chrome y aviso si no llega señal o está
+ocupado por otra app. Sin servidor de transcripción propio: si el
+reconocimiento de Chrome no va, queda el cuadro manual.

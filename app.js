@@ -4474,17 +4474,81 @@ const VOICE_TEAM_MARKERS=[
  ["ellos","rival"],["contra","rival"]
 ].map(([phrase,team])=>({words:phrase.split(" "),team}))
  .sort((a,b)=>b.words.length-a.words.length);
+/* Cómo escribe Chrome en español los nombres raros al dictarlos
+   (28-dic-2026): Ashe sale «As», Mei sale «May», Wrecking Ball sale
+   «breaking ball»… Alias solo para el dictado, no para el juego de
+   adivinar. Cubren los 55 héroes. */
+const VOICE_HERO_ALIASES={
+ "ana":["anna"],
+ "anran":["an ran","amram","anram"],
+ "ashe":["as","ache","hache","ash"],
+ "baptiste":["batiste","bautiste","bautista"],
+ "bastion":["bastian","bastiom","bastion"],
+ "brigitte":["briguite","briguita","briguit","brigit"],
+ "cassidy":["casidy","kasidi","casidi"],
+ "d-mon":["di mon","demonio","dimond"],
+ "d-va":["diba","de ba","deba"],
+ "doctrine":["doctrin"],
+ "domina":["domina"],
+ "doomfist":["dum fist","don fist","donfist","dumfis"],
+ "echo":["eko"],
+ "emre":["enre","emre"],
+ "freja":["frella","freya"],
+ "genji":["guenyi","yenyi","guen yi","yen yi","jenji"],
+ "hanzo":["hanso","an so"],
+ "hazard":["jasard","azard","jasar"],
+ "hudson":["jatson","adson"],
+ "illari":["iyari","illari"],
+ "jetpack-cat":["yetpac","jetpac","yetpack","gato con mochila"],
+ "junker-queen":["yunker","yunker quin","cuin"],
+ "junkrat":["yancrat","yankrat","yancra","jancrat"],
+ "juno":["yuno"],
+ "kiriko":["quiriko"],
+ "lifeweaver":["laif guiver","laifguiber","laif wiver","laifuiver"],
+ "lucio":["lucio"],
+ "mauga":["magua","maugua"],
+ "mei":["mai","may","mey"],
+ "mercy":["mersi"],
+ "mizuki":["misuqui","mi suki"],
+ "moira":["moyra"],
+ "orisa":["orissa"],
+ "pharah":["fara"],
+ "ramattra":["rama tra"],
+ "reaper":["riper"],
+ "reinhardt":["reinjart","rain jart","rain hart"],
+ "roadhog":["roudjog","rotjog","roud jog"],
+ "shion":["sion"],
+ "sierra":["sierra"],
+ "sigma":["sigma"],
+ "sojourn":["sochorn","sojorn"],
+ "soldado-76":["soldado setentaiseis"],
+ "sombra":["sombra"],
+ "symmetra":["simetra"],
+ "torbjorn":["tor bion","torbion"],
+ "tracer":["treiser","treicer"],
+ "vendetta":["vendeta"],
+ "venture":["venchur"],
+ "widowmaker":["widow maker","widou","guidou meiker"],
+ "winston":["guinston"],
+ "wrecking-ball":["breaking ball","breaking bol","breking bol","reking bol",
+  "rekin bol","reking ball","breaking"],
+ "wuyang":["guyang","gu yang"],
+ "zarya":["saria"],
+ "zenyatta":["senyata","ceniata"]};
 const VOICE_HERO_PHRASES=(()=>{const map=new Map();
  const add=(phrase,id)=>{const p=voiceNorm(phrase);if(p&&!map.has(p))map.set(p,id)};
  for(const h of HEROES){add(h.name,h.id);add(h.id.replace(/-/g," "),h.id);
   add(normHeroName(h.name),h.id);add(normHeroName(h.id),h.id)}
  for(const [alias,id] of Object.entries(HERO_ALIASES))add(alias,id);
+ for(const [id,list] of Object.entries(VOICE_HERO_ALIASES))
+  for(const alias of list)add(alias,id);
  add("soldado setenta y seis","soldado-76");add("jet pack cat","jetpack-cat");
  add("gato volador","jetpack-cat");add("mi cookie","mizuki");
  add("de va","d-va");add("de mon","d-mon");add("road hog","roadhog");
  add("doom fist","doomfist");add("life weaver","lifeweaver");add("wu yang","wuyang");
  return [...map.entries()].map(([phrase,id])=>({phrase,words:phrase.split(" "),id}))
   .sort((a,b)=>b.words.length-a.words.length||b.phrase.length-a.phrase.length)})();
+const VOICE_HERO_BY_PHRASE=new Map(VOICE_HERO_PHRASES.map(p=>[p.phrase,p.id]));
 const VOICE_STOPWORDS=new Set(("quiero pon ponme coloca colocame mete anade hay son es esta estan " +
  "tiene tienen lleva llevan con para por favor equipo equipos personaje personajes heroe heroes " +
  "tanque tanques dps dano support supports curador curadores otro otra otros rival rivales " +
@@ -4496,23 +4560,49 @@ const VOICE_STOPWORDS=new Set(("quiero pon ponme coloca colocame mete anade hay 
  "prueba funciona audio voz dictado enviar manda mandar escribe escrito texto frase ejemplo decir " +
  "digo dice dicho saber jugar ganar perder poner uno dos tres cuatro cinco seis siete setenta tank damage healer healers").split(" "));
 function voiceEditDistance(a,b){
- const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 99;
+ const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 99;
  let prev=Array.from({length:n+1},(_,j)=>j);
  for(let i=1;i<=m;i++){const cur=[i];
   for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
   prev=cur}
  return prev[n];
 }
+/* Clave fonética en español: lo que suena igual se escribe igual
+   (h muda, b/v, c/z/s, qu/k, ll/y, g suave/j, ph/f, w/gu…). Así
+   «ache», «quirico» o «cenyata» caen cerca de su héroe aunque
+   Chrome los escriba de otra forma. */
+function voicePhonetic(s){
+ return String(s||"")
+  .replace(/ph/g,"f").replace(/ch/g,"tx").replace(/sh/g,"s")
+  .replace(/qu/g,"k").replace(/c(?=[ei])/g,"s").replace(/c/g,"k")
+  .replace(/z/g,"s").replace(/v/g,"b").replace(/ll/g,"y")
+  .replace(/g(?=[ei])/g,"j").replace(/h/g,"").replace(/w/g,"gu")
+  .replace(/x/g,"s").replace(/(.)\1+/g,"$1");
+}
+const VOICE_FUZZY_CANDIDATES=VOICE_HERO_PHRASES
+ .filter(p=>p.words.length===1&&p.phrase.length>=3)
+ .map(p=>({id:p.id,phon:voicePhonetic(p.phrase)}));
 function voiceFuzzyHero(token){
+ /* En corto manda el alias exacto («as», «may», «eco»): con difuso,
+    «mapa» caería en Mauga. */
  if(token.length<5||VOICE_STOPWORDS.has(token))return null;
- const maxDist=token.length>=8?2:1;let best=null,bestDist=99,tie=false;
- for(const p of VOICE_HERO_PHRASES){
-  if(p.words.length!==1||p.phrase.length<5)continue;
-  const d=voiceEditDistance(token,p.phrase);
-  if(d<bestDist){bestDist=d;best=p.id;tie=false}
-  else if(d===bestDist&&best!==p.id)tie=true;
+ const phon=voicePhonetic(token);
+ /* Tolerancia según longitud; en corto, poca, para no confundir
+    Ana/Anran, Mei/Mauga o Echo/Emre. */
+ const maxDist=phon.length>=9?3:phon.length>=6?2:1;
+ let best=null,bestDist=99,secondDist=99;
+ for(const c of VOICE_FUZZY_CANDIDATES){
+  if(Math.abs(c.phon.length-phon.length)>maxDist)continue;
+  const d=voiceEditDistance(phon,c.phon);
+  if(c.id===best){if(d<bestDist)bestDist=d;continue}
+  if(d<bestDist){secondDist=bestDist;bestDist=d;best=c.id}
+  else if(d<secondDist)secondDist=d;
  }
- return best&&!tie&&bestDist<=maxDist?best:null;
+ if(!best||bestDist>maxDist)return null;
+ /* Sin margen claro sobre el segundo héroe, no se adivina: mejor
+    avisar «No he reconocido» que colocar otro personaje. */
+ if(bestDist>=secondDist)return null;
+ return best;
 }
 function parseVoiceTeams(text,defaultTeam){
  const tokens=voiceNorm(text).split(" ").filter(Boolean);
@@ -4527,6 +4617,12 @@ function parseVoiceTeams(text,defaultTeam){
   const hero=matchAt(VOICE_HERO_PHRASES);
   if(hero){(current==="mine"?out.mineIds:out.rivalIds).push(hero.id);
    i+=hero.words.length;continue}
+  /* Chrome a veces parte un nombre en dos («life weaver», «de va»)
+     o lo junta: si dos palabras seguidas forman un héroe, vale. */
+  const joined=i+1<tokens.length
+   ?VOICE_HERO_BY_PHRASE.get(tokens[i]+tokens[i+1]):null;
+  if(joined){(current==="mine"?out.mineIds:out.rivalIds).push(joined);
+   i+=2;continue}
   const token=tokens[i];i++;
   if(token.length<3||/^\d+$/.test(token)||VOICE_STOPWORDS.has(token))continue;
   const fuzzy=voiceFuzzyHero(token);

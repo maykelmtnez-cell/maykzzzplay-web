@@ -670,3 +670,18 @@ Crear una carta de la colección cuesta 250 créditos si es común,
 arte completo siguen sin poder crearse, solo salen en sobres.
 Créditos ya ganados, duplicadas, sobres y porcentajes de
 legendaria/arte no cambian.
+
+## Dictado: nombres deformados (28 dic 2026, caché v=20261228o)
+
+El intérprete del dictado de equipos reconoce los héroes aunque el
+reconocimiento en español los escriba mal: alias de deformaciones
+para los 55 héroes («as»/«ache» → Ashe, «may»/«mai» → Mei,
+«breaking ball»/«reking bol» → Wrecking Ball, «guenyi» → Genji,
+«quirico» → Kiriko, «cenyata» → Zenyatta, «treiser» → Tracer,
+«yancrat» → Junkrat, «la viuda» → Widowmaker, «el cerdo» →
+Roadhog…), nombres partidos en dos palabras que forman un héroe, y
+coincidencia difusa fonética en español (h muda, b/v, c/z/s, qu/k,
+ll/y) con tolerancia según longitud y margen claro sobre el
+segundo héroe, para no confundir Ana/Anran, Mei/Mauga o Echo/Emre.
+Si una palabra no encaja con nadie sigue avisando «No he
+reconocido».

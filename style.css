@@ -1070,8 +1070,6 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-tile.sel{outline:2px solid #ff8a3d;outline-offset:-2px}
 .hx-tile img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .hx-tile-name{display:flex;align-items:center;min-height:32px;padding:5px 6px;font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;line-height:1.05}
-.hx-tile-role{position:absolute;top:6px;left:6px;background:rgba(5,15,32,.82);border:1px solid #3fa9f5;color:#bfe3ff;
- width:22px;height:22px;display:grid;place-items:center;border-radius:50%;font-size:11px}
 .hx-detail{background:linear-gradient(180deg,rgba(20,49,94,.72),rgba(9,24,48,.9));border:1px solid #2b5ea8;
  padding:20px;margin-bottom:14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
 .hx-title{font-style:italic;margin:0 0 6px}
@@ -1079,14 +1077,13 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-art{background:radial-gradient(circle at 50% 30%,#2b5ea8,#0a1c38 72%);border:1px solid #3fa9f5;
  display:grid;place-items:end center;min-height:360px;overflow:hidden}
 .hx-art img{max-height:380px;max-width:100%;object-fit:contain}
-.hx-hero-info h2,.hx-counter-head h2,.hx-perk-head h2{font-size:44px;margin:2px 0 8px;font-style:italic;text-transform:uppercase}
+.hx-hero-info h2,.hx-perk-head h2{font-size:44px;margin:2px 0 8px;font-style:italic;text-transform:uppercase}
 .hx-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .hx-h{font:800 20px "Barlow Condensed",sans-serif;letter-spacing:1px;text-transform:uppercase;margin:16px 0 8px}
 .hx-h.bad{color:#ff8a94}.hx-h.good{color:#5eeaa0}
 .hx-cards{display:flex;gap:8px;flex-wrap:wrap}
 .hx-card{position:relative;width:104px;border:1px solid #2b5ea8;background:#0c1e3c;color:#fff;padding:0;cursor:pointer;
  overflow:hidden;text-align:left;transition:.15s}
-.hx-cards.big .hx-card{width:60px}
 .hx-card:hover{transform:translateY(-3px)}
 .hx-card.bad{border-color:#8e2f3c}.hx-card.good{border-color:#1f7a4d}
 .hx-card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
@@ -1095,9 +1092,32 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-chip{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;letter-spacing:.6px;padding:3px 7px;border-radius:999px}
 .hx-chip.bad{background:#c62f42;color:#fff}.hx-chip.good{background:#15965c;color:#fff}
 .hx-chip.review{top:auto;bottom:40px;background:#ffd23f;color:#231a00}
+/* Counters como la ficha: tarjetas grandes ganador > flecha > tachado */
+.hx-vs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(252px,100%),1fr));gap:10px}
+.hx-vs-card{border:1px solid #2b5ea8;background:#0c1e3c;color:#fff;padding:12px 10px 10px;cursor:pointer;
+ text-align:center;transition:.15s;overflow:hidden}
+.hx-vs-card:hover{transform:translateY(-3px)}
+.hx-vs-card.bad{border-color:#8e2f3c}.hx-vs-card.good{border-color:#1f7a4d}
+.hx-vs-row{display:flex;align-items:flex-start;justify-content:center;gap:8px}
+.hx-vs-side{display:grid;justify-items:center;gap:2px;min-width:0}
+.hx-vs-pic{position:relative;display:block;width:92px;height:92px}
+.hx-vs-pic img{width:92px;height:92px;object-fit:cover;display:block;border:2px solid #3fa9f5;box-sizing:border-box;background:#081831}
+.hx-vs-card.good .hx-vs-side.win img{border-color:#2fd6a3;box-shadow:0 0 0 2px rgba(47,214,163,.35)}
+.hx-vs-card.bad .hx-vs-side.win img{border-color:#ff5a6e;box-shadow:0 0 0 2px rgba(255,90,110,.35)}
+.hx-vs-side.lose img{opacity:.88;filter:grayscale(.25) brightness(.85)}
+.hx-vs-pic .hx-edge-cross::before,.hx-vs-pic .hx-edge-cross::after{height:8px}
+.hx-vs-name{font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
+.hx-vs-role{color:#9fb6d4;font-size:11px}
+.hx-vs-arrow{display:grid;place-items:center;height:92px;flex:0 0 auto}
+.hx-vs-arrow .hx-edge-arrow{width:34px;height:24px;margin-top:0}
+.hx-vs-card.good .hx-vs-arrow{color:#2fd6a3;filter:drop-shadow(0 0 5px rgba(47,214,163,.65))}
+.hx-vs-card.bad .hx-vs-arrow{color:#ff5a6e;filter:drop-shadow(0 0 5px rgba(255,90,110,.7))}
+.hx-vs-foot{display:flex;justify-content:center;gap:6px;margin-top:9px}
+.hx-vs-tag{font-size:10px;font-weight:800;letter-spacing:.6px;padding:3px 8px;border-radius:999px}
+.hx-vs-tag.bad{background:#c62f42;color:#fff}.hx-vs-tag.good{background:#15965c;color:#fff}
+.hx-vs-tag.review{background:#ffd23f;color:#231a00}
 .hx-warn{background:rgba(255,210,63,.14);border:1px solid #ffd23f;color:#ffe29a;padding:9px 12px;border-radius:6px}
-.hx-counter-head,.hx-perk-head{display:flex;gap:18px;align-items:center}
-.hx-counter-head>img{width:76px;height:76px;object-fit:cover;border:2px solid #ff8a3d}
+.hx-perk-head{display:flex;gap:18px;align-items:center}
 .hx-perk-head>img{height:150px;max-width:180px;object-fit:contain}
 .hx-perk-mini{margin-top:18px;border-top:1px solid #2b5ea8;padding-top:8px}
 .hx-perk-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -1202,6 +1222,9 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  .hx-comp{grid-template-columns:1fr}.hx-vs-big{margin:0 auto}
 .hx-banner img{display:none}
  .hx-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px}
+ .hx-vs-pic,.hx-vs-pic img{width:78px;height:78px}
+ .hx-vs-arrow{height:78px}
+ .hx-detail{padding:14px}
 }
 
 /* ---------- Subs Twitch: color y firma con degradado ---------- */

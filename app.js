@@ -4344,8 +4344,18 @@ function heroPickerGrid(onclickPrefix){
   <div class="hx-grid">${list.map(h=>`<button type="button" class="hx-tile ${heroUI.sel===h.id?"sel":""}"
    onclick="${onclickPrefix}('${h.id}')">
    <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}" loading="lazy">
-   <span class="hx-tile-role">${h.role==="Tanque"?"🛡️":h.role==="DPS"?"⚔️":"✚"}</span>
    <span class="hx-tile-name">${esc(h.name)}</span></button>`).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
+}
+/* Tarjeta grande de counter, estética de ficha: ganador en grande,
+   flecha «gana a» y perdedor con cruz roja translúcida. */
+function heroVsCard(winner,loser,kind){
+ const w=heroById(winner),l=heroById(loser);if(!w||!l)return"";
+ const rev=heroEdgeReview(loser,winner);
+ const side=(h,id,cls)=>`<span class="hx-vs-side ${cls}"><span class="hx-vs-pic"><img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">${cls==="lose"?hxCross:""}</span><span class="hx-vs-name">${esc(h.name)}</span><span class="hx-vs-role">${esc(h.role)}</span></span>`;
+ return `<button type="button" class="hx-vs-card ${kind}" onclick="heroEdgeInfo('${loser}','${winner}')"
+  title="${esc(w.name)} gana a ${esc(l.name)}">
+  <span class="hx-vs-row">${side(w,winner,"win")}<span class="hx-vs-arrow">${hxArrow}</span>${side(l,loser,"lose")}</span>
+  <span class="hx-vs-foot"><span class="hx-vs-tag ${kind}">${kind==="bad"?"TE GANA":"LE GANAS"}</span>${rev?'<span class="hx-vs-tag review">REVISAR</span>':""}</span></button>`;
 }
 function heroSelect(id){heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
 function hxFichaView(){
@@ -4376,16 +4386,22 @@ function hxFichaView(){
 function heroCountersView(){
  const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
  return heroPickerGrid("heroSelect")+`<section class="hx-detail">
-  <div class="hx-counter-head"><img src="assets/heroes/${h.id}.png" alt="">
-   <div><div class="hx-eyebrow">COUNTERS DE</div><h2>${esc(h.name)}</h2>
-   <div class="hx-actions"><button class="btn ghost small-btn" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
-   <button class="btn ghost small-btn" onclick="heroUI.perkHero='${h.id}';heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
-</div></div></div>
-  <h3 class="hx-h bad">🔴 Le hacen counter</h3>
-  <div class="hx-cards big">${bad.map(id=>heroCard(id,"bad",h.id)).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
-  <h3 class="hx-h good">🟢 Le va bien contra</h3>
-  <div class="hx-cards big">${good.map(id=>heroCard(id,"good",id)).join("")||'<p class="mut">No consta.</p>'}</div>
-  <p class="small mut">Pulsa cualquier tarjeta para ver el porqué. Si pone «sin verificar», es que aún tienes que comprobarlo tú.</p>
+  <div class="hx-hero-head">
+   <div class="hx-art"><img src="assets/renders/${h.id}.png" alt="${esc(h.name)}" onerror="this.src='assets/heroes/${h.id}.png'"></div>
+   <div class="hx-hero-info">
+    <div class="hx-eyebrow">COUNTERS DE · ${esc(h.role).toUpperCase()}</div>
+    <h2>${esc(h.name)}</h2>
+    ${HERO_REVIEW.has(h.id)?'<p class="hx-warn">⚠️ Counters en revisión: las fuentes no coinciden del todo.</p>':""}
+    <div class="hx-actions">
+     <button class="btn ghost" onclick="heroUI.mode='fichas';VIEWS.heroes()">Su ficha</button>
+     <button class="btn ghost" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;heroUI.mode='perks';VIEWS.heroes()">Sus perks</button>
+    </div>
+    <h3 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h3>
+    <div class="hx-vs-cards">${bad.map(id=>heroVsCard(id,h.id,"bad")).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
+    <h3 class="hx-h good">🟢 Fuerte contra (${good.length})</h3>
+    <div class="hx-vs-cards">${good.map(id=>heroVsCard(h.id,id,"good")).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
+    <p class="small mut">Pulsa cualquier tarjeta para ver el porqué. Si pone «sin verificar», es que aún tienes que comprobarlo tú.</p>
+   </div></div>
  </section>`;
 }
 function heroOptions(role,sel){return HEROES.filter(h=>!role||h.role===role)

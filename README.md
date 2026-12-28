@@ -1,5 +1,13 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 28 dic 2026 (caché v=20261228u): en la selección de personaje de
+> Fichas y Counters ya no va el logo de rol sobre la foto (tapaba la
+> cara); la selección de Perks ya no lo llevaba. Counters pasa a la
+> estética de Fichas: arte principal grande y tarjetas grandes de
+> «Le hacen counter / Fuerte contra» con ganador, flecha y perdedor
+> con cruz roja translúcida, sin la parte de perks. La ficha se queda
+> como estaba.
+>
 > 28 dic 2026 (caché v=20261228t): cruces de Equipos 5v5 con flecha
 > doble chevron SVG (como un «mayor que» bonito, verde en ventajas y
 > rojo en desventajas) en vez de ⚔️, y cruz roja translúcida sobre el

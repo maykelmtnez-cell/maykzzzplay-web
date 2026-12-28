@@ -575,7 +575,7 @@ solo, caché `v=20261223p`.
 
 ## Héroes privado (23 dic 2026)
 
-Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5 y perks con votación (tabla `perk_votes` en D1, se crea sola). Datos de counters de esports.gg (15-dic-2026) y perks de wiki.counterpick.app; lo marcado «revisar»/«sin verificar» debe comprobarlo Maykzzz antes de abrir la sección al público. Al abrirla: quitar el candado admin de la pestaña, de `VIEWS.heroes` y de `/api/perks/*`.
+Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5 y perks con votación (tabla `perk_votes` en D1, se crea sola). Datos de counters de esports.gg (15-dic-2026), perks de wiki.counterpick.app y % de elección 🦊 OW Kitsune leídos el 28-dic-2026 (competitivo 5v5 de streamers, un voto por jugador, acumulado 6-oct a 18-dic-2026; tabla fija `PERK_KITSUNE` en app.js, sin llamadas en vivo); lo marcado «revisar»/«sin verificar» debe comprobarlo Maykzzz antes de abrir la sección al público. Al abrirla: quitar el candado admin de la pestaña, de `VIEWS.heroes` y de `/api/perks/*`.
 
 
 ## Ventajas subs de Twitch (24 dic 2026)

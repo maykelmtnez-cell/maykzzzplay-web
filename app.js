@@ -43,6 +43,32 @@ const HERO_REVIEW=new Set(["wrecking-ball","reinhardt","hazard","echo","doctrine
 const HERO_PERKS_ES={"d-mon":[[["Bestia interior","Los impactos de Sable de plasma sanan 40 de salud a Barrera de energía."],["Movilidad de MEKA","Al mantener pulsado Barrera de energía, el combustible consumido por Propulsores se reduce un 30%."]],[["Golpetazo","Golpe arrollador obtiene un 125% de robo de salud."],["Fusión concentrada","El cañón automático de fusión dispara con más potencia, sin dispersión y con una cadencia menor."]]],"d-va":[[["Superconejito","Eyección otorga 75 de exceso de salud temporal y el radio de daño de Meca aumenta un 50%."],["Impulsores mejorados","Golpear a un enemigo con Impulsores inflige un 40% más de daño y aumenta su duración en 0,4 s."]],[["Sistema de escudo","Convierte 100 de salud en escudo. Matriz de defensa recupera escudo por valor de un 25% del daño absorbido."],["Fusión de precisión","Pulsa R para reducir la dispersión de Cañones de fusión un 75% durante 3 s."]]],"domina":[[["Diseño eficiente","Tras usar Matriz de barrera, restaura 50 de escudo y activa la regeneración pasiva de salud."],["Poder ampliado","El alcance del disparo principal de Cañón de fotones aumenta un 20%."]],[["Detonación disruptiva","Los enemigos golpeados por la explosión de Carga de cristal se ralentizan un 30% durante 2 segundos."],["Retiro corporativo","Mientras Matriz de barrera está activa, se puede mover una vez a otra ubicación."]]],"doomfist":[[["Doblete","Golpear a un enemigo contra la pared con Puño cohete recarga la munición del cañón de mano y aumenta la munición en 2."],["Supervivencia del más apto","La mejor defensa... otorga 25 de exceso de salud por eliminaciones y el exceso de salud máximo aumenta en 50."]],[["Réplica","Golpear a un enemigo con Golpe sísmico lo ralentiza un 40% durante 2 s."],["Matriz de poder","Bloqueo de poder absorbe proyectiles durante los primeros 0,8 segundos de duración."]]],"hazard":[[["Reconstitución","Los golpes de Muro afilado sobrecargan Protección de púas con un 25% de energía adicional."],["Celo anárquico","Las púas de Protección de púas obtienen un 40% de robo de salud."]],[["Salto profundo","El alcance de Salto violento aumenta un 20%."],["Empalamientos explosivos","Lanzaespinas marca a los objetivos con espinas. El cuerpo a cuerpo rápido y Salto violento las detonan e infligen 30 de daño explosivo."]]],"junker-queen":[[["Carga desenfrenada","Obtén Imparable y reduce todos los tiempos de reutilización 6 s al usar Masacre."],["Grito de batalla","Grito de mando recarga por completo la escopeta y aumenta la velocidad de recarga de los aliados un 50%."]],[["Willy-Willy","Al recuperar Cuchilla dentada, su radio aumenta un 100% e inflige 30 de daño de impacto adicional."],["Saciedad salvaje","El daño por impacto de Matanza obtiene un 100% de robo de salud."]]],"mauga":[[["Bandolera cinética","Arrollar recarga hasta 150 de munición durante el primer segundo de carga."],["Piromanía","Abrasar a los enemigos con Cañón de cadena incendiario otorga 50 de exceso de salud."]],[["Fuego camina conmigo","Arrollar quema a los enemigos al impactar."],["Combustible de combate","Los críticos otorgan a Mauga 4 de exceso de salud temporal para el siguiente uso de Sobreestimulación cardíaca, hasta un máximo de 150 de exceso de salud."]]],"orisa":[[["Protocolo de defensa","Regeneras 100 de salud cada segundo mientras cargas Terraluvión."],["Fortificación móvil","Mientras Fortificación está activo, Orisa no tiene reducción de velocidad de movimiento ni generación de calor."]],[["Jabalina pesada","La repulsión de Jabalina de energía aumenta un 25% y el daño de impacto contra muros aumenta 15."],["Barrera protectora","Transforma Girojabalina para que lance una barrera."]]],"ramattra":[[["Forma implacable","Las eliminaciones alargan 2 s la duración de Forma de némesis cuando está activa. Este efecto se reduce a la mitad durante Aniquilación."],["Barrera prolongada","La duración y el tamaño de Barrera de vacío aumentan un 25%."]],[["Ráfaga de vacío","El acelerador de vacío lanza periódicamente una ráfaga de 6 proyectiles adicionales durante sus disparos continuos."],["Nanorreparación","Ramattra se sana 100 de salud por segundo mientras permanezca dentro de Vórtice voraz."]]],"reinhardt":[[["Fuego del cruzado","Recupera una carga de Onda de fuego al aturdir a un enemigo, y se pueden conseguir hasta 3."],["Determinación cruzada","Al usar Campo protector, la regeneración pasiva de salud se activa un 75 % antes."]],[["Embate con escudo","Mientras Campo protector está activo, puedes usar para dañar y repeler a los enemigos."],["Furia ardiente","Por cada enemigo que golpeas con Onda de fuego, obtienes un 25% de aumento en la velocidad de ataque durante 2 s."]]],"roadhog":[[["Garfio de chatarra","Acertar con Garfio recarga 4 de munición."],["Ven, cochinillo","El tiempo de reutilización de Garfio se reduce un 80% durante Juego sucio."]],[["Exposición al hogdrógeno","Inhalador también sana a los aliados cercanos un 50% de su capacidad de sanación."],["Tubo de escape tóxico","Los enemigos que se encuentren frente a Roadhog mientras Compactadora de basura esté activa sufren una reducción de velocidad del 30% y reciben 20 de daño por segundo."]]],"sigma":[[["Ciclo cinético","Absorber proyectiles con Agarre cinético también reduce el tiempo de reutilización de Acreción."],["Hiperregeneración","El 30% del daño de las hiperesferas restaura la salud de Barrera experimental."]],[["Hiperasalto","Cada 5 golpes directos con Hiperesferas, tu siguiente ataque cuerpo a cuerpo rápido hace levitar a los enemigos y los repele."],["Levitación","Activa y mantén el doble salto para levitar ligeramente hacia arriba."]]],"winston":[[["Carga eléctrica","Winston obtiene un 7% de velocidad de movimiento por cada enemigo que daña con el disparo principal de Cañón tesla, hasta un 30%."],["Aterrizaje pesado","Durante Rabia primigenia, el daño y el área de Salto potenciado aumentan hasta un 75% mientras estás en el aire."]],[["Cadena de relámpagos","Los disparos secundarios totalmente cargados rebotan hasta a 2 objetivos adicionales."],["Barrera revitalizadora","Campo de fuerza sana a los aliados en su interior 30 de salud por segundo."]]],"wrecking-ball":[[["Rata de rapiña","Los packs de salud recuperan 100 de salud adicional."],["Multibola","Pulsa Q en un periodo de 5 segundos tras usar Campo de minas para desplegar 7 minas más."]],[["Tiempo aéreo","Impacto demoledor se carga durante más tiempo, lo que te otorga control mientras estás en el aire e inflige hasta un 50% más de daño."],["Apisonadora","Los impactos con Bola arrolladora infligen un 125% más de daño a los tanques."]]],"zarya":[[["Saltos y más saltos","La autorrepulsión del disparo secundario aumenta un 75%."],["Refuerzo","Barrera proyectada activa la regeneración de salud aliada y aumenta su velocidad de movimiento un 15%."]],[["Más chicha","Cuando una barrera está activa, infligir daño con el haz de Cañón de partículas genera energía."],["Lanza de energía","El haz del cañón de partículas atraviesa a los enemigos."]]],"anran":[[["A fuego lento","Los enemigos afectados por Ignición arden durante 1,5 segundos más"],["Escudo de calor","Obtienes 50 de exceso de salud cuando usas tu definitiva y por cada enemigo que incendies con ella."]],[["Mecha corta","Impactar en un enemigo con Carga infernal reduce su tiempo de reutilización en 1 s."],["Llama hambrienta","Aumenta en 25 la sanación de los golpes posteriores de Llama danzante."]]],"ashe":[[["Detonador a distancia","Tras usar dinamita, pulsar de nuevo E lo hace denotar tras un retardo de 0,5 segundos."],["Doble cañón","Tras repeler a un enemigo con Recortada, podrás volver a utilizarla una vez más durante 2 segundos."]],[["Picadura de víbora","Acertar 2 disparos con mira consecutivos en un mismo objetivo inflige 25 de daño adicional."],["Ráfaga de aire","Mientras está en el aire, el radio de explosión de Dinamita aumenta un 40%, y devuelve 6 de munición cuando se lanza."]]],"bastion":[[["Bomba inteligente","La repulsión a uno mismo de Granada táctica A-36 aumenta un 25% y no inflige daño."],["Modo recarga","Reduce el tiempo de reutilización de Granada táctica A-36 en 4 segundos cuando se cambian las configuraciones."]],[["Explosivos Lindholm","El arma de Modo asalto dispara proyectiles explosivos lentamente en lugar de usar un cañón rotativo."],["Autorreparación","Pulsa E para sanarte rápidamente."]]],"cassidy":[[["Bang, bang","Cassidy lanza una segunda Granada cegadora que llega más lejos, pero ambas granadas infligen un 40% menos de daño."],["¡Arre!","Después de usar Evasión, Cassidy obtiene un 45% de aumento de velocidad de movimiento que se reduce a lo largo de 2 s."]],[["Resumen rodante","Evasión también sana 15 de salud por cada bala recargada."],["Bala de plata","El disparo secundario de Pacificador se sustituye con un disparo perforador que inflige sangrado. Evasión y Sin perdón restablecen sus tiempos de reutilización."]]],"echo":[[["Municiones aéreas","Echo tiene munición infinita durante el vuelo."],["Escáner parcial","Duplicado comienza con un 30% de su carga de la definitiva."]],[["Andanada total","Bombas lapa dispara 2 proyectiles adicionales."],["Carga concentrada","El alcance de Haz enfocado aumenta 8 metros y la velocidad de movimiento se incrementa un 20% cuando está activo."]]],"emre":[[["Seguridad supresiva","Los proyectiles ligeros de Protocolo de anulación ralentizan a los enemigos un 30% durante 1,5 segundos."],["Agilidad mejorada","Se ha aumentado la velocidad de movimiento de Pistola sifonadora un 15% cuando no está disparando."]],[["Disipador térmico","Los golpes directos con la Pistola sifonadora disipan un 60% de calor y aumentan su duración en 0,1 segundos."],["Adhesión cibernética","Granada cibernética ahora se pega al tocarla, infligiendo 40 puntos de daño extra a los enemigos pegados."]]],"freja":[[["Andanada implacable","Los golpes directos con Apuntado recuperan 5 de munición del virote automático."],["Potenciador de impulso","La distancia de Desplazamiento veloz está aumentada un 20%."]],[["Recuperación aérea","Tras usar Corriente ascendente, sana por 30 de salud cada segundo hasta que Freja toca el suelo."],["Vientos crecientes","Corriente ascendente obtiene una carga adicional."]]],"genji":[[["Cortes fugaces","Cuerpo a cuerpo rápido reduce el tiempo de reutilización de Corte veloz 3 s."],["Sed de dragón","Los tajos de Hoja del dragón obtienen un 30% de robo de salud."]],[["Giro de hoja","Corte veloz inflige 25 de daño adicional en el tiempo si el enemigo tiene menos de la mitad de salud."],["Meditación","Regeneras 50 de salud por segundo mientras Desvío esté activo."]]],"hanzo":[[["Disrupción sónica","Flecha sónica hackea los packs de salud cercanos durante 30 s."],["Furia del dragón","Tras golpear a un enemigo con el disparo principal, tu velocidad de ataque aumenta un 20% durante 1,5 s."]],[["Flecha de escarcha","Pulsa R para preparar una flecha de escarcha explosiva, ralentizando a los enemigos golpeados un 35% durante 2 segundos."],["Flechas de dispersión","En su primer rebote, Tormenta de flechas se divide en 5 proyectiles que infligen un 33% de daño y rebota una vez más."]]],"hudson":[[["Protección antitormentas","La duración de Paraguas blindado aumenta 1 segundo."],["Escucha","Los packs de salud restauran 30 de salud adicional y detectan a los enemigos que los recogen."]],[["Recarga estática","Convierte 100 de salud en escudo. Refriega regenera 75 de escudo en 2 segundos al impactar."],["Derribo","Las eliminaciones restablecen el tiempo de reutilización de Refriega."]]],"junkrat":[[["Nitro","Usa MAYÚS IZQ mientras Rueda explosiva está activa para obtener un impulso rápido de velocidad. Esto reduce el daño de Rueda explosiva un 50%."],["¡Bueeen viaje!","Tras lanzarse por los aires con Mina de conmoción, Junkrat obtiene un 35% más de velocidad de ataque durante 3 s."]],[["Reciclaje de mina","Las eliminaciones con Mina de conmoción restauran una carga."],["Cañón de lanzamiento","Se ha aumentado la velocidad de los proyectiles de Lanzagranadas un 25%."]]],"mei":[[["Pista de patinaje","Los aliados con Ventisca obtienen un 20% de velocidad de movimiento aumentada y sanación de 50 de salud por segundo."],["Propulsión glacial","El doble salto crea un pequeño pilar de hielo que impulsa a Mei hacia el aire."]],[["Criogenización","Golpear continuamente a los enemigos con el disparo principal los congela durante un breve período."],["Criotormenta","Criónica ralentiza a los enemigos cercanos e inflige 70 de daño por segundo."]]],"pharah":[[["Fuerza de conmoción","Disparo de conmoción inflige hasta 30 de daño de explosión."],["Escudos Helix","Convierte 125 de salud en escudo. Los golpes directos con el lanzacohetes activan la regeneración pasiva de escudo."]],[["Reservas de combustible","Impulso proporciona un 50% de combustible. Aumenta la sobrecarga de combustible máxima un 100%."],["Salva de cohetes","Tras usar una habilidad de movimiento, tu siguiente disparo principal también dispara dos minicohetes en espiral, cada uno de los cuales explota e inflige 30 de daño."]]],"reaper":[[["Siega de almas","Reúnes almas de los enemigos caídos para restaurar 50 de salud."],["Espectro persistente","Salir de Forma espectral otorga un 20% de velocidad de movimiento durante 2 s."]],[["Traslación sombría","Paso de las tinieblas ahora es un 25% más rápido, pero se reduce el alcance un 25%."],["Dedo suelto","Usar una habilidad restablece el tiempo de reutilización de Gatillos calamitosos."]]],"shion":[[["Instinto de supervivencia","La duración del exceso de salud de Evasión aumenta en 1 s."],["Máquina X","Ejecución inflige un 20% más de daño a los enemigos con menos de la mitad de salud."]],[["Repostar","Vuelta salvaje restaura inmediatamente 50 de salud y regenera 20 de salud cada segundo mientras está activa."],["Caras de la muerte","Obtiene el resto de pasivas de funciones secundarias de daño (reconocimiento, especialista y tirador)."]]],"sierra":[[["Vuelo completo","Aumenta el vuelo de Dron de anclaje y el alcance del enganche un 20%."],["Agarre firme","La dispersión de las balas de Rifle hélice se reduce un 70% más rápido y se amplia un 30% más lento."]],[["Drones médicos","Los drones de anclaje tienen un botiquín que puede sanar a Sierra."],["Fijada","Golpear a un enemigo con Disparo rastreador aumenta tu velocidad de ataque un 20% durante 2 segundos."]]],"sojourn":[[["Sobrecarga","La energía máxima del cañón de riel aumenta en 50 mientras Supercarga está activa."],["Campo de deceleración","Los enemigos golpeados por Disparo inmovilizador se ralentizan un 25%."]],[["Generadores de fricción","Maniobra evasiva genera hasta 75 de energía."],["Doble propulsor","Maniobra evasiva obtiene una carga adicional y la altura del salto pasa a ser movimiento lateral. El tiempo de reutilización aumenta 2 s."]]],"soldado-76":[[["Propulsión de hélices","Se ha aumentado la velocidad de los proyectiles de Cohetes hélice un 50%."],["Salva táctica","Durante Visor táctico, el tiempo de reutilización de Cohetes hélice se reduce un 80% y no interrumpe los disparos de Rifle de pulsos pesado."]],[["Zancada completa","La bonificación de velocidad de movimiento de Sprint aumenta gradualmente un 20% adicional a lo largo de 1,5 s."],["Estimulantes","Estimulantes sustituye a Campo biótico. Al usarlo, Soldado: 76 recupera 30 de salud cada s y obtiene un 20% más de velocidad de ataque durante 5 s."]]],"symmetra":[[["Capacidad de vigilancia","Torreta centinela obtiene una carga adicional."],["Alineamiento perfecto","El alcance del disparo principal de Proyector de fotones aumenta un 20%."]],[["Barrera flotante","En su lugar, Teletransportador obtiene la opción de crear una barrera que se mueve hacia delante. Pulsar de nuevo E ralentiza el movimiento de la barrera."],["Batería de escudo","Symmetra regenera 20 de escudo por segundo mientras está a 10 m de su teletransportador."]]],"torbjorn":[[["Hora del martillo","Te mueves un 15% más rápido si Martillo de forja está equipado."],["Precalentado","Fusión nuclear activa Sobrecarga."]],[["Pernos de anclaje","El alcance de lanzamiento de Desplegar torreta aumenta un 25% y se puede colocar en paredes y techos."],["Torreta sobrecargada","Sobrecarga mejora tu torreta durante 5 s, lo que aumenta su salud y el daño que inflige."]]],"tracer":[[["Regeneración temporal","La regeneración de salud pasiva se activa un 100% más rápido."],["Recarga cinética","Los golpes cuerpo a cuerpo recargan 12 de munición."]],[["Packs de traslación","Los packs de salud restauran 1 carga de Traslación."],["Entramado cuántico","Regresión otorga 50 de exceso de salud y 20 de munición que se reduce con el tiempo."]]],"vendetta":[[["Filo extra","Corte proyectado cuesta un 25% menos de energía."],["Tormenta enfurecida","Espiral de tajos continúa girando, golpeando 3 veces más por 30 de daño en una zona amplia."]],[["Golpe drenante","Los golpes desde arriba obtienen un 40% de robo de salud."],["Implacable","Arremetida se puede acumular 3 veces más, aumentando la velocidad de ataque un 5% y la velocidad de movimiento un 3% por acumulación."]]],"venture":[[["Excavación profunda","La distancia de Perforación es un 50% mayor mientras está bajo tierra."],["Emoción de la excavación","Mientras Impacto tectónico está activo, los tiempos de reutilización se recargan un 300% más rápido."]],[["Extensor inteligente","Potencia Excavación inteligente con E para aumentar su alcance máximo de proyectil un 100 % durante 4 s."],["De barro hasta arriba","Infligir daño con Paliza otorga hasta 40 de escudo de Determinación exploradora."]]],"widowmaker":[[["Eficiencia con la mira","Los disparos con la mira cuestan 3 de munición en lugar de 5."],["Instinto de francotirador","Los disparos con mira cargan un 100% más rápido durante 2 s tras usar Gancho."]],[["Mina rastreadora","Mina venenosa ahora dispara dardos con veneno a los enemigos a menos de 10 m y permanece encendida después de activarse."],["Mordisco de viuda","Los disparos con mira pueden cargarse hasta un 125%, atravesando a los enemigos cuando están completamente cargados."]]],"ana":[[["Anestesia local","Dardo sedante explota al impactar, lo que ralentiza a los enemigos y les inflige 45 de daño durante 3 s."],["Suero de velocidad","Nanoestimulantes otorga un aumento de un 25% de la velocidad de movimiento a Ana y a su objetivo."]],[["Rebote biótico","Tras explotar, Granada biótica rebota y vuelve a explotar, lo que causa 60 de daño y sanación."],["Cazarrecompensas","Los disparos con la mira del rifle biótico pueden infligir críticos a los enemigos."]]],"baptiste":[[["Campo expandido","El radio de Campo de inmortalidad es un 30% más grande."],["Energía de asalto","Energía regeneradora ahora otorga a Baptiste un 20% más de velocidad de ataque durante 3 s."]],[["Sanación automatizada","Al usar una habilidad, se activa la torreta sobre el hombro de Baptiste, la cual dispara periódicamente hasta 3 veces a aliados. Cada disparo restaura 40 de salud."],["Botas cohete","Mientras estés en el aire con las Exobotas, usa ESPACIO para lanzarte hacia delante horizontalmente."]]],"brigitte":[[["Médica de combate","Los ataques cuerpo a cuerpo contra enemigos reducen el tiempo de reutilización de Kit de reparación en 0,75 s."],["Subida de moral","Inspiración dura 3 segundos más cuando se activa con Lanzamiento de mangual."]],[["Golpe inspirador","Carga con escudo otorga un 25% más de velocidad de movimiento durante 2 s. Al golpear a un enemigo con Carga con escudo se aplica inmediatamente un efecto de sanación completo de Inspiración."],["Latigazo cervical","La repulsión de Lanzamiento de mangual puede estampar a los enemigos contra las paredes, lo que inflige 60 de daño adicional."]]],"doctrine":[[["Salvación","Drones vigorizantes sanan 40 de salud al aplicarlos."],["Succión sanguinaria","Te sanas un 50% del daño infligido con Cetro eterno con Imbuir."]],[["Transfusión","El daño infligido reduce el tiempo de reutilización de Imbuir."],["El precio de la vida","Sacrificas 25 de salud máxima. La sanación de Cetro eterno aumenta un 20%."]]],"illari":[[["Construcción rápida","Helioterapia se construye un 300% más rápido y su tiempo de reutilización se reduce 2 segundos."],["Solsticio de verano","Sol cautivo le otorga a Illari un 20% de aumento en la velocidad de ataque y vuelo y alarga su vuelo 3 segundos."]],[["Erupción solar","Pulsa mientras usas el haz sanador de Rifle solar para sanar a los aliados frente a Illari hasta un máximo de 100 p. de salud."],["Quemadura solar","Erupción quema a los enemigos y les inflige 50 de daño adicional durante 3 s."]]],"jetpack-cat":[[["Segundas intenciones","Un 12% de sanación de Patiproyectiles bióticos se recupera en combustible."],["Transporte protegido","Obtén hasta 50 de salud de escudo extra mientras transportas a otro héroe."]],[["Ronroneo perfecto","Cada pulso de Ronroneo contiene 3 olas."],["Garras fuera","Cuerpo a cuerpo rápido se potencia cada 6 segundos, hiriendo a los enemigos con 40 de daño y ralentizándolos un 30% durante 1 s."]]],"juno":[[["Constantes vitales familiares","Torpedos de púlsar fijan a los aliados un 35% más rápido."],["Objetivo fijado","El tiempo de reutilización de Torpedos de púlsar se reduce en 1 s por cada enemigo golpeado."]],[["Despegue","Cubrebotas marciano ahora puede tener un triple salto."],["Mediarma rápida","Mientras Impulso de planeo está activo, Mediarma dispara continuamente."]]],"kiriko":[[["Atención de urgencia","La velocidad de proyectil de Ofuda de sanación aumenta un 50 % al rastrear aliados que tienen menos de la mitad de salud."],["Vidente","Los impactos de kunái lanzan 2 Ofudas de sanación a un aliado que tengas delante."]],[["Paso preparado","Paso ligero otorga a Kiriko un 40% de ataque aumentado y velocidad de recarga durante 3 segundos."],["Baile","Suzu de protección otorga un 25% más de velocidad de movimiento a los aliados durante 4 segundos."]]],"lifeweaver":[[["Protección petaloide","Los aliados recuperan 20 de salud por segundo mientras están en la Plataforma petaloide."],["Escape vertiginoso","La distancia de Paso regenerador ha aumentado un 20%."]],[["Siembra de semillas","Realiza un ataque cuerpo a cuerpo con Brote sanador para lanzar una semilla. Otro aliado puede recogerla para obtener exceso de salud y velocidad de movimiento."],["Floración masiva","Cuando se clavan suficientes espinas en 2,5 s, estallan e infligen 40 de daño adicional."]]],"lucio":[[["Trotaondas sonoras","Trotamuros potencia la próxima Onda sonora, aumentando su repulsión un 25% y su daño un 50%."],["Subidón","Subidón está activo durante 4 s al lanzar Barrera de sonido."]],[["Música muy alta","El alcance de Cambio de pista aumenta un 150% mientras Subidón esté activo."],["Acelerando","Consigue un 15% de velocidad de ataque mientras está activa la canción de velocidad de Lúcio, triplicado durante Subidón."]]],"mercy":[[["Resurrección angelical","Mercy obtiene 100 de exceso de salud tras lanzar Resurrección."],["Alcance alado","El alcance de Ángel de la guarda aumenta un 20%."]],[["Potenciación en cadena","El aumento de daño de Bastón caduceo aumenta un 5% y se vincula a un segundo aliado cercano."],["Doble dosis","Sanación instantánea obtiene una carga adicional, pero la sanación base se reduce en 10."]]],"mizuki":[[["Manantial","La generación de Aura reparadora se ha aumentado un 25%."],["Alma expuesta","Golpear a un enemigo con Cadena vinculante aumenta el daño que le infliges un 30% durante 2 segundos."]],[["Regreso resonante","Sanación Kasa rebota una vez más. Cada rebote aumenta la sanación en 10 puntos."],["Paso rápido","Mientras está activo Regreso Katashiro, los aliados en el Aura reparadora obtienen un 15% de aumento de velocidad de movimiento."]]],"moira":[[["División destructora","Coalescencia permite alternar entre sanación pura o daño puro, con un 30% más de efecto."],["Nutrición ética","Orbe biótico sana 30 de salud instantáneamente a los aliados con los que interactúe."]],[["Reversión","La reactivación de Orbe biótico invierte su trayectoria."],["Paso fantasmal","Evanescencia dura 0,5 s más y aumenta la altura del salto un 50%."]]],"sombra":[[["Hackeo vital","PEM aplica Parche a todos los aliados cercanos."],["CTRL ALT ESC","Teletransportarse con Baliza de translocación inicia una regeneración de salud pasiva cuando tienes menos de la mitad de salud."]],[["Paquete de datos","Si hackeas los packs de salud con Parche, su tiempo de reutilización principal se reduce en 4 s."],["Ciberseguridad","La sanación de Ciberespacio se duplica en aliados con la salud por debajo de la mitad."]]],"wuyang":[[["Desborde","Obtienes 10 de munición y un 50% de recursos de sanación mientras Torrente impetuoso esté activo."],["Equilibrio","Cuando infliges daño con orbes de agua, aumenta un 30% la sanación de la pasiva Flujo restaurativo durante 2 s."]],[["Flujo y reflujo","Ola guardiana retorna hasta su ubicación inicial."],["Lluvia arreciante","Controla 3 orbes de agua a la vez que infligen un 60% menos de daño y tiene un 25% menos de radio de explosión potenciada."]]],"zenyatta":[[["Reparación discordante","Zenyatta obtiene un 15% de robo de vida contra enemigos con Orbe de discordia."],["Ascensión","Activa y mantén el doble salto para planear hasta 3 s."]],[["Destrucción concentrada","El disparo secundario se carga un 20% más rápido y se puede almacenar 1 orbe de destrucción extra."],["Armonía dual","Obtienes un segundo Orbe de armonía, pero ambos sanan con una efectividad de un 70%."]]]};
 const perkEs=(id,level,i)=>HERO_PERKS_ES[id]?.[level]?.[i]||[(HERO_DATA[id]?.p[level]||[])[i]||"",""];
 const perkNamesEs=id=>[0,1].flatMap(l=>[0,1].map(i=>perkEs(id,l,i)[0]));
+/* % de elección de perks según OW Kitsune (owkitsune.com), leído el
+   28-dic-2026 de su API pública /api/perk-picks?all=2 y su catálogo
+   /icons/perks/perks.json. Vista por defecto de la página: competitivo
+   5v5 de streamers, un voto por jugador (la perk que más elige cada
+   uno), acumulado desde el parche S5 2026-10-06 hasta el S6
+   2026-12-18. No incluye OWCS en esta vista. Wrecking Ball solo
+   cuenta desde 2026-12-08, cuando cambiaron sus perks (misma máscara
+   que aplica la página). Formato: [[menor1,menor2],[mayor1,mayor2],
+   jugadores]. Datos fijos: la web no llama a owkitsune.com. */
+const PERK_KITSUNE={"ana":[[9,91],[4,96],121],"anran":[[26,74],[70,30],26],"ashe":[[91,9],[82,18],59],"baptiste":[[5,95],[3,97],20],
+"bastion":[[34,66],[35,65],47],"brigitte":[[74,26],[95,5],73],"cassidy":[[34,66],[3,97],134],"d-mon":[[97,3],[96,4],64],
+"d-va":[[7,93],[54,46],75],"doctrine":[[33,67],[98,2],132],"domina":[[33,67],[22,78],37],"doomfist":[[85,15],[28,72],64],
+"echo":[[3,97],[85,15],65],"emre":[[31,69],[90,10],35],"freja":[[68,32],[61,39],62],"genji":[[17,83],[80,20],96],
+"hanzo":[[64,36],[70,30],46],"hazard":[[7,93],[93,7],71],"hudson":[[91,9],[48,52],48],"illari":[[0,100],[0,100],39],
+"jetpack-cat":[[69,31],[50,50],60],"junker-queen":[[95,5],[18,82],103],"junkrat":[[87,13],[0,100],23],"juno":[[31,69],[84,16],59],
+"kiriko":[[8,92],[5,95],111],"lifeweaver":[[45,55],[71,29],10],"lucio":[[12,88],[94,6],58],"mauga":[[14,86],[92,8],77],
+"mei":[[60,40],[45,55],30],"mercy":[[43,57],[80,20],7],"mizuki":[[4,96],[2,98],28],"moira":[[5,95],[21,79],24],
+"orisa":[[72,28],[93,7],102],"pharah":[[71,29],[4,96],47],"ramattra":[[46,54],[79,21],27],"reaper":[[25,75],[86,14],71],
+"reinhardt":[[27,73],[77,23],34],"roadhog":[[17,83],[30,70],46],"shion":[[0,100],[6,94],110],"sierra":[[31,69],[0,100],36],
+"sigma":[[8,92],[2,98],55],"sojourn":[[97,3],[5,95],117],"soldado-76":[[67,33],[36,64],37],"sombra":[[88,12],[21,79],92],
+"symmetra":[[5,95],[4,96],32],"torbjorn":[[60,40],[32,68],40],"tracer":[[3,97],[7,93],138],"vendetta":[[53,47],[92,8],46],
+"venture":[[0,100],[90,10],12],"widowmaker":[[56,44],[9,91],55],"winston":[[11,89],[41,59],105],"wrecking-ball":[[82,18],[50,50],55],
+"wuyang":[[40,60],[6,94],44],"zarya":[[69,31],[86,14],77],"zenyatta":[[20,80],[65,35],71]};
+const kitsunePct=(id,level,i)=>PERK_KITSUNE[id]?.[level]?.[i]??null;
+const kitsunePlayers=id=>PERK_KITSUNE[id]?.[2]||0;
+const KITSUNE_NOTE="🦊 % de elección en partidas de streamers y OWCS según OW Kitsune, leído el 28 dic 2026. No son datos oficiales de Blizzard ni de todos los rangos. Aquí: competitivo 5v5 de streamers, un voto por jugador, acumulado desde el parche del 6 oct 2026 hasta el del 18 dic 2026.";
 
 const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
 const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon","Top 500":"top-500"};
@@ -2133,9 +2159,33 @@ function classicOf(h){const d=HERO_CLASSIC[h.id]||[];
   health:d[4]||0,year:d[5]||0,ability:d[6]||""}}
 function normHeroName(s){return String(s||"").toLowerCase().normalize("NFD")
  .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"")}
+/* Apodos y cómo transcribe la voz en español algunos nombres.
+   Clave sin espacios ni acentos (como normHeroName). */
+const HERO_ALIASES={
+ ash:"ashe",bola:"wrecking-ball",hamster:"wrecking-ball",hammond:"wrecking-ball",
+ wrecking:"wrecking-ball",gato:"jetpack-cat",jetpack:"jetpack-cat",
+ diva:"d-va",demon:"d-mon",dimon:"d-mon",torbion:"torbjorn",torbjon:"torbjorn",
+ torb:"torbjorn",enano:"torbjorn",cenyata:"zenyatta",fenyata:"zenyatta",
+ zenyata:"zenyatta",zen:"zenyatta",quirico:"kiriko",kirico:"kiriko",
+ mitsuki:"mizuki",misuki:"mizuki",gullange:"wuyang",buyang:"wuyang",
+ fara:"pharah",farah:"pharah",eco:"echo",sion:"shion",xion:"shion",
+ sojorn:"sojourn",soyorn:"sojourn",laifguiver:"lifeweaver",
+ reina:"junker-queen",queen:"junker-queen",junker:"junker-queen",
+ doom:"doomfist",dumfist:"doomfist",rein:"reinhardt",reinhart:"reinhardt",
+ rainhardt:"reinhardt",cerdo:"roadhog",hog:"roadhog",junk:"junkrat",
+ widow:"widowmaker",viuda:"widowmaker",bap:"baptiste",baptist:"baptiste",
+ brigita:"brigitte",brigi:"brigitte",casidi:"cassidy",mccree:"cassidy",
+ macri:"cassidy",genyi:"genji",anzo:"hanzo",mey:"mei",merci:"mercy",
+ mersy:"mercy",oriza:"orisa",ramatra:"ramattra",riper:"reaper",
+ simetra:"symmetra",sym:"symmetra",treiser:"tracer",ventur:"venture",
+ ventura:"venture",mono:"winston",saria:"zarya",zaria:"zarya",
+ doctrina:"doctrine",freya:"freja",freia:"freja",jazard:"hazard",
+ jadson:"hudson",ilari:"illari",maua:"mauga",vendeta:"vendetta",
+ soldado:"soldado-76",soldier:"soldado-76"};
 function resolveHero(text){
  const n=normHeroName(text);if(!n)return null;
  return HEROES.find(h=>normHeroName(h.name)===n||normHeroName(h.id)===n)
+  ||heroById(HERO_ALIASES[n])
   ||(()=>{const m=HEROES.filter(h=>normHeroName(h.name).startsWith(n));
     return m.length===1?m[0]:null})();
 }
@@ -4052,6 +4102,8 @@ let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",
  compA:["reinhardt","cassidy","ashe","ana","brigitte"],
  compB:["winston","tracer","genji","lucio","kiriko"],
  recRival:["winston","tracer","genji","lucio","kiriko"],
+ recVoiceText:"",recVoiceMsg:"",recShowMine:false,
+ compVoiceText:"",compVoiceMsg:"",
  perkHero:"ana",perkAll:false};
 let perkVotes={counts:{},mine:{},loaded:false};
 const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map(h=>h.id);
@@ -4117,8 +4169,8 @@ function hxFichaView(){
    </div></div>
   <div class="hx-perk-mini"><h3>⭐ Perks</h3>
    <div class="hx-perk-cols">
-    ${[0,1].map(l=>`<div><div class="hx-level ${l?"major":"minor"}">NIVEL ${l+1} · ${l?"MAYOR":"MENOR"}</div>${perks[l].map((p,i)=>{const [n,d]=perkEs(h.id,l,i);return `<div class="hx-perk-name">${esc(n)}${d?`<span class="hx-perk-desc">${esc(d)}</span>`:""}</div>`}).join("")}</div>`).join("")}
-   </div><p class="small mut">Perks en español. Vota cuál prefieres en la pestaña Perks.</p></div>
+    ${[0,1].map(l=>`<div><div class="hx-level ${l?"major":"minor"}">NIVEL ${l+1} · ${l?"MAYOR":"MENOR"}</div>${perks[l].map((p,i)=>{const [n,d]=perkEs(h.id,l,i);const kp=kitsunePct(h.id,l,i);return `<div class="hx-perk-name"><span class="hx-perk-top"><span>${esc(n)}</span><span class="hx-kitsune" title="OW Kitsune">${kp===null?"sin datos suficientes":"🦊 "+kp+"%"}</span></span>${d?`<span class="hx-perk-desc">${esc(d)}</span>`:""}</div>`}).join("")}</div>`).join("")}
+   </div><p class="small mut">${KITSUNE_NOTE} En ${esc(h.name)}: ${kitsunePlayers(h.id)} jugadores. Perks en español; vota cuál prefieres en la pestaña Perks.</p></div>
  </section>`;
 }
 function heroCountersView(){
@@ -4157,7 +4209,7 @@ function heroComp(){
  const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.${key}[${i}]=this.value;VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const edgeList=(edges,cls,empty)=>edges.length
   ?`<div class="hx-edges">${edges.map(([x,y])=>`<span class="hx-edge ${cls}">${esc(heroById(x).name)} › ${esc(heroById(y).name)}</span>`).join("")}</div>`
   :`<p class="small mut">${empty}</p>`;
@@ -4168,6 +4220,7 @@ function heroComp(){
    <span><b class="bad">−1 desventaja</b> cada vez que un héroe rival hace counter a uno tuyo.</span>
    <span><b>0 neutro</b> si en la lista no consta counter entre esos dos (no significa empate seguro).</span>
   </div>
+  ${voiceBoxHtml("comp")}
   <div class="hx-comp">${col(heroUI.compA,"compA","🟦 Tu equipo")}<div class="hx-vs-big">VS</div>${col(heroUI.compB,"compB","🟧 Equipo rival")}</div>
   <div class="hx-verdict ${r.score>0?"good":r.score<0?"bad":""}"><b>${label}</b>
    <p>Puntuación total: <b>${r.score>0?"+":""}${r.score}</b> = ${wins.length} ventaja${wins.length===1?"":"s"} − ${losses.length} desventaja${losses.length===1?"":"s"}.
@@ -4202,6 +4255,250 @@ function heroRecommend(rival){
   }
  return best;
 }
+/* Entrada por voz/texto en Recomendación y Equipos 5v5
+   (28-dic-2026): dictar o escribir «el otro equipo tiene a Ashe,
+   Reinhardt, Kiriko y Ana y mi equipo tiene a Winston y Tracer» y
+   que cada héroe se coloque en su hueco por rol. Sin equipo dicho,
+   en Recomendación van al rival y en Equipos 5v5 a tu equipo.
+   Tu equipo es heroUI.compA en ambas pestañas y el rival se
+   sincroniza entre heroUI.compB (5v5) y heroUI.recRival
+   (Recomendación): un solo equipo rival. Los huecos no dichos se
+   quedan como estaban; nunca se vacía un equipo. */
+/* VOZ-EQUIPOS-INICIO */
+function voiceNorm(s){return String(s||"").toLowerCase().normalize("NFD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ")}
+const VOICE_TEAM_MARKERS=[
+ ["en mi equipo","mine"],["de mi equipo","mine"],["mi equipo","mine"],
+ ["nuestro equipo","mine"],["los mios","mine"],["mi team","mine"],
+ ["nuestro team","mine"],["yo llevo","mine"],["yo tengo","mine"],
+ ["nosotros","mine"],["llevamos","mine"],["tenemos","mine"],["jugamos","mine"],
+ ["el equipo de enfrente","rival"],["equipo de enfrente","rival"],
+ ["el otro equipo","rival"],["otro equipo","rival"],["equipo rival","rival"],
+ ["equipo contrario","rival"],["equipo enemigo","rival"],
+ ["los enemigos","rival"],["el enemigo","rival"],["los rivales","rival"],
+ ["el rival","rival"],["ellos tienen","rival"],["ellos llevan","rival"],
+ ["los otros","rival"],["el otro","rival"],["enemigos","rival"],
+ ["rivales","rival"],["contrarios","rival"],["enfrente","rival"],
+ ["ellos","rival"],["contra","rival"]
+].map(([phrase,team])=>({words:phrase.split(" "),team}))
+ .sort((a,b)=>b.words.length-a.words.length);
+const VOICE_HERO_PHRASES=(()=>{const map=new Map();
+ const add=(phrase,id)=>{const p=voiceNorm(phrase);if(p&&!map.has(p))map.set(p,id)};
+ for(const h of HEROES){add(h.name,h.id);add(h.id.replace(/-/g," "),h.id);
+  add(normHeroName(h.name),h.id);add(normHeroName(h.id),h.id)}
+ for(const [alias,id] of Object.entries(HERO_ALIASES))add(alias,id);
+ add("soldado setenta y seis","soldado-76");add("jet pack cat","jetpack-cat");
+ add("gato volador","jetpack-cat");add("mi cookie","mizuki");
+ add("de va","d-va");add("de mon","d-mon");add("road hog","roadhog");
+ add("doom fist","doomfist");add("life weaver","lifeweaver");add("wu yang","wuyang");
+ return [...map.entries()].map(([phrase,id])=>({phrase,words:phrase.split(" "),id}))
+  .sort((a,b)=>b.words.length-a.words.length||b.phrase.length-a.phrase.length)})();
+const VOICE_STOPWORDS=new Set(("quiero pon ponme coloca colocame mete anade hay son es esta estan " +
+ "tiene tienen lleva llevan con para por favor equipo equipos personaje personajes heroe heroes " +
+ "tanque tanques dps dano support supports curador curadores otro otra otros rival rivales " +
+ "enemigo enemigos mi mis su sus los las el la un una unos unas y e o a de del en al que se me nos " +
+ "yo tu ellos ellas nosotros vosotros counter counters counterea recomendado recomendacion tambien " +
+ "ademas luego despues primero segundo vale ok gracias mira oye escucha dime haz hacer puedes " +
+ "podrias si no ya ahora este esta estos estas ese esa esos esas mismo misma solo solamente mas " +
+ "menos muy bien mal como cuando donde porque pero aunque entonces pues bueno venga vamos probar " +
+ "prueba funciona audio voz dictado enviar manda mandar escribe escrito texto frase ejemplo decir " +
+ "digo dice dicho saber jugar ganar perder poner uno dos tres cuatro cinco seis siete setenta tank damage healer healers").split(" "));
+function voiceEditDistance(a,b){
+ const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 99;
+ let prev=Array.from({length:n+1},(_,j)=>j);
+ for(let i=1;i<=m;i++){const cur=[i];
+  for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+  prev=cur}
+ return prev[n];
+}
+function voiceFuzzyHero(token){
+ if(token.length<5||VOICE_STOPWORDS.has(token))return null;
+ const maxDist=token.length>=8?2:1;let best=null,bestDist=99,tie=false;
+ for(const p of VOICE_HERO_PHRASES){
+  if(p.words.length!==1||p.phrase.length<5)continue;
+  const d=voiceEditDistance(token,p.phrase);
+  if(d<bestDist){bestDist=d;best=p.id;tie=false}
+  else if(d===bestDist&&best!==p.id)tie=true;
+ }
+ return best&&!tie&&bestDist<=maxDist?best:null;
+}
+function parseVoiceTeams(text,defaultTeam){
+ const tokens=voiceNorm(text).split(" ").filter(Boolean);
+ const out={rivalIds:[],mineIds:[],unknown:[],namedRival:false,namedMine:false};
+ let current=defaultTeam==="mine"?"mine":"rival",i=0;
+ const matchAt=(list)=>list.find(m=>m.words.every((w,k)=>tokens[i+k]===w));
+ while(i<tokens.length){
+  const marker=matchAt(VOICE_TEAM_MARKERS);
+  if(marker){current=marker.team;
+   if(current==="rival")out.namedRival=true;else out.namedMine=true;
+   i+=marker.words.length;continue}
+  const hero=matchAt(VOICE_HERO_PHRASES);
+  if(hero){(current==="mine"?out.mineIds:out.rivalIds).push(hero.id);
+   i+=hero.words.length;continue}
+  const token=tokens[i];i++;
+  if(token.length<3||/^\d+$/.test(token)||VOICE_STOPWORDS.has(token))continue;
+  const fuzzy=voiceFuzzyHero(token);
+  if(fuzzy){(current==="mine"?out.mineIds:out.rivalIds).push(fuzzy);continue}
+  if(!out.unknown.includes(token)&&out.unknown.length<6)out.unknown.push(token);
+ }
+ return out;
+}
+function placeVoiceTeam(current,heroIds,teamLabel,warnings){
+ const seen=new Set(),mentioned=[];
+ for(const id of heroIds){
+  if(seen.has(id)){warnings.push(heroById(id).name+" ya estaba en la frase para "+
+   teamLabel+", lo dejo una vez.");continue}
+  seen.add(id);mentioned.push(id);
+ }
+ const byRole={};
+ for(const id of mentioned)(byRole[heroById(id).role]=byRole[heroById(id).role]||[]).push(id);
+ const result=[...current],accepted=new Set();
+ for(const role of [...new Set(COMP_ROLES)]){
+  const slots=COMP_ROLES.map((r,idx)=>r===role?idx:-1).filter(idx=>idx>=0);
+  const want=byRole[role]||[];
+  const ok=want.slice(0,slots.length);
+  for(const id of want.slice(slots.length))
+   warnings.push(heroById(id).name+" no cabe en "+teamLabel+": ya hay "+
+    slots.length+" de "+(role==="DPS"?"daño":role.toLowerCase())+" en la frase.");
+  ok.forEach(id=>accepted.add(id));
+  const fillers=slots.map(idx=>current[idx])
+   .filter(id=>id&&heroById(id)?.role===role&&!accepted.has(id));
+  for(const h of HEROES)
+   if(fillers.length<slots.length-ok.length&&h.role===role&&!accepted.has(h.id)&&!fillers.includes(h.id))
+    fillers.push(h.id);
+  slots.forEach((idx,k)=>{result[idx]=k<ok.length?ok[k]:fillers[k-ok.length]});
+ }
+ return{team:result,placed:mentioned.filter(id=>accepted.has(id))};
+}
+function applyVoiceTeams(text,rival,mine,defaultTeam){
+ const parsed=parseVoiceTeams(text,defaultTeam),warnings=[];
+ const r=parsed.rivalIds.length
+  ?placeVoiceTeam(rival,parsed.rivalIds,"el equipo rival",warnings)
+  :{team:[...rival],placed:[]};
+ const m=parsed.mineIds.length
+  ?placeVoiceTeam(mine,parsed.mineIds,"tu equipo",warnings)
+  :{team:[...mine],placed:[]};
+ return{rival:r.team,mine:m.team,
+  placed:{rival:r.placed,mine:m.placed},warnings,unknown:parsed.unknown,
+  named:{rival:parsed.namedRival,mine:parsed.namedMine},
+  mentioned:{rival:parsed.rivalIds,mine:parsed.mineIds}};
+}
+/* Caja de voz compartida por Recomendación ("rec") y Equipos 5v5
+   ("comp"): mismo reconocimiento e intérprete, solo cambian el
+   equipo por defecto (rival en Recomendación, tu equipo en 5v5),
+   los ids del DOM y dónde se guarda texto/mensaje. */
+const VOICE_CTX={
+ rec:{prefix:"rec",textKey:"recVoiceText",msgKey:"recVoiceMsg",defaultTeam:"rival",
+  help:"Di por ejemplo: «el otro equipo tiene a Ashe, Reinhardt, Kiriko y Ana y mi equipo tiene a Winston y Tracer». Si no dices equipo, los héroes van al rival.",
+  example:"contra Ashe, Reinhardt, Kiriko y Ana"},
+ comp:{prefix:"comp",textKey:"compVoiceText",msgKey:"compVoiceMsg",defaultTeam:"mine",
+  help:"Di por ejemplo: «mi equipo tiene a Winston, Tracer, Genji, Lúcio y Kiriko y el otro equipo tiene a Ashe, Reinhardt, Kiriko y Ana». Si no dices equipo, los héroes van a tu equipo.",
+  example:"Winston, Tracer, Genji, Lúcio y Kiriko"}};
+function voiceBoxHtml(ctx){
+ const c=VOICE_CTX[ctx];
+ return `<div class="hx-voice">
+   <div class="hx-voice-row">
+    <button type="button" class="btn" id="${c.prefix}-voice-btn" onclick="toggleVoiceTeams('${ctx}')">🎤 Dictar equipos</button>
+    <span class="small mut" id="${c.prefix}-voice-status">${c.help}</span>
+   </div>
+   <textarea id="${c.prefix}-voice-text" rows="2" placeholder="Aquí saldrá lo que digas. También puedes escribirlo a mano y pulsar Enviar."
+    oninput="heroUI.${c.textKey}=this.value">${esc(heroUI[c.textKey]||"")}</textarea>
+   <div class="hx-voice-row">
+    <button type="button" class="btn green" onclick="sendVoiceTeams('${ctx}')">Enviar</button>
+    ${heroUI[c.msgKey]?`<span class="hx-voice-msg">${esc(heroUI[c.msgKey])}</span>`:""}
+   </div>
+  </div>`;
+}
+let voiceTeamsRec=null,voiceTeamsCtx=null;
+function toggleVoiceTeams(ctx){
+ const c=VOICE_CTX[ctx];
+ const btn=document.querySelector("#"+c.prefix+"-voice-btn");
+ const status=document.querySelector("#"+c.prefix+"-voice-status");
+ const ta=document.querySelector("#"+c.prefix+"-voice-text");
+ if(voiceTeamsRec){voiceTeamsRec.stop();return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){
+  heroUI[c.msgKey]="🎤 Este navegador no soporta dictado por voz. "+
+   "Escribe los equipos en el cuadro y pulsa Enviar. La voz va en Chrome y Edge (también en el móvil Android).";
+  VIEWS.heroes();return;
+ }
+ const rec=new SR();
+ rec.lang="es-ES";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ const baseText=ta&&ta.value.trim()?ta.value.trim()+" ":"";
+ let finalText="",errorMsg="";
+ rec.onresult=e=>{
+  let interim="";
+  for(let k=e.resultIndex;k<e.results.length;k++){
+   const t=e.results[k][0].transcript;
+   if(e.results[k].isFinal)finalText+=t;else interim+=t;
+  }
+  const value=(baseText+finalText+interim).replace(/\s+/g," ").trim();
+  heroUI[c.textKey]=value;
+  const box=document.querySelector("#"+c.prefix+"-voice-text");
+  if(box)box.value=value;
+ };
+ rec.onerror=e=>{
+  const msgs={
+   "not-allowed":"🎤 Permiso de micrófono denegado. Permite el micrófono para esta página en el navegador o escribe los equipos en el cuadro.",
+   "service-not-allowed":"🎤 El navegador ha bloqueado el dictado. Escribe los equipos en el cuadro y pulsa Enviar.",
+   "no-speech":"🎤 No te he oído. Pulsa el micrófono y di los equipos cerca del móvil o del PC.",
+   "audio-capture":"🎤 No se encuentra micrófono. Escribe los equipos en el cuadro y pulsa Enviar.",
+   "network":"🎤 El reconocimiento de voz necesita conexión y ha fallado. Prueba otra vez o escribe los equipos en el cuadro."};
+  if(e.error!=="aborted")errorMsg=msgs[e.error]||
+   "🎤 El dictado ha fallado ("+e.error+"). Escribe los equipos en el cuadro y pulsa Enviar.";
+ };
+ rec.onend=()=>{
+  voiceTeamsRec=null;voiceTeamsCtx=null;
+  const box=document.querySelector("#"+c.prefix+"-voice-text");
+  if(box)heroUI[c.textKey]=box.value;
+  if(errorMsg){heroUI[c.msgKey]=errorMsg;VIEWS.heroes();return}
+  const b=document.querySelector("#"+c.prefix+"-voice-btn");
+  const st=document.querySelector("#"+c.prefix+"-voice-status");
+  if(b){b.textContent="🎤 Dictar equipos";b.classList.remove("listening")}
+  if(st)st.textContent="Revisa el texto y pulsa Enviar. Puedes corregirlo a mano antes.";
+ };
+ voiceTeamsRec=rec;voiceTeamsCtx=ctx;
+ if(btn){btn.textContent="⏹ Parar";btn.classList.add("listening")}
+ if(status)status.textContent="🔴 Escuchando… di los equipos, por ejemplo: «"+c.example+"».";
+ try{rec.start()}catch(err){
+  voiceTeamsRec=null;voiceTeamsCtx=null;
+  heroUI[c.msgKey]="🎤 No se ha podido arrancar el dictado. Escribe los equipos en el cuadro y pulsa Enviar.";
+  VIEWS.heroes();
+ }
+}
+function sendVoiceTeams(ctx){
+ const c=VOICE_CTX[ctx];
+ const ta=document.querySelector("#"+c.prefix+"-voice-text");
+ const text=(ta?ta.value:heroUI[c.textKey]||"").trim();
+ heroUI[c.textKey]=text;
+ if(!text){
+  heroUI[c.msgKey]="Dicta o escribe primero los equipos, por ejemplo: «"+c.example+"».";
+  VIEWS.heroes();return;
+ }
+ const res=applyVoiceTeams(text,
+  ctx==="comp"?heroUI.compB:heroUI.recRival,heroUI.compA,c.defaultTeam);
+ /* Un solo equipo rival y un solo «tu equipo» en ambas pestañas. */
+ heroUI.compB=[...res.rival];heroUI.recRival=[...res.rival];
+ heroUI.compA=res.mine;
+ if(res.placed.mine.length)heroUI.recShowMine=true;
+ const names=ids=>ids.map(id=>heroById(id).name).join(", ");
+ const parts=[];
+ if(res.placed.mine.length)parts.push("🟦 Tu equipo: "+names(res.placed.mine)+".");
+ if(res.placed.rival.length)parts.push("🟧 Rival: "+names(res.placed.rival)+".");
+ if(!res.placed.rival.length&&!res.placed.mine.length)
+  parts.push("No he reconocido ningún héroe en ese texto. Prueba: «"+c.example+"».");
+ else if((res.placed.rival.length&&res.placed.rival.length<5)||
+         (res.placed.mine.length&&res.placed.mine.length<5))
+  parts.push("Los huecos que no has dicho se quedan como estaban.");
+ for(const w of res.warnings)parts.push("⚠️ "+w);
+ if(res.unknown.length)
+  parts.push("⚠️ No he reconocido: "+res.unknown.map(w=>"«"+w+"»").join(", ")+".");
+ heroUI[c.msgKey]=parts.join(" ");
+ VIEWS.heroes();
+}
+function toggleRecVoice(){toggleVoiceTeams("rec")}
+function sendRecVoice(){sendVoiceTeams("rec")}
+/* VOZ-EQUIPOS-FIN */
 function heroRec(){
  const rival=heroUI.recRival,r=heroRecommend(rival);
  const used=new Set(rival);
@@ -4210,20 +4507,26 @@ function heroRec(){
  const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.recRival[${i}]=this.value;VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const pick=c=>{const h=heroById(c.id);
   const rev=c.beats.some(y=>heroEdgeReview(y,c.id));
   return `<div class="hx-rec-pick">
    <img src="assets/heroes/${c.id}.png" alt="">
    <div><b>${esc(h.name)}</b> <span class="hx-card-role" style="display:inline">${c.role==="DPS"?"Daño":esc(c.role)}</span>
+   ${heroUI.recShowMine&&heroUI.compA.includes(c.id)?'<span class="hx-voice-tag">YA LO LLEVÁIS</span>':""}
    ${rev?'<span class="hx-chip review" style="position:static">REVISAR</span>':""}
    <div class="small">${c.beats.length
      ?"🟢 Counterea a: <b>"+c.beats.map(y=>esc(heroById(y).name)).join(", ")+"</b>"
      :"⚪ Sin counter conocido contra este equipo: entra para completar el rol."}
    ${c.weak.length?`<br>🔴 Ojo, le hacen counter: ${c.weak.map(y=>esc(heroById(y).name)).join(", ")}`:""}</div></div></div>`};
  const sinCubrir=rival.filter(y=>!r.team.some(c=>c.beats.includes(y)));
+ const voiceBox=voiceBoxHtml("rec")+
+  (heroUI.recShowMine?`<div class="hx-voice hx-voice-mine"><b>🟦 Tu equipo:</b>
+    ${heroUI.compA.map(id=>`<span class="hx-voice-chip"><img src="assets/heroes/${id}.png" alt="">${esc(heroById(id).name)}</span>`).join("")}
+    <span class="small mut">Es el mismo «Tu equipo» de Equipos 5v5. En la recomendación, «YA LO LLEVÁIS» marca los que ya tenéis.</span></div>`:"");
  return `<section class="hx-detail"><h2 class="hx-title">EQUIPO <span>RECOMENDADO</span></h2>
   <p class="mut">Pon los cinco héroes del <b>equipo rival</b> y te devuelvo el equipo que mejor les hace counter según la lista: <b>1 tanque, 2 de daño y 2 supports</b>, sin repetir héroe y sin copiar a ningún rival.</p>
+  ${voiceBox}
   <div class="hx-comp" style="grid-template-columns:1fr 1fr">${rivalCol}
    <div class="hx-comp-col"><h3>🟩 Juega esto contra ellos</h3>
    ${r.team.map(pick).join("")}</div></div>
@@ -4257,13 +4560,15 @@ function heroPerks(){
  if(heroUI.perkAll){
   return `<section class="hx-detail"><div class="spread"><h2 class="hx-title">LO MÁS <span>VOTADO</span></h2>
    <button class="btn ghost" onclick="heroUI.perkAll=false;VIEWS.heroes()">Volver</button></div>
-   <p class="mut">Perk ganadora de cada nivel según los votos de esta web. No es el pick rate del juego.</p>
+   <p class="mut">⭐ Perk ganadora de cada nivel según los votos de esta web. 🦊 Debajo, la más elegida según OW Kitsune.</p>
+   <p class="small mut">${KITSUNE_NOTE}</p>
    <div class="hx-allperks">${HEROES.map(h=>{const p=HERO_DATA[h.id].p;
     const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
     return `<button type="button" class="hx-allperk" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()">
      <img src="assets/heroes/${h.id}.png" alt=""><b>${esc(h.name)}</b>
      <span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(perkEs(h.id,0,w0)[0])}</span>
-     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(perkEs(h.id,1,w1)[0])}</span></button>`}).join("")}</div></section>`;
+     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(perkEs(h.id,1,w1)[0])}</span>
+     <span class="hx-kitsune">🦊 ${esc(perkEs(h.id,0,kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,0,0),kitsunePct(h.id,0,1))}% · ${esc(perkEs(h.id,1,kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,1,0),kitsunePct(h.id,1,1))}%</span></button>`}).join("")}</div></section>`;
  }
  const h=heroById(heroUI.perkHero),perks=HERO_DATA[h.id].p;
  const pair=(level,idx,title)=>{const c=perkVotes.counts[h.id+"|"+level]||[0,0];
@@ -4275,7 +4580,8 @@ function heroPerks(){
      <span class="hx-perk-top"><b>${esc(pn)}</b><span>${total?pct+"%":"–"}</span></span>
      ${pd?`<span class="hx-perk-desc">${esc(pd)}</span>`:""}
      <span class="hx-bar"><span style="width:${pct}%"></span></span>
-     <span class="small mut">${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
+     <span class="small mut">⭐ Comunidad MaykzzzPlay: ${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
+     <span class="hx-kitsune-line">🦊 OW Kitsune: ${kitsunePct(h.id,idx,i)===null?"sin datos suficientes":kitsunePct(h.id,idx,i)+"%"} · ${kitsunePlayers(h.id)} jugadores</span>
     </button>`}).join("")}</div>`};
  return `<section class="hx-detail">
   <div class="hx-perk-strip">${HEROES.map(x=>`<button type="button" title="${esc(x.name)}"
@@ -4285,7 +4591,8 @@ function heroPerks(){
    <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
    <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>
   <div class="hx-perk-cols">${pair("minor",0,"NIVEL 1 · MENOR")}${pair("major",1,"NIVEL 2 · MAYOR")}</div>
-  <p class="small mut">Votos de la comunidad de MaykzzzPlay, no pick rate del juego. Perks en español, con su descripción.</p>
+  <p class="small mut">⭐ El % de arriba y la barra son votos de la comunidad de MaykzzzPlay, no pick rate del juego.</p>
+  <p class="small mut">${KITSUNE_NOTE}</p>
  </section>`;
 }
 VIEWS.heroes=function(){
@@ -4307,7 +4614,7 @@ VIEWS.heroes=function(){
    onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
   ${heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
     heroUI.mode==="equipos"?heroComp():heroUI.mode==="recomendacion"?heroRec():heroPerks()}
-  <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks en español wiki.counterpick.app/es-es (nombres y descripciones desde Blizzard).
+  <p class="small mut hx-src">Fuentes: counters esports.gg (15-dic-2026) · perks en español wiki.counterpick.app/es-es (nombres y descripciones desde Blizzard) · % 🦊 OW Kitsune (28-dic-2026, ver nota en cada ficha).
   Lo marcado «revisar» o «sin verificar» no se publica hasta que lo compruebes en partida.</p></div>`;
 };
 

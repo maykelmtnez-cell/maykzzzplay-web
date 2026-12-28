@@ -4387,6 +4387,7 @@ function applyVoiceTeams(text,rival,mine,defaultTeam){
    ("comp"): mismo reconocimiento e intérprete, solo cambian el
    equipo por defecto (rival en Recomendación, tu equipo en 5v5),
    los ids del DOM y dónde se guarda texto/mensaje. */
+let voiceTeams=null; /* estado del dictado, fuera del render */
 const VOICE_CTX={
  rec:{prefix:"rec",textKey:"recVoiceText",msgKey:"recVoiceMsg",defaultTeam:"rival",
   help:"Di por ejemplo: «el otro equipo tiene a Ashe, Reinhardt, Kiriko y Ana y mi equipo tiene a Winston y Tracer». Si no dices equipo, los héroes van al rival.",
@@ -4398,8 +4399,8 @@ function voiceBoxHtml(ctx){
  const c=VOICE_CTX[ctx];
  return `<div class="hx-voice">
    <div class="hx-voice-row">
-    <button type="button" class="btn" id="${c.prefix}-voice-btn" onclick="toggleVoiceTeams('${ctx}')">🎤 Dictar equipos</button>
-    <span class="small mut" id="${c.prefix}-voice-status">${c.help}</span>
+    <button type="button" class="btn${voiceListening(ctx)?" listening":""}" id="${c.prefix}-voice-btn" onclick="toggleVoiceTeams('${ctx}')">${voiceListening(ctx)?"⏹ Parar":"🎤 Dictar equipos"}</button>
+    <span class="small mut" id="${c.prefix}-voice-status">${voiceListening(ctx)?"🔴 Escuchando… pulsa para parar.":c.help}</span>
    </div>
    <textarea id="${c.prefix}-voice-text" rows="2" placeholder="Aquí saldrá lo que digas. También puedes escribirlo a mano y pulsar Enviar."
     oninput="heroUI.${c.textKey}=this.value">${esc(heroUI[c.textKey]||"")}</textarea>
@@ -4409,65 +4410,154 @@ function voiceBoxHtml(ctx){
    </div>
   </div>`;
 }
-let voiceTeamsRec=null,voiceTeamsCtx=null;
-function toggleVoiceTeams(ctx){
- const c=VOICE_CTX[ctx];
+function voiceListening(ctx){
+ return !!(voiceTeams&&voiceTeams.want&&(!ctx||voiceTeams.ctx===ctx));
+}
+const VOICE_ERRORS={
+ "not-allowed":"🎤 Permiso de micrófono denegado. Permite el micrófono para esta página en el navegador o escribe los equipos en el cuadro.",
+ "service-not-allowed":"🎤 El navegador ha bloqueado el dictado. Escribe los equipos en el cuadro y pulsa Enviar.",
+ "no-speech":"🎤 No te he oído. Pulsa el micrófono y di los equipos cerca del móvil o del PC.",
+ "audio-capture":"🎤 No se encuentra micrófono. Revisa que haya uno conectado y seleccionado, o escribe los equipos en el cuadro.",
+ "network":"🎤 El reconocimiento de voz necesita conexión y ha fallado. Prueba otra vez o escribe los equipos en el cuadro."};
+function updateVoiceUI(){
+ if(!voiceTeams)return;
+ const c=VOICE_CTX[voiceTeams.ctx];
  const btn=document.querySelector("#"+c.prefix+"-voice-btn");
  const status=document.querySelector("#"+c.prefix+"-voice-status");
- const ta=document.querySelector("#"+c.prefix+"-voice-text");
- if(voiceTeamsRec){voiceTeamsRec.stop();return}
+ if(voiceTeams.want){
+  if(btn){btn.textContent="⏹ Parar";btn.classList.add("listening")}
+  if(status)status.textContent="🔴 Escuchando… pulsa para parar. Di los equipos, por ejemplo: «"+c.example+"».";
+ }else{
+  if(btn){btn.textContent="🎤 Dictar equipos";btn.classList.remove("listening")}
+  if(status)status.textContent="Parando…";
+ }
+}
+function finalizeVoice(state){
+ if(state.done)return;state.done=true;
+ clearTimeout(state.restartTimer);clearTimeout(state.finalizeTimer);
+ clearInterval(state.watchdog);
+ const c=VOICE_CTX[state.ctx];
+ const box=document.querySelector("#"+c.prefix+"-voice-text");
+ if(box)heroUI[c.textKey]=box.value;
+ if(voiceTeams===state)voiceTeams=null;
+ if(state.errorMsg){heroUI[c.msgKey]=state.errorMsg;VIEWS.heroes();return}
+ const b=document.querySelector("#"+c.prefix+"-voice-btn");
+ const st=document.querySelector("#"+c.prefix+"-voice-status");
+ if(b){b.textContent="🎤 Dictar equipos";b.classList.remove("listening")}
+ if(st)st.textContent=state.heard
+  ?"Revisa el texto y pulsa Enviar. Puedes corregirlo a mano antes."
+  :"No he oído nada. Pulsa «Dictar equipos» y habla cerca del micrófono.";
+}
+function stopVoice(state,errorMsg){
+ state.want=false;
+ if(errorMsg)state.errorMsg=errorMsg;
+ clearTimeout(state.restartTimer);
+ updateVoiceUI();
+ if(state.rec){try{state.rec.stop()}catch(e){finalizeVoice(state);return}
+  state.finalizeTimer=setTimeout(()=>finalizeVoice(state),1500);
+ }else finalizeVoice(state);
+}
+function startRecognition(state){
+ const c=VOICE_CTX[state.ctx];
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const rec=new SR();
+ state.rec=rec;state.heardInSession=false;
+ state.sessionStartedAt=Date.now();
+ rec.lang="es-ES";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+ rec.onresult=e=>{
+  state.heard=true;state.heardInSession=true;
+  state.lastSpeechAt=Date.now();state.fastEnds=0;state.lastError="";
+  let interim="";
+  for(let k=e.resultIndex;k<e.results.length;k++){
+   const t=e.results[k][0].transcript;
+   if(e.results[k].isFinal)state.finalText+=" "+t;else interim+=t;
+  }
+  const value=(state.baseText+state.finalText+" "+interim).replace(/\s+/g," ").trim();
+  heroUI[c.textKey]=value;
+  const box=document.querySelector("#"+c.prefix+"-voice-text");
+  if(box)box.value=value;
+ };
+ rec.onerror=e=>{
+  state.lastError=e.error;
+  if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){
+   state.want=false;state.errorMsg=VOICE_ERRORS[e.error];
+  }
+ };
+ rec.onend=()=>{
+  if(voiceTeams!==state||state.done)return;
+  state.rec=null;
+  if(state.want&&!state.errorMsg){
+   const dur=Date.now()-state.sessionStartedAt;
+   if(dur<1000&&!state.heardInSession)state.fastEnds++;else state.fastEnds=0;
+   if(state.fastEnds>=5){
+    state.want=false;
+    state.errorMsg="🎤 El navegador corta el dictado al instante sin oír audio. "+
+     "Revisa que el micrófono correcto esté seleccionado y que ninguna otra app lo esté usando, "+
+     "o escribe los equipos en el cuadro y pulsa Enviar.";
+    finalizeVoice(state);return;
+   }
+   if(++state.restarts>40){
+    state.want=false;
+    state.errorMsg=VOICE_ERRORS["no-speech"];
+    finalizeVoice(state);return;
+   }
+   updateVoiceUI();
+   state.restartTimer=setTimeout(()=>{
+    if(voiceTeams===state&&state.want&&!state.done)startRecognition(state);
+   },300);
+   return;
+  }
+  finalizeVoice(state);
+ };
+ try{rec.start()}catch(err){
+  state.rec=null;
+  if(state.want&&++state.fastEnds<5){
+   state.restartTimer=setTimeout(()=>{
+    if(voiceTeams===state&&state.want&&!state.done)startRecognition(state);
+   },300);
+  }else{
+   state.want=false;
+   state.errorMsg="🎤 No se ha podido arrancar el dictado ("+(err&&err.name?err.name:"error")+
+    "). Escribe los equipos en el cuadro y pulsa Enviar.";
+   finalizeVoice(state);
+  }
+ }
+}
+function toggleVoiceTeams(ctx){
+ const c=VOICE_CTX[ctx];
+ if(voiceTeams){stopVoice(voiceTeams);return}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){
   heroUI[c.msgKey]="🎤 Este navegador no soporta dictado por voz. "+
    "Escribe los equipos en el cuadro y pulsa Enviar. La voz va en Chrome y Edge (también en el móvil Android).";
   VIEWS.heroes();return;
  }
- const rec=new SR();
- rec.lang="es-ES";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
- const baseText=ta&&ta.value.trim()?ta.value.trim()+" ":"";
- let finalText="",errorMsg="";
- rec.onresult=e=>{
-  let interim="";
-  for(let k=e.resultIndex;k<e.results.length;k++){
-   const t=e.results[k][0].transcript;
-   if(e.results[k].isFinal)finalText+=t;else interim+=t;
-  }
-  const value=(baseText+finalText+interim).replace(/\s+/g," ").trim();
-  heroUI[c.textKey]=value;
-  const box=document.querySelector("#"+c.prefix+"-voice-text");
-  if(box)box.value=value;
- };
- rec.onerror=e=>{
-  const msgs={
-   "not-allowed":"🎤 Permiso de micrófono denegado. Permite el micrófono para esta página en el navegador o escribe los equipos en el cuadro.",
-   "service-not-allowed":"🎤 El navegador ha bloqueado el dictado. Escribe los equipos en el cuadro y pulsa Enviar.",
-   "no-speech":"🎤 No te he oído. Pulsa el micrófono y di los equipos cerca del móvil o del PC.",
-   "audio-capture":"🎤 No se encuentra micrófono. Escribe los equipos en el cuadro y pulsa Enviar.",
-   "network":"🎤 El reconocimiento de voz necesita conexión y ha fallado. Prueba otra vez o escribe los equipos en el cuadro."};
-  if(e.error!=="aborted")errorMsg=msgs[e.error]||
-   "🎤 El dictado ha fallado ("+e.error+"). Escribe los equipos en el cuadro y pulsa Enviar.";
- };
- rec.onend=()=>{
-  voiceTeamsRec=null;voiceTeamsCtx=null;
-  const box=document.querySelector("#"+c.prefix+"-voice-text");
-  if(box)heroUI[c.textKey]=box.value;
-  if(errorMsg){heroUI[c.msgKey]=errorMsg;VIEWS.heroes();return}
-  const b=document.querySelector("#"+c.prefix+"-voice-btn");
-  const st=document.querySelector("#"+c.prefix+"-voice-status");
-  if(b){b.textContent="🎤 Dictar equipos";b.classList.remove("listening")}
-  if(st)st.textContent="Revisa el texto y pulsa Enviar. Puedes corregirlo a mano antes.";
- };
- voiceTeamsRec=rec;voiceTeamsCtx=ctx;
- if(btn){btn.textContent="⏹ Parar";btn.classList.add("listening")}
- if(status)status.textContent="🔴 Escuchando… di los equipos, por ejemplo: «"+c.example+"».";
- try{rec.start()}catch(err){
-  voiceTeamsRec=null;voiceTeamsCtx=null;
-  heroUI[c.msgKey]="🎤 No se ha podido arrancar el dictado. Escribe los equipos en el cuadro y pulsa Enviar.";
-  VIEWS.heroes();
- }
+ const ta=document.querySelector("#"+c.prefix+"-voice-text");
+ const state={ctx,want:true,rec:null,done:false,heard:false,heardInSession:false,
+  baseText:ta&&ta.value.trim()?ta.value.trim()+" ":"",finalText:"",
+  errorMsg:"",lastError:"",restarts:0,fastEnds:0,
+  startedAt:Date.now(),lastSpeechAt:0,sessionStartedAt:0,
+  restartTimer:null,finalizeTimer:null,watchdog:null};
+ voiceTeams=state;
+ state.watchdog=setInterval(()=>{
+  if(voiceTeams!==state||!state.want||state.done)return;
+  const now=Date.now();
+  if(state.heard&&now-state.lastSpeechAt>9000)stopVoice(state);
+  else if(!state.heard&&now-state.startedAt>25000)
+   stopVoice(state,VOICE_ERRORS["no-speech"]);
+  else if(now-state.startedAt>120000)stopVoice(state);
+ },500);
+ updateVoiceUI();
+ startRecognition(state);
 }
 function sendVoiceTeams(ctx){
  const c=VOICE_CTX[ctx];
+ if(voiceTeams&&voiceTeams.ctx===ctx){
+  const st=voiceTeams;st.want=false;st.done=true;
+  clearTimeout(st.restartTimer);clearInterval(st.watchdog);
+  if(st.rec)try{st.rec.stop()}catch(e){}
+  voiceTeams=null;
+ }
  const ta=document.querySelector("#"+c.prefix+"-voice-text");
  const text=(ta?ta.value:heroUI[c.textKey]||"").trim();
  heroUI[c.textKey]=text;

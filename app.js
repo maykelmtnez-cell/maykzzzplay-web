@@ -67,7 +67,6 @@ const PERK_KITSUNE={"ana":[[9,91],[4,96],121],"anran":[[26,74],[70,30],26],"ashe
 "venture":[[0,100],[90,10],12],"widowmaker":[[56,44],[9,91],55],"winston":[[11,89],[41,59],105],"wrecking-ball":[[82,18],[50,50],55],
 "wuyang":[[40,60],[6,94],44],"zarya":[[69,31],[86,14],77],"zenyatta":[[20,80],[65,35],71]};
 const kitsunePct=(id,level,i)=>PERK_KITSUNE[id]?.[level]?.[i]??null;
-const kitsunePlayers=id=>PERK_KITSUNE[id]?.[2]||0;
 const KITSUNE_NOTE="🦊 % de elección en partidas de streamers y OWCS según OW Kitsune, leído el 28 dic 2026. No son datos oficiales de Blizzard ni de todos los rangos. Aquí: competitivo 5v5 de streamers, un voto por jugador, acumulado desde el parche del 6 oct 2026 hasta el del 18 dic 2026.";
 
 const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
@@ -141,12 +140,13 @@ function hms(to){let ms=Math.max(0,to-Date.now());const h=Math.floor(ms/36e5),m=
  return h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function nextMidnightMadrid(){const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date()).split(":").map(Number);
  return Date.now()+((24-p[0])*3600-p[1]*60-p[2])*1000}
-const DEF={profile:null,teams:[],tournaments:[],tier:{},tierSaved:"",
+const DEF={profile:null,teams:[],tournaments:[],tier:{},tierSaved:"",tierUpdatedAt:0,
 game:{points:0,streak:0,bestStreak:0,lastDay:"",results:{}},packs:0,collection:{},credits:0,opened:0,
 challenges:[{id:"c1",title:"Gana 5 partidas esta semana",goal:5,progress:0,reward:1,done:false}],
 giveaways:[],notices:[{id:"n1",title:"¡Bienvenido a MaykzzzPlay!",body:"Entra cada día: juego diario, cartas, tier list y buscar dúo. Los torneos y sorteos son lo especial.",at:Date.now(),read:false,scope:"Comunidad"}],
 chat:[],messages:[],duo:{flashUntil:0,seen:{},matches:[],received:[],wantRole:"Me da igual",wantRoles:["Me da igual"],myRole:"",roles:["Tanque","DPS","Support"],modes:["5v5","Competitiva"],mode:"5v5",platform:"PC",voice:true,voiceMode:"Sí, con voz",presentation:"",showNumber:true,schedule:"",hours:{},server:"",rank:"",discord:"",battletag:"",hidden:false,cardSaved:false},
-wins:{solo:0,team:0},stats:{challengesDone:0,tournaments:0,community:0},seenBadges:[]};
+wins:{solo:0,team:0},stats:{challengesDone:0,tournaments:0,community:0},seenBadges:[],
+blockAt:{profile:0,duo:0,comp:0},comp:null,challengeProgress:{},seenFlags:{}};
 let S;
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem("maykzzzplay")||"{}"))}catch(e){S=structuredClone(DEF)}
 for(const k in DEF)if(S[k]===undefined)S[k]=structuredClone(DEF[k]);
@@ -167,6 +167,8 @@ const TEAM_ROLES=["Tanque","DPS","DPS","Support","Support","Suplente","Suplente"
 function padTeam(t){if(t&&Array.isArray(t.members))t.members=[...t.members.slice(0,7),...Array(7).fill(null)].slice(0,7);return t}
 for(const t of S.teams||[])padTeam(t);
 S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
+S.blockAt=Object.assign({profile:0,duo:0,comp:0},S.blockAt||{});
+S.challengeProgress=S.challengeProgress||{};S.seenFlags=S.seenFlags||{};
 function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set(),out={S:[],A:[],B:[],C:[],D:[]};
  const src=(S.tier&&typeof S.tier==="object"&&!Array.isArray(S.tier))?S.tier:{};
  for(const L of["S","A","B","C","D"]){const arr=Array.isArray(src[L])?src[L]:(typeof src[L]==="string"?[src[L]]:[]);
@@ -241,6 +243,109 @@ function normalizePersonalResult(r){
  if(at>0&&at<=Date.now()+86400e3)out.finishedAt=at;
  return out;
 }
+
+/* Bloques personales en cuenta (28 dic 2026): perfil, tarjeta de
+   Buscar dúo y equipos 5v5 elegidos, cada uno con marca de tiempo.
+   Fusión sin borrar: un bloque vacío/de fábrica nunca gana a uno con
+   datos, y entre dos con datos gana el más reciente. */
+const COMP_DEF_A=["reinhardt","cassidy","ashe","ana","brigitte"];
+const COMP_DEF_B=["winston","tracer","genji","lucio","kiriko"];
+function personalText(v,max){return String(v||"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,max)}
+function personalAt(v){const at=Math.floor(Number(v)||0);return at>0&&at<=Date.now()+86400e3?at:0}
+function personalHeroIds(v,n){return [...new Set((Array.isArray(v)?v:[])
+ .map(x=>personalText(x,30)).filter(x=>/^[a-z0-9-]{2,30}$/.test(x)))].slice(0,n)}
+function cleanProfileBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?(b.data||b):null;
+ if(!d||typeof d!=="object"||Array.isArray(d))return{at:0,data:null};
+ return{at:personalAt(b.at),data:{
+  name:personalText(d.name,60),rank:personalText(d.rank,30)||"Sin rango",
+  role:personalText(d.role,20),heroes:personalHeroIds(d.heroes,12),
+  server:personalText(d.server,20),instagram:personalText(d.instagram,60),
+  twitch:personalText(d.twitch,60),discord:personalText(d.discord,60),
+  battletag:personalText(d.battletag,60),platform:personalText(d.platform,20),
+  nameColor:personalText(d.nameColor,40),firma:personalText(d.firma,40)}};
+}
+function profileBlockEmpty(b){const d=b?.data;return !d||(!d.heroes.length&&
+ ["","Sin rango"].includes(d.rank)&&!d.instagram&&!d.twitch&&!d.discord&&
+ !d.nameColor&&!d.firma&&["","DPS"].includes(d.role)&&["","Europa"].includes(d.server))}
+function cleanDuoBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?(b.data||b):null;
+ if(!d||typeof d!=="object"||Array.isArray(d))return{at:0,data:null};
+ const seen={};const rawSeen=(d.seen&&typeof d.seen==="object"&&!Array.isArray(d.seen))?d.seen:{};
+ for(const k of Object.keys(rawSeen).slice(0,500))
+  if(["like","pass"].includes(rawSeen[k]))seen[personalText(k,120)]=rawSeen[k];
+ const hours={};const rawHours=(d.hours&&typeof d.hours==="object"&&!Array.isArray(d.hours))?d.hours:{};
+ for(const k of Object.keys(rawHours).slice(0,14))hours[personalText(k,20)]=personalText(rawHours[k],60);
+ const strArr=(v,n,max)=>[...new Set((Array.isArray(v)?v:[])
+  .map(x=>personalText(x,max)).filter(Boolean))].slice(0,n);
+ return{at:personalAt(b.at),data:{
+  flashUntil:personalAt(d.flashUntil),seen,
+  wantRole:personalText(d.wantRole,40),wantRoles:strArr(d.wantRoles,3,20),
+  myRole:personalText(d.myRole,20),roles:strArr(d.roles,3,20),
+  modes:strArr(d.modes,6,20),mode:personalText(d.mode,20),
+  platform:personalText(d.platform,20),voice:d.voice!==false,
+  voiceMode:personalText(d.voiceMode,30),presentation:personalText(d.presentation,200),
+  showNumber:d.showNumber!==false,schedule:personalText(d.schedule,120),hours,
+  server:personalText(d.server,20),rank:personalText(d.rank,30),
+  discord:personalText(d.discord,60),battletag:personalText(d.battletag,60),
+  hidden:d.hidden===true,cardSaved:d.cardSaved===true}};
+}
+function duoBlockEmpty(b){const d=b?.data;return !d||(!d.cardSaved&&
+ !d.presentation&&!Object.keys(d.seen).length&&!d.hidden&&!d.schedule&&
+ !d.discord&&!Object.keys(d.hours).length&&!(d.flashUntil>Date.now()))}
+function cleanCompBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?b:{};
+ const team=v=>{const t=(Array.isArray(v)?v:[]).slice(0,5)
+  .map(x=>/^[a-z0-9-]{2,30}$/.test(String(x||""))?String(x):"");
+  while(t.length<5)t.push("");return t};
+ return{at:personalAt(d.at),a:team(d.a),b:team(d.b),
+  recShowMine:d.recShowMine===true};
+}
+function compBlockEmpty(b){return !b||(!b.a.some(Boolean)&&!b.b.some(Boolean))||
+ (JSON.stringify(b.a)===JSON.stringify(COMP_DEF_A)&&
+  JSON.stringify(b.b)===JSON.stringify(COMP_DEF_B))}
+function pickPersonalBlock(x,y,emptyFn){
+ if(emptyFn(x))return y;if(emptyFn(y))return x;
+ return (y.at||0)>(x.at||0)?y:x;
+}
+function cleanChallengeProgress(v){
+ const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ for(const id of Object.keys(raw).slice(0,100)){
+  const c=raw[id];if(!c||typeof c!=="object")continue;
+  out[personalText(id,60)]={progress:personalNum(c.progress,100000),done:c.done===true};
+ }return out;
+}
+function mergeChallengeProgress(a,b){
+ const out={};
+ for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])])
+  out[id]={progress:Math.max(a?.[id]?.progress||0,b?.[id]?.progress||0),
+   done:!!(a?.[id]?.done||b?.[id]?.done)};
+ return out;
+}
+function cleanPersonalNotices(v){
+ const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ const personal=(Array.isArray(raw.personal)?raw.personal:[]).slice(0,60)
+  .filter(n=>n&&typeof n==="object"&&n.id).map(n=>({
+   id:personalText(n.id,60),title:personalText(n.title,160),
+   body:personalText(n.body,600),at:personalAt(n.at),
+   read:n.read===true,scope:personalText(n.scope,30)||"Para ti"}));
+ const readIds=[...new Set((Array.isArray(raw.readIds)?raw.readIds:[])
+  .map(x=>personalText(x,60)).filter(Boolean))].slice(0,300);
+ return{personal,readIds};
+}
+function mergePersonalNotices(a,b){
+ const byId=new Map();
+ for(const n of[...(a?.personal||[]),...(b?.personal||[])])
+  byId.set(n.id,{...n,read:!!(byId.get(n.id)?.read||n.read)});
+ return{personal:[...byId.values()].sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,60),
+  readIds:[...new Set([...(a?.readIds||[]),...(b?.readIds||[])])].slice(0,300)};
+}
+function cleanSeenFlags(v){
+ const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ for(const k of Object.keys(raw).slice(0,20))
+  if(/^[a-z0-9-]{1,40}$/.test(k)&&raw[k])out[k]=1;
+ return out;
+}
 function normalizePersonalState(src){
  const s=(src&&typeof src==="object"&&!Array.isArray(src))?src:{};
  const g=(s.game&&typeof s.game==="object"&&!Array.isArray(s.game))?s.game:{};
@@ -291,7 +396,11 @@ function normalizePersonalState(src){
    tournaments:personalNum(s.stats?.tournaments,1000000),
    community:personalNum(s.stats?.community,1000000)},
   seenBadges:[...new Set((Array.isArray(s.seenBadges)?s.seenBadges:[])
-   .map(x=>String(x||"").slice(0,60)).filter(Boolean))].sort().slice(0,24)};
+   .map(x=>String(x||"").slice(0,60)).filter(Boolean))].sort().slice(0,24),
+  profile:cleanProfileBlock(s.profile),duo:cleanDuoBlock(s.duo),
+  comp:cleanCompBlock(s.comp),
+  challengeProgress:cleanChallengeProgress(s.challengeProgress),
+  notices:cleanPersonalNotices(s.notices),seenFlags:cleanSeenFlags(s.seenFlags)};
 }
 function mergePersonalStates(a,b){
  const x=normalizePersonalState(a),y=normalizePersonalState(b);
@@ -341,7 +450,13 @@ function mergePersonalStates(a,b){
   stats:{challengesDone:Math.max(x.stats.challengesDone,y.stats.challengesDone),
    tournaments:Math.max(x.stats.tournaments,y.stats.tournaments),
    community:Math.max(x.stats.community,y.stats.community)},
-  seenBadges:[...x.seenBadges,...y.seenBadges]});
+  seenBadges:[...x.seenBadges,...y.seenBadges],
+  profile:pickPersonalBlock(x.profile,y.profile,profileBlockEmpty),
+  duo:pickPersonalBlock(x.duo,y.duo,duoBlockEmpty),
+  comp:pickPersonalBlock(x.comp,y.comp,compBlockEmpty),
+  challengeProgress:mergeChallengeProgress(x.challengeProgress,y.challengeProgress),
+  notices:mergePersonalNotices(x.notices,y.notices),
+  seenFlags:{...x.seenFlags,...y.seenFlags}});
 }
 // __PERSONAL_MERGE_END__
 /* Migración al cargar: las cartas ya conseguidas se mueven a la
@@ -359,16 +474,94 @@ if(S.collection&&typeof S.collection==="object"&&!Array.isArray(S.collection)){
  }
  if(changed)try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}
 }
+let blockHash={};
+function compFromUI(){
+ try{if(typeof heroUI!=="undefined"&&heroUI?.compA)
+  return{a:[...heroUI.compA],b:[...heroUI.compB],recShowMine:!!heroUI.recShowMine}}catch(e){}
+ return S.comp||{a:[...COMP_DEF_A],b:[...COMP_DEF_B],recShowMine:false};
+}
+/* Marca de tiempo por bloque: si el perfil, la tarjeta de dúo o los
+   equipos 5v5 cambian respecto a lo último guardado, el bloque se
+   fecha ahora y así gana al fusionar con otro dispositivo. Antes de
+   cargar el servidor no se fecha nada (una copia de fábrica no debe
+   ganar a la de la cuenta). */
+function stampPersonalBlocks(){
+ const cur={profile:JSON.stringify(S.profile||null),
+  duo:JSON.stringify({...S.duo,matches:undefined,received:undefined}),
+  comp:JSON.stringify(compFromUI())};
+ for(const k of["profile","duo","comp"]){
+  if(blockHash[k]===undefined){blockHash[k]=cur[k];continue}
+  if(blockHash[k]!==cur[k]){
+   if(personalReady||!AUTH.user)S.blockAt[k]=Date.now();
+   blockHash[k]=cur[k];
+  }
+ }
+}
+function resetBlockHash(){blockHash={};stampPersonalBlocks()}
 function personalStateFromS(){
+ stampPersonalBlocks();
+ const challengeProgress={...(S.challengeProgress||{})};
+ for(const c of S.challenges||[])
+  challengeProgress[c.id]={progress:Math.max(c.progress||0,
+   challengeProgress[c.id]?.progress||0),
+   done:!!(c.done||challengeProgress[c.id]?.done)};
  return normalizePersonalState({game:S.game,packs:S.packs,
   collection:S.collection,credits:S.credits,opened:S.opened,
-  wins:S.wins,stats:S.stats,seenBadges:S.seenBadges});
+  wins:S.wins,stats:S.stats,seenBadges:S.seenBadges,
+  profile:S.profile?{at:S.blockAt.profile,data:S.profile}:null,
+  duo:{at:S.blockAt.duo,data:S.duo},
+  comp:{at:S.blockAt.comp,...compFromUI()},
+  challengeProgress,
+  notices:{personal:S.notices.filter(n=>n.scope!=="Comunidad"),
+   readIds:S.notices.filter(n=>n.read).map(n=>n.id)},
+  seenFlags:S.seenFlags});
 }
 function applyPersonalState(state){
  const p=normalizePersonalState(state);
  S.game=p.game;S.packs=p.packs;S.collection=p.collection;
  S.credits=p.credits;S.opened=p.opened;S.wins=p.wins;S.stats=p.stats;
  S.seenBadges=p.seenBadges;
+ if(p.profile.data){
+  const keep={provider:S.profile?.provider,providerId:S.profile?.providerId,
+   avatar:S.profile?.avatar};
+  S.profile={...p.profile.data,...Object.fromEntries(
+   Object.entries(keep).filter(([,v])=>v!==undefined))};
+  S.blockAt.profile=p.profile.at;
+ }
+ if(p.duo.data){
+  const matches=S.duo.matches,received=S.duo.received;
+  S.duo=Object.assign(structuredClone(DEF.duo),p.duo.data,{matches,received});
+  if(!["PC","Consola"].includes(S.duo.platform))S.duo.platform="Consola";
+  S.blockAt.duo=p.duo.at;
+ }
+ if(!compBlockEmpty(p.comp)){
+  S.comp={a:p.comp.a,b:p.comp.b,recShowMine:p.comp.recShowMine};
+  S.blockAt.comp=p.comp.at;
+  try{if(typeof heroUI!=="undefined"){
+   heroUI.compA=[...p.comp.a];heroUI.compB=[...p.comp.b];
+   heroUI.recRival=[...p.comp.b];heroUI.recShowMine=p.comp.recShowMine;
+  }}catch(e){}
+ }
+ S.challengeProgress=p.challengeProgress;
+ for(const c of S.challenges||[]){
+  const cp=p.challengeProgress[c.id];
+  if(cp){c.progress=Math.max(c.progress||0,cp.progress);c.done=!!(c.done||cp.done)}
+ }
+ const readIds=new Set(p.notices.readIds);
+ const personalById=new Map(p.notices.personal.map(n=>[n.id,n]));
+ S.notices=S.notices.map(n=>personalById.has(n.id)
+   ?{...personalById.get(n.id),read:!!(n.read||personalById.get(n.id).read)}
+   :{...n,read:!!(n.read||readIds.has(n.id))});
+ for(const n of p.notices.personal)
+  if(!S.notices.some(x=>x.id===n.id))S.notices.push(n);
+ S.notices.sort((a,b)=>(b.at||0)-(a.at||0));
+ S.seenFlags={...S.seenFlags,...p.seenFlags};
+ try{
+  if(S.seenFlags.welcome)localStorage.setItem("maykzzzplay-bienvenida-vista-v1","1");
+  if(S.seenFlags.xmas)localStorage.setItem("maykzzzplay-navidad-2026-vista","1");
+  if(S.seenFlags.news)localStorage.setItem("maykzzzplay-novedades-20261227-vista","1");
+ }catch(e){}
+ resetBlockHash();
  return p;
 }
 let personalReady=false,personalRevision=0,personalHash="",
@@ -404,8 +597,7 @@ async function loadPersonalState(){
    personalHash=JSON.stringify(merged)===JSON.stringify(server)?
     JSON.stringify(merged):"";
    renderChrome();scheduleProfileSync();
-   if(!$("#modal")?.classList.contains("on")&&(tab==="juego"||tab==="inicio"))
-    (VIEWS[tab]||VIEWS.inicio)();
+   if(!$("#modal")?.classList.contains("on"))(VIEWS[tab]||VIEWS.inicio)();
    if(!personalHash)schedulePersonalSync();
    return true;
   }catch(e){return false}
@@ -471,7 +663,7 @@ addEventListener("pagehide",flushPersonalState);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="hidden")flushPersonalState()});
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
-function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();schedulePersonalSync();scheduleSharedSync()}
+function save(){stampPersonalBlocks();try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();schedulePersonalSync();scheduleSharedSync()}
 function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save();if(scope!=="Comunidad")playSound("aviso")}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
@@ -2019,7 +2211,7 @@ function pickHero(id){tierSel=tierSel===id?null:id;renderMyTier()}
 function moveHero(id,to){
  for(const L of["S","A","B","C","D"])S.tier[L]=(S.tier[L]||[]).filter(x=>x!==id);
  if(to)(S.tier[to]=S.tier[to]||[]).push(id);
- S.tierSaved=new Date().toLocaleTimeString("es-ES");
+ S.tierSaved=new Date().toLocaleTimeString("es-ES");S.tierUpdatedAt=Date.now();
  tierSel=null;if(id===tierNext)tierNext=null;
  tierSaveState="saving";
  try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){tierSaveState="error"}
@@ -2034,7 +2226,7 @@ function dropTier(e,to){e.preventDefault();e.stopPropagation();lastTierDrop=Date
  const id=e.dataTransfer.getData("text/plain");if(id)moveHero(id,to)}
 function clickTier(L){if(Date.now()-lastTierDrop<350)return;const id=tierSel||tierNext;if(id)moveHero(id,L)}
 function clearTier(){
- S.tier={};tierNext=null;tierSel=null;tierClearConfirm=false;tierVoteSel=null;syncTier();
+ S.tier={};S.tierUpdatedAt=Date.now();tierNext=null;tierSel=null;tierClearConfirm=false;tierVoteSel=null;syncTier(true);
  tierSaveState="saving";save();renderMyTier();
  setTimeout(()=>{tierSaveState="saved";if(tab==="tier"&&sub.tier==="mia")renderMyTier()},500);
 }
@@ -4099,10 +4291,10 @@ VIEWS.panel=function(){
    (nombres desde Blizzard). Sin motivos inventados: si no consta,
    se dice "sin verificar" para que Maykzzz lo compruebe en juego. */
 let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",
- compA:["reinhardt","cassidy","ashe","ana","brigitte"],
- compB:["winston","tracer","genji","lucio","kiriko"],
- recRival:["winston","tracer","genji","lucio","kiriko"],
- recVoiceText:"",recVoiceMsg:"",recShowMine:false,
+ compA:S.comp?.a?.some(Boolean)?[...S.comp.a]:[...COMP_DEF_A],
+ compB:S.comp?.b?.some(Boolean)?[...S.comp.b]:[...COMP_DEF_B],
+ recRival:S.comp?.b?.some(Boolean)?[...S.comp.b]:[...COMP_DEF_B],
+ recVoiceText:"",recVoiceMsg:"",recShowMine:!!S.comp?.recShowMine,
  compVoiceText:"",compVoiceMsg:"",
  perkHero:"ana",perkAll:false};
 let perkVotes={counts:{},mine:{},loaded:false};
@@ -4170,7 +4362,7 @@ function hxFichaView(){
   <div class="hx-perk-mini"><h3>⭐ Perks</h3>
    <div class="hx-perk-cols">
     ${[0,1].map(l=>`<div><div class="hx-level ${l?"major":"minor"}">NIVEL ${l+1} · ${l?"MAYOR":"MENOR"}</div>${perks[l].map((p,i)=>{const [n,d]=perkEs(h.id,l,i);const kp=kitsunePct(h.id,l,i);return `<div class="hx-perk-name"><span class="hx-perk-top"><span>${esc(n)}</span><span class="hx-kitsune" title="OW Kitsune">${kp===null?"sin datos suficientes":"🦊 "+kp+"%"}</span></span>${d?`<span class="hx-perk-desc">${esc(d)}</span>`:""}</div>`}).join("")}</div>`).join("")}
-   </div><p class="small mut">${KITSUNE_NOTE} En ${esc(h.name)}: ${kitsunePlayers(h.id)} jugadores. Perks en español; vota cuál prefieres en la pestaña Perks.</p></div>
+   </div><p class="small mut">${KITSUNE_NOTE} Perks en español; vota cuál prefieres en la pestaña Perks.</p></div>
  </section>`;
 }
 function heroCountersView(){
@@ -4209,7 +4401,7 @@ function heroComp(){
  const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}schedulePersonalSync();VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const edgeList=(edges,cls,empty)=>edges.length
   ?`<div class="hx-edges">${edges.map(([x,y])=>`<span class="hx-edge ${cls}">${esc(heroById(x).name)} › ${esc(heroById(y).name)}</span>`).join("")}</div>`
   :`<p class="small mut">${empty}</p>`;
@@ -4571,6 +4763,7 @@ function sendVoiceTeams(ctx){
  heroUI.compB=[...res.rival];heroUI.recRival=[...res.rival];
  heroUI.compA=res.mine;
  if(res.placed.mine.length)heroUI.recShowMine=true;
+  schedulePersonalSync();
  const names=ids=>ids.map(id=>heroById(id).name).join(", ");
  const parts=[];
  if(res.placed.mine.length)parts.push("🟦 Tu equipo: "+names(res.placed.mine)+".");
@@ -4597,7 +4790,7 @@ function heroRec(){
  const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;schedulePersonalSync();VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const pick=c=>{const h=heroById(c.id);
   const rev=c.beats.some(y=>heroEdgeReview(y,c.id));
   return `<div class="hx-rec-pick">
@@ -4671,7 +4864,7 @@ function heroPerks(){
      ${pd?`<span class="hx-perk-desc">${esc(pd)}</span>`:""}
      <span class="hx-bar"><span style="width:${pct}%"></span></span>
      <span class="small mut">⭐ Comunidad MaykzzzPlay: ${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
-     <span class="hx-kitsune-line">🦊 OW Kitsune: ${kitsunePct(h.id,idx,i)===null?"sin datos suficientes":kitsunePct(h.id,idx,i)+"%"} · ${kitsunePlayers(h.id)} jugadores</span>
+     <span class="hx-kitsune-line">🦊 OW Kitsune: ${kitsunePct(h.id,idx,i)===null?"sin datos suficientes":kitsunePct(h.id,idx,i)+"%"}</span>
     </button>`}).join("")}</div>`};
  return `<section class="hx-detail">
   <div class="hx-perk-strip">${HEROES.map(x=>`<button type="button" title="${esc(x.name)}"
@@ -4731,7 +4924,7 @@ function applyShared(name,data){
  }
  if(name==="challenges"){
   const mine=new Map(S.challenges.map(c=>[c.id,c]));
-  S.challenges=data.map(c=>({...c,progress:mine.get(c.id)?.progress||0,done:!!mine.get(c.id)?.done}));
+  S.challenges=data.map(c=>({...c,progress:Math.max(mine.get(c.id)?.progress||0,S.challengeProgress?.[c.id]?.progress||0),done:!!(mine.get(c.id)?.done||S.challengeProgress?.[c.id]?.done)}));
   return;
  }
  S[name]=data;
@@ -4784,10 +4977,51 @@ async function pullShared(){
    if(!$("#modal").classList.contains("on"))(VIEWS[tab]||VIEWS.inicio)()}
  }catch(e){sharedApplying=false}
 }
-async function syncTier(){
+/* Tier list personal en servidor (28 dic 2026): antes solo vivía en
+   localStorage y al cargar se subía tal cual a /api/tier sin leer
+   nunca la guardada: si el navegador borraba datos, la vacía
+   machacaba la del servidor y se perdía. Ahora al entrar se lee la
+   de la cuenta y se fusiona sin borrar: vacía nunca gana a una con
+   héroes, y entre dos con héroes gana la más reciente. Borrar solo
+   con el botón, que manda clear:true. */
+function tierCount(t){return ["S","A","B","C","D"]
+ .reduce((n,L)=>n+(Array.isArray(t?.[L])?t[L].length:0),0)}
+async function syncTier(clear=false){
  if(!AUTH.user)return;
  try{await fetch("/api/tier",{method:"POST",credentials:"same-origin",
-  headers:{"content-type":"application/json"},body:JSON.stringify({tier:S.tier})})}catch(e){}
+  headers:{"content-type":"application/json"},
+  body:JSON.stringify({tier:S.tier,updatedAt:S.tierUpdatedAt||0,clear:!!clear})})}catch(e){}
+}
+let tierLoadedFor="";
+async function loadTier(){
+ if(!AUTH.user)return;
+ const key=personalKeyOf(AUTH.user);
+ if(tierLoadedFor===key)return;
+ try{
+  const r=await fetch("/api/tier",{credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d?.ok)return;
+  tierLoadedFor=key;
+  normalizeTier();
+  const server=(d.tier&&typeof d.tier==="object")?d.tier:{};
+  const serverCount=tierCount(server),localCount=tierCount(S.tier);
+  let owner="";try{owner=localStorage.getItem("maykzzzplay-personal-owner")||""}catch(e){}
+  const adopt=()=>{
+   S.tier=server;normalizeTier();
+   S.tierUpdatedAt=Number(d.updatedAt)||0;
+   try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}
+   renderChrome();
+   if(tab==="tier")VIEWS.tier();
+  };
+  if(owner&&owner!==key){adopt();return}
+  if(!localCount&&serverCount){adopt();return}
+  if(localCount&&!serverCount){syncTier();return}
+  if(localCount&&serverCount&&
+     JSON.stringify(S.tier)!==JSON.stringify(server)){
+   if((Number(S.tierUpdatedAt)||0)>(Number(d.updatedAt)||0))syncTier();
+   else adopt();
+  }
+ }catch(e){}
 }
 async function loadCommunityTier(){
  try{const r=await fetch("/api/tier/community",{cache:"no-store"});
@@ -4845,12 +5079,14 @@ async function friendAction(key,action){
 const WELCOME_KEY="maykzzzplay-bienvenida-vista-v1";
 function closeWelcome(){
  try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}
+ S.seenFlags.welcome=1;save();
  document.querySelector("#welcomeOverlay")?.remove();
  showChristmasIfDue();
  showNewsIfDue();
 }
 function showWelcomeIfFirst(){
- try{if(localStorage.getItem(WELCOME_KEY))return}catch(e){return}
+ if(S.seenFlags.welcome)return;
+ try{if(localStorage.getItem(WELCOME_KEY)){S.seenFlags.welcome=1;return}}catch(e){return}
  if(document.querySelector("#welcomeOverlay"))return;
  const ov=document.createElement("div");
  ov.id="welcomeOverlay";ov.className="welcome-overlay";
@@ -4881,12 +5117,14 @@ function showWelcomeIfFirst(){
 const XMAS_KEY="maykzzzplay-navidad-2026-vista";
 function closeChristmas(){
  try{localStorage.setItem(XMAS_KEY,"1")}catch(e){}
+ S.seenFlags.xmas=1;save();
  document.querySelector("#christmasOverlay")?.remove();
  showNewsIfDue();
 }
 function showChristmasIfDue(){
  if(madridDay()>="2026-12-27")return;
- try{if(localStorage.getItem(XMAS_KEY))return}catch(e){return}
+ if(S.seenFlags.xmas)return;
+ try{if(localStorage.getItem(XMAS_KEY)){S.seenFlags.xmas=1;return}}catch(e){return}
  if(document.querySelector("#christmasOverlay"))return;
  if(document.querySelector("#welcomeOverlay"))return;
  const ov=document.createElement("div");
@@ -4920,10 +5158,12 @@ function showChristmasIfDue(){
 const NEWS_KEY="maykzzzplay-novedades-20261227-vista";
 function closeNews(){
  try{localStorage.setItem(NEWS_KEY,"1")}catch(e){}
+ S.seenFlags.news=1;save();
  document.querySelector("#newsOverlay")?.remove();
 }
 function showNewsIfDue(){
- try{if(localStorage.getItem(NEWS_KEY))return}catch(e){return}
+ if(S.seenFlags.news)return;
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags.news=1;return}}catch(e){return}
  if(document.querySelector("#newsOverlay"))return;
  if(document.querySelector("#welcomeOverlay"))return;
  if(document.querySelector("#christmasOverlay"))return;
@@ -4990,7 +5230,7 @@ showChristmasIfDue();
 showNewsIfDue();
 initChristmasTheme();
 VIEWS.inicio();
-loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();syncTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
+loadAuth().then(()=>{pullShared();loadFriends();loadDuoMatches();loadTier();loadCommunityTier();fetchMembers().then(()=>renderChrome()).catch(()=>{})});
 sharedPullTimer=setInterval(()=>{pullShared();loadFriends();loadDuoMatches()},60000);
 setInterval(refreshFlashCount,60000);
 document.addEventListener("visibilitychange",()=>{

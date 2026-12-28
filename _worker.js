@@ -655,6 +655,33 @@ async function mergeAccounts(db, a, b) {
         .bind(b.provider, String(b.id)).run();
     }
   } catch { /* sin tabla aún: no se toca nada */ }
+  // La tier list del duplicado pasa a la cuenta que queda si esta
+  // no tiene una con héroes o la del duplicado es más reciente.
+  try {
+    const tierA = await db.prepare(
+      "SELECT data,updated_at FROM tier_lists WHERE provider=? AND provider_id=?")
+      .bind(a.provider, String(a.id)).first();
+    const tierB = await db.prepare(
+      "SELECT data,updated_at FROM tier_lists WHERE provider=? AND provider_id=?")
+      .bind(b.provider, String(b.id)).first();
+    if (tierB) {
+      let dataA = {}, dataB = {};
+      try { dataA = cleanTier(JSON.parse(tierA?.data || "{}")); } catch {}
+      try { dataB = cleanTier(JSON.parse(tierB.data || "{}")); } catch {}
+      if (tierHeroCount(dataB) &&
+          (!tierHeroCount(dataA) ||
+           (tierB.updated_at || 0) > (tierA?.updated_at || 0)))
+        await db.prepare(
+          `INSERT INTO tier_lists VALUES(?,?,?,?)
+           ON CONFLICT(provider,provider_id) DO UPDATE SET
+             data=excluded.data,updated_at=excluded.updated_at`)
+          .bind(a.provider, String(a.id), JSON.stringify(dataB),
+            tierB.updated_at || Date.now()).run();
+      await db.prepare(
+        "DELETE FROM tier_lists WHERE provider = ? AND provider_id = ?")
+        .bind(b.provider, String(b.id)).run();
+    }
+  } catch { /* sin tabla aún: no se toca nada */ }
   await db.prepare(
     "DELETE FROM users WHERE provider = ? AND provider_id = ?")
     .bind(b.provider, String(b.id)).run();
@@ -929,6 +956,109 @@ function cleanPersonalResult(r) {
   if (at > 0 && at <= Date.now() + 86400e3) out.finishedAt = at;
   return out;
 }
+
+/* Bloques personales en cuenta (28 dic 2026): perfil, tarjeta de
+   Buscar dúo y equipos 5v5 elegidos, cada uno con marca de tiempo.
+   Fusión sin borrar: un bloque vacío/de fábrica nunca gana a uno con
+   datos, y entre dos con datos gana el más reciente. */
+const COMP_DEF_A=["reinhardt","cassidy","ashe","ana","brigitte"];
+const COMP_DEF_B=["winston","tracer","genji","lucio","kiriko"];
+function personalText(v,max){return String(v||"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,max)}
+function personalAt(v){const at=Math.floor(Number(v)||0);return at>0&&at<=Date.now()+86400e3?at:0}
+function personalHeroIds(v,n){return [...new Set((Array.isArray(v)?v:[])
+ .map(x=>personalText(x,30)).filter(x=>/^[a-z0-9-]{2,30}$/.test(x)))].slice(0,n)}
+function cleanProfileBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?(b.data||b):null;
+ if(!d||typeof d!=="object"||Array.isArray(d))return{at:0,data:null};
+ return{at:personalAt(b.at),data:{
+  name:personalText(d.name,60),rank:personalText(d.rank,30)||"Sin rango",
+  role:personalText(d.role,20),heroes:personalHeroIds(d.heroes,12),
+  server:personalText(d.server,20),instagram:personalText(d.instagram,60),
+  twitch:personalText(d.twitch,60),discord:personalText(d.discord,60),
+  battletag:personalText(d.battletag,60),platform:personalText(d.platform,20),
+  nameColor:personalText(d.nameColor,40),firma:personalText(d.firma,40)}};
+}
+function profileBlockEmpty(b){const d=b?.data;return !d||(!d.heroes.length&&
+ ["","Sin rango"].includes(d.rank)&&!d.instagram&&!d.twitch&&!d.discord&&
+ !d.nameColor&&!d.firma&&["","DPS"].includes(d.role)&&["","Europa"].includes(d.server))}
+function cleanDuoBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?(b.data||b):null;
+ if(!d||typeof d!=="object"||Array.isArray(d))return{at:0,data:null};
+ const seen={};const rawSeen=(d.seen&&typeof d.seen==="object"&&!Array.isArray(d.seen))?d.seen:{};
+ for(const k of Object.keys(rawSeen).slice(0,500))
+  if(["like","pass"].includes(rawSeen[k]))seen[personalText(k,120)]=rawSeen[k];
+ const hours={};const rawHours=(d.hours&&typeof d.hours==="object"&&!Array.isArray(d.hours))?d.hours:{};
+ for(const k of Object.keys(rawHours).slice(0,14))hours[personalText(k,20)]=personalText(rawHours[k],60);
+ const strArr=(v,n,max)=>[...new Set((Array.isArray(v)?v:[])
+  .map(x=>personalText(x,max)).filter(Boolean))].slice(0,n);
+ return{at:personalAt(b.at),data:{
+  flashUntil:personalAt(d.flashUntil),seen,
+  wantRole:personalText(d.wantRole,40),wantRoles:strArr(d.wantRoles,3,20),
+  myRole:personalText(d.myRole,20),roles:strArr(d.roles,3,20),
+  modes:strArr(d.modes,6,20),mode:personalText(d.mode,20),
+  platform:personalText(d.platform,20),voice:d.voice!==false,
+  voiceMode:personalText(d.voiceMode,30),presentation:personalText(d.presentation,200),
+  showNumber:d.showNumber!==false,schedule:personalText(d.schedule,120),hours,
+  server:personalText(d.server,20),rank:personalText(d.rank,30),
+  discord:personalText(d.discord,60),battletag:personalText(d.battletag,60),
+  hidden:d.hidden===true,cardSaved:d.cardSaved===true}};
+}
+function duoBlockEmpty(b){const d=b?.data;return !d||(!d.cardSaved&&
+ !d.presentation&&!Object.keys(d.seen).length&&!d.hidden&&!d.schedule&&
+ !d.discord&&!Object.keys(d.hours).length&&!(d.flashUntil>Date.now()))}
+function cleanCompBlock(b){
+ const d=(b&&typeof b==="object"&&!Array.isArray(b))?b:{};
+ const team=v=>{const t=(Array.isArray(v)?v:[]).slice(0,5)
+  .map(x=>/^[a-z0-9-]{2,30}$/.test(String(x||""))?String(x):"");
+  while(t.length<5)t.push("");return t};
+ return{at:personalAt(d.at),a:team(d.a),b:team(d.b),
+  recShowMine:d.recShowMine===true};
+}
+function compBlockEmpty(b){return !b||(!b.a.some(Boolean)&&!b.b.some(Boolean))||
+ (JSON.stringify(b.a)===JSON.stringify(COMP_DEF_A)&&
+  JSON.stringify(b.b)===JSON.stringify(COMP_DEF_B))}
+function pickPersonalBlock(x,y,emptyFn){
+ if(emptyFn(x))return y;if(emptyFn(y))return x;
+ return (y.at||0)>(x.at||0)?y:x;
+}
+function cleanChallengeProgress(v){
+ const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ for(const id of Object.keys(raw).slice(0,100)){
+  const c=raw[id];if(!c||typeof c!=="object")continue;
+  out[personalText(id,60)]={progress:personalNum(c.progress,100000),done:c.done===true};
+ }return out;
+}
+function mergeChallengeProgress(a,b){
+ const out={};
+ for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])])
+  out[id]={progress:Math.max(a?.[id]?.progress||0,b?.[id]?.progress||0),
+   done:!!(a?.[id]?.done||b?.[id]?.done)};
+ return out;
+}
+function cleanPersonalNotices(v){
+ const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ const personal=(Array.isArray(raw.personal)?raw.personal:[]).slice(0,60)
+  .filter(n=>n&&typeof n==="object"&&n.id).map(n=>({
+   id:personalText(n.id,60),title:personalText(n.title,160),
+   body:personalText(n.body,600),at:personalAt(n.at),
+   read:n.read===true,scope:personalText(n.scope,30)||"Para ti"}));
+ const readIds=[...new Set((Array.isArray(raw.readIds)?raw.readIds:[])
+  .map(x=>personalText(x,60)).filter(Boolean))].slice(0,300);
+ return{personal,readIds};
+}
+function mergePersonalNotices(a,b){
+ const byId=new Map();
+ for(const n of[...(a?.personal||[]),...(b?.personal||[])])
+  byId.set(n.id,{...n,read:!!(byId.get(n.id)?.read||n.read)});
+ return{personal:[...byId.values()].sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,60),
+  readIds:[...new Set([...(a?.readIds||[]),...(b?.readIds||[])])].slice(0,300)};
+}
+function cleanSeenFlags(v){
+ const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+ for(const k of Object.keys(raw).slice(0,20))
+  if(/^[a-z0-9-]{1,40}$/.test(k)&&raw[k])out[k]=1;
+ return out;
+}
 function cleanPersonalState(src) {
   const s = (src && typeof src === "object" && !Array.isArray(src)) ? src : {};
   const g = (s.game && typeof s.game === "object" && !Array.isArray(s.game)) ? s.game : {};
@@ -985,7 +1115,12 @@ function cleanPersonalState(src) {
       tournaments: personalNum(s.stats?.tournaments, 1000000),
       community: personalNum(s.stats?.community, 1000000) },
     seenBadges: [...new Set((Array.isArray(s.seenBadges) ? s.seenBadges : [])
-      .map((x) => cleanText(x, 60)).filter(Boolean))].sort().slice(0, 24) };
+      .map((x) => cleanText(x, 60)).filter(Boolean))].sort().slice(0, 24),
+    profile: cleanProfileBlock(s.profile), duo: cleanDuoBlock(s.duo),
+    comp: cleanCompBlock(s.comp),
+    challengeProgress: cleanChallengeProgress(s.challengeProgress),
+    notices: cleanPersonalNotices(s.notices),
+    seenFlags: cleanSeenFlags(s.seenFlags) };
 }
 /* Misma fusión sin borrar que en el cliente; se usa al vincular
    cuentas para que el estado del duplicado no se pierda. */
@@ -1040,7 +1175,13 @@ function mergePersonalStates(a, b) {
     stats: { challengesDone: Math.max(x.stats.challengesDone, y.stats.challengesDone),
       tournaments: Math.max(x.stats.tournaments, y.stats.tournaments),
       community: Math.max(x.stats.community, y.stats.community) },
-    seenBadges: [...x.seenBadges, ...y.seenBadges] });
+    seenBadges: [...x.seenBadges, ...y.seenBadges],
+    profile: pickPersonalBlock(x.profile, y.profile, profileBlockEmpty),
+    duo: pickPersonalBlock(x.duo, y.duo, duoBlockEmpty),
+    comp: pickPersonalBlock(x.comp, y.comp, compBlockEmpty),
+    challengeProgress: mergeChallengeProgress(x.challengeProgress, y.challengeProgress),
+    notices: mergePersonalNotices(x.notices, y.notices),
+    seenFlags: { ...x.seenFlags, ...y.seenFlags } });
 }
 async function personalStateRow(db, account) {
   return db.prepare(
@@ -1087,6 +1228,16 @@ async function putPersonalState(env, request) {
     at > (existing?.game.resetDays?.[day] || 0));
   if (addsReset && !auth.user.isAdmin)
     return json({ ok: false, error: "solo_admin" }, 403);
+  /* Bloques personales: una copia vacía o más vieja (p. ej. un
+     cliente con la versión anterior) nunca machaca perfil, dúo ni
+     equipos 5v5 guardados; retos/avisos/vistas se fusionan. */
+  state.profile = pickPersonalBlock(existing?.profile, state.profile, profileBlockEmpty);
+  state.duo = pickPersonalBlock(existing?.duo, state.duo, duoBlockEmpty);
+  state.comp = pickPersonalBlock(existing?.comp, state.comp, compBlockEmpty);
+  state.challengeProgress = mergeChallengeProgress(
+    existing?.challengeProgress, state.challengeProgress);
+  state.notices = mergePersonalNotices(existing?.notices, state.notices);
+  state.seenFlags = { ...(existing?.seenFlags || {}), ...state.seenFlags };
   const cleaned = cleanPersonalState(state);
   const data = JSON.stringify(cleaned);
   const nextRevision = revision + 1, now = Date.now();
@@ -1789,25 +1940,56 @@ async function duoMatches(env,request){
  }
  return json({ok:true,matches,received});
 }
+function cleanTier(t){
+ const data={}; for(const L of["S","A","B","C","D"])
+  data[L]=Array.isArray(t?.[L])?[...new Set(t[L].filter(x=>typeof x==="string"))].slice(0,55):[];
+ return data;
+}
+function tierHeroCount(t){
+ return ["S","A","B","C","D"].reduce((n,L)=>n+(Array.isArray(t?.[L])?t[L].length:0),0);
+}
+async function getTier(env,request){
+ const auth=await requireAccount(env,request); if(auth.error)return auth.error;
+ const row=await auth.db.prepare(
+  "SELECT data,updated_at FROM tier_lists WHERE provider=? AND provider_id=?")
+  .bind(auth.account.provider,String(auth.account.id)).first();
+ let tier={S:[],A:[],B:[],C:[],D:[]};
+ try{tier=cleanTier(JSON.parse(row?.data||"{}"))}catch{}
+ return json({ok:true,tier,updatedAt:row?.updated_at||0});
+}
 async function putTier(env,request){
  const auth=await requireAccount(env,request); if(auth.error)return auth.error;
  let body; try{body=await request.json()}catch{return json({ok:false,error:"json_invalido"},400)}
- const data={}; for(const L of["S","A","B","C","D"])
-  data[L]=Array.isArray(body?.tier?.[L])?body.tier[L].filter(x=>typeof x==="string").slice(0,55):[];
+ const data=cleanTier(body?.tier);
+ const row=await auth.db.prepare(
+  "SELECT data,updated_at FROM tier_lists WHERE provider=? AND provider_id=?")
+  .bind(auth.account.provider,String(auth.account.id)).first();
+ let existing={}; try{existing=cleanTier(JSON.parse(row?.data||"{}"))}catch{}
+ /* Una tier vacía nunca machaca una guardada con héroes (navegador
+    que borró datos, otro dispositivo): solo el botón de borrar,
+    que manda clear:true, puede vaciarla. */
+ if(!tierHeroCount(data)&&tierHeroCount(existing)&&body?.clear!==true)
+  return json({ok:true,kept:true,tier:existing,updatedAt:row?.updated_at||0});
+ /* Vacía sin nada guardado: no crear fila (inflaba el conteo de
+    listas de la comunidad). */
+ if(!tierHeroCount(data)&&!row)return json({ok:true});
+ const at=Math.min(Date.now()+86400e3,
+  Math.max(Date.now(),Math.floor(Number(body?.updatedAt)||0)));
  await auth.db.prepare(`INSERT INTO tier_lists VALUES(?,?,?,?)
   ON CONFLICT(provider,provider_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`)
-  .bind(auth.account.provider,String(auth.account.id),JSON.stringify(data),Date.now()).run();
- return json({ok:true});
+  .bind(auth.account.provider,String(auth.account.id),JSON.stringify(data),at).run();
+ return json({ok:true,updatedAt:at});
 }
 async function getTierCommunity(env){
  const db=await getDb(env); if(!db)return json({ok:false,error:"db_no_conectada"},503);
  const {results}=await db.prepare("SELECT data FROM tier_lists").all();
- const votes={};
- for(const r of results||[]){let t={};try{t=JSON.parse(r.data||"{}")}catch{}
+ const votes={};let lists=0;
+ for(const r of results||[]){let t={};try{t=cleanTier(JSON.parse(r.data||"{}"))}catch{continue}
+  if(tierHeroCount(t))lists++;
   for(const L of["S","A","B","C","D"])for(const id of(t[L]||[])){
    votes[id]=votes[id]||{total:0,by:{S:0,A:0,B:0,C:0,D:0}};
    votes[id].by[L]++;votes[id].total++;}}
- return json({ok:true,votes,lists:(results||[]).length});
+ return json({ok:true,votes,lists});
 }
 
 async function deleteConversation(env,request){
@@ -2143,6 +2325,7 @@ export default {
     if (path === "/api/duo/matches" && request.method === "GET") return duoMatches(env, request);
     if (path === "/api/duo/matches" && request.method === "DELETE") return deleteDuoMatch(env, request);
     if (path === "/api/messages/conversation" && request.method === "DELETE") return deleteConversation(env, request);
+    if (path === "/api/tier" && request.method === "GET") return getTier(env, request);
     if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
     if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
     if (path === "/api/admin/panel") return adminPanel(env, request);

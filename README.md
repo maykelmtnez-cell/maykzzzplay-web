@@ -1,5 +1,26 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 28 dic 2026 (caché v=20261228l): TODO el estado personal va en la
+> cuenta (personal_states), no solo en el navegador: además de juegos,
+> sobres, colección y tier list, ahora también perfil (rango, rol,
+> héroes favoritos, redes, personalización), tarjeta de Buscar dúo
+> (preferencias, horarios, tarjetas vistas, Flash, oculta), equipos
+> 5v5 elegidos en Héroes (tu equipo y rival), progreso de retos,
+> avisos personales y leídos, y bienvenida/novedades ya vistas.
+> Bloques con marca de tiempo: vacío/de fábrica nunca machaca datos
+> y entre dos copias gana la más reciente; retos/avisos/vistas se
+> fusionan sin borrar. El navegador queda como caché temporal:
+> cambiar de ordenador entrando con la cuenta lo recupera todo.
+> Solo queda local el dueño del navegador (para no mezclar cuentas)
+> y la copia caché de lo anterior.
+>
+> 28 dic 2026 (caché v=20261228k): la tier list personal se lee de la
+> cuenta al entrar (GET /api/tier) y se fusiona sin borrar: una vacía
+> nunca machaca la guardada en servidor; solo el botón «Borrar mi tier
+> list» (clear:true) la vacía. Antes vivía solo en localStorage y al
+> cargar se subía sin leer la del servidor, así que borrar datos del
+> navegador la perdía y encima machacaba la copia del servidor.
+
 Web pública de la comunidad de MaykzzzPlay (Overwatch), rehecha el
 21 de diciembre de 2026 para replicar EXACTAMENTE el prototipo «Equipos de
 Overwatch» de Muse, verificando todo: mismos colores claro/oscuro,

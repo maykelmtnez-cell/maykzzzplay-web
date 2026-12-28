@@ -600,3 +600,27 @@ Alas de valkiria). Los ids antiguos firma-6/firma-7 se mapean a
 firma-2/firma-5. Subir `app.js`, `style.css`, `index.html` y
 `README.md` sustituyendo; caché `v=20261224d`. Sustituye a
 `maykzzzplay-subs.zip` y anteriores.
+
+## Juegos y colección en la cuenta (28 dic 2026)
+
+El estado personal del juego (resultados de los cinco retos diarios,
+puntos, racha, sobres por abrir, colección, créditos, sobres abiertos,
+victorias, estadísticas e insignias vistas) ya no vive solo en
+`localStorage`: con sesión se guarda en D1 en la tabla
+`personal_states` (se crea sola), ligado a la cuenta canónica
+Twitch/Battle.net, mediante `GET/POST /api/personal-state` (solo con
+sesión y solo el estado propio). Al entrar se carga y se fusiona con
+lo local sin borrar nada: unión de resultados por día/slot,
+`packsAwarded` OR, colección unión con máximo por carta y rareza más
+alta, y puntos/sobres/créditos/abiertos al máximo (nunca suma). Cada
+guardado lleva la revisión vista (`baseRevision`); si otro dispositivo
+guardó antes, el servidor responde 409 con su estado y el cliente
+fusiona y reintenta, así una copia vacía o vieja nunca machaca lo
+guardado y gastar sobres/créditos sí se refleja. Sin sesión sigue en
+local y al conectar la cuenta se fusiona y se sube. El reinicio diario
+del administrador deja marca (`resetDays`, solo admin en su cuenta)
+para que los resultados reiniciados no resuciten al fusionar. Al
+vincular Twitch y Battle.net, el estado personal del duplicado se
+fusiona en la cuenta que queda. Subir `_worker.js`, `app.js`,
+`index.html` y `README.md` a GitHub sustituyendo; Cloudflare publica
+solo, caché `v=20261228a`. `_worker.js` SÍ cambia en esta entrega.

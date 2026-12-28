@@ -148,8 +148,253 @@ function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set()
  S.tier=out;return out}
 normalizeTier();
 if(S.profile){delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;delete S.profile.creator}
+/* ---------- Estado personal del juego en la cuenta (28 dic 2026) ----------
+   Juegos diarios, sobres, colección, créditos, abiertos, victorias,
+   estadísticas e insignias vistas se guardan en D1 ligados a la cuenta
+   canónica (Twitch/Battle.net), no solo en localStorage: si el
+   navegador borra datos o se entra desde el móvil, se recupera lo
+   mismo. Sin sesión sigue todo en local y al conectar se fusiona.
+   Fusión sin borrar (lección del 23 dic): unión de resultados por
+   día/slot, packsAwarded OR, colección unión con máximo por carta y
+   rareza más alta, puntos/sobres/créditos/abiertos al máximo (nunca
+   suma, para no duplicar). Una copia vacía/vieja no machaca nada:
+   antes de empujar hay que cargar el servidor y cada guardado lleva
+   la revisión vista (baseRevision); si otro dispositivo guardó antes,
+   el servidor responde 409 con su estado y aquí se fusiona y reintenta.
+   El reinicio admin deja marca (resetDays) para que los resultados
+   borrados no resuciten al fusionar con una copia vieja; los resultados
+   nuevos tras el reinicio llevan finishedAt posterior y se quedan. */
+// __PERSONAL_MERGE_START__
+const PERSONAL_RARITIES=["comun","rara","epica","legendaria","arte"];
+function personalNum(v,max){const n=Math.floor(Number(v)||0);return Math.min(max,Math.max(0,n))}
+function personalDayOk(d){return typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)}
+function normalizePersonalResult(r){
+ if(!r||typeof r!=="object"||Array.isArray(r))return null;
+ const out={ok:r.ok===true,points:personalNum(r.points,100),
+  attempts:Math.min(5,Math.max(1,personalNum(r.attempts,5)||1)),
+  packs:personalNum(r.packs,3),
+  answer:String(r.answer||"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,120)};
+ if(Array.isArray(r.guesses))out.guesses=r.guesses.slice(0,5)
+  .map(g=>String(g||"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,40));
+ const at=Math.floor(Number(r.finishedAt)||0);
+ if(at>0&&at<=Date.now()+86400e3)out.finishedAt=at;
+ return out;
+}
+function normalizePersonalState(src){
+ const s=(src&&typeof src==="object"&&!Array.isArray(src))?src:{};
+ const g=(s.game&&typeof s.game==="object"&&!Array.isArray(s.game))?s.game:{};
+ const resetDays={};
+ if(g.resetDays&&typeof g.resetDays==="object"&&!Array.isArray(g.resetDays))
+  for(const d of Object.keys(g.resetDays).sort().slice(-90)){
+   const at=Math.floor(Number(g.resetDays[d])||0);
+   if(personalDayOk(d)&&at>0&&at<=Date.now()+86400e3)resetDays[d]=at;
+  }
+ const results={};
+ const rawResults=(g.results&&typeof g.results==="object"&&!Array.isArray(g.results))?g.results:{};
+ for(const day of Object.keys(rawResults).sort().slice(-1000)){
+  if(!personalDayOk(day))continue;
+  const raw=rawResults[day];
+  let games=[],packsAwarded=false;
+  if(raw&&Array.isArray(raw.games)){
+   games=raw.games.slice(0,5).map(normalizePersonalResult);
+   packsAwarded=raw.packsAwarded===true;
+  }else if(raw&&typeof raw==="object"){
+   const one=normalizePersonalResult(raw);
+   if(one){games=[one];packsAwarded=one.packs>0}
+  }
+  while(games.length<5)games.push(null);
+  const resetAt=resetDays[day]||0;
+  if(resetAt)games=games.map(r=>(r&&(r.finishedAt||0)>resetAt)?r:null);
+  if(!games.some(Boolean)&&!resetAt)continue;
+  if(resetAt&&!games.every(Boolean))packsAwarded=false;
+  results[day]={games,packsAwarded};
+ }
+ const collection={};
+ const rawCol=(s.collection&&typeof s.collection==="object"&&!Array.isArray(s.collection))?s.collection:{};
+ for(const id of Object.keys(rawCol).sort().slice(0,55)){
+  if(!/^[a-z0-9-]{2,30}$/.test(id))continue;
+  const c=rawCol[id];if(!c||typeof c!=="object")continue;
+  collection[id]={rarity:PERSONAL_RARITIES.includes(c.rarity)?c.rarity:"comun",
+   count:Math.min(10000,Math.max(1,personalNum(c.count,10000)||1))};
+ }
+ const streak=personalNum(g.streak,10000);
+ return{v:1,
+  game:{points:personalNum(g.points,1000000),streak,
+   bestStreak:Math.max(streak,personalNum(g.bestStreak,10000)),
+   lastDay:personalDayOk(g.lastDay)?g.lastDay:"",results,resetDays},
+  packs:personalNum(s.packs,1000000),collection,
+  credits:personalNum(s.credits,1000000),opened:personalNum(s.opened,1000000),
+  wins:{solo:personalNum(s.wins?.solo,1000000),team:personalNum(s.wins?.team,1000000)},
+  stats:{challengesDone:personalNum(s.stats?.challengesDone,1000000),
+   tournaments:personalNum(s.stats?.tournaments,1000000),
+   community:personalNum(s.stats?.community,1000000)},
+  seenBadges:[...new Set((Array.isArray(s.seenBadges)?s.seenBadges:[])
+   .map(x=>String(x||"").slice(0,60)).filter(Boolean))].sort().slice(0,24)};
+}
+function mergePersonalStates(a,b){
+ const x=normalizePersonalState(a),y=normalizePersonalState(b);
+ const resetDays={};
+ for(const d of[...Object.keys(x.game.resetDays),...Object.keys(y.game.resetDays)])
+  resetDays[d]=Math.max(x.game.resetDays[d]||0,y.game.resetDays[d]||0);
+ const results={};
+ for(const day of[...new Set([...Object.keys(x.game.results),
+   ...Object.keys(y.game.results),...Object.keys(resetDays)])].sort()){
+  const resetAt=resetDays[day]||0,games=[];
+  for(let i=0;i<5;i++){
+   const cands=[x.game.results[day]?.games[i],y.game.results[day]?.games[i]]
+    .filter(r=>r&&(!resetAt||(r.finishedAt||0)>resetAt));
+   if(!cands.length){games.push(null);continue}
+   cands.sort((p,q)=>(q.points-p.points)||((q.ok?1:0)-(p.ok?1:0))||
+    ((q.finishedAt||0)-(p.finishedAt||0)));
+   const win={...cands[0]};
+   win.packs=Math.max(...cands.map(r=>r.packs||0));
+   games.push(win);
+  }
+  let packsAwarded=!!(x.game.results[day]?.packsAwarded||
+   y.game.results[day]?.packsAwarded);
+  if(resetAt&&!games.every(Boolean))packsAwarded=false;
+  if(games.some(Boolean)||resetAt)results[day]={games,packsAwarded};
+ }
+ const collection={};
+ for(const id of[...new Set([...Object.keys(x.collection),
+   ...Object.keys(y.collection)])].sort()){
+  const cx=x.collection[id],cy=y.collection[id];
+  if(cx&&cy)collection[id]={
+   rarity:PERSONAL_RARITIES[Math.max(PERSONAL_RARITIES.indexOf(cx.rarity),
+    PERSONAL_RARITIES.indexOf(cy.rarity))],
+   count:Math.max(cx.count,cy.count)};
+  else collection[id]={...(cx||cy)};
+ }
+ const later=x.game.lastDay===y.game.lastDay?null:
+  (x.game.lastDay>y.game.lastDay?x:y);
+ const streak=later?later.game.streak:Math.max(x.game.streak,y.game.streak);
+ return normalizePersonalState({v:1,
+  game:{points:Math.max(x.game.points,y.game.points),streak,
+   bestStreak:Math.max(x.game.bestStreak,y.game.bestStreak,streak),
+   lastDay:later?later.game.lastDay:x.game.lastDay,results,resetDays},
+  packs:Math.max(x.packs,y.packs),collection,
+  credits:Math.max(x.credits,y.credits),opened:Math.max(x.opened,y.opened),
+  wins:{solo:Math.max(x.wins.solo,y.wins.solo),
+   team:Math.max(x.wins.team,y.wins.team)},
+  stats:{challengesDone:Math.max(x.stats.challengesDone,y.stats.challengesDone),
+   tournaments:Math.max(x.stats.tournaments,y.stats.tournaments),
+   community:Math.max(x.stats.community,y.stats.community)},
+  seenBadges:[...x.seenBadges,...y.seenBadges]});
+}
+// __PERSONAL_MERGE_END__
+function personalStateFromS(){
+ return normalizePersonalState({game:S.game,packs:S.packs,
+  collection:S.collection,credits:S.credits,opened:S.opened,
+  wins:S.wins,stats:S.stats,seenBadges:S.seenBadges});
+}
+function applyPersonalState(state){
+ const p=normalizePersonalState(state);
+ S.game=p.game;S.packs=p.packs;S.collection=p.collection;
+ S.credits=p.credits;S.opened=p.opened;S.wins=p.wins;S.stats=p.stats;
+ S.seenBadges=p.seenBadges;
+ return p;
+}
+let personalReady=false,personalRevision=0,personalHash="",
+ personalTimer=null,personalLoading=null,personalPushing=false,
+ personalAccountKey="",personalRetryTimer=null;
+function personalKeyOf(user){
+ const acc=user?.account||user;
+ return acc?.provider&&acc?.id?acc.provider+":"+String(acc.id):"";
+}
+async function loadPersonalState(){
+ if(!AUTH.user)return false;
+ const key=personalKeyOf(AUTH.user);
+ if(personalReady&&personalAccountKey===key)return true;
+ if(personalLoading)return personalLoading;
+ personalLoading=(async()=>{
+  try{
+   const r=await fetch("/api/personal-state",
+    {credentials:"same-origin",cache:"no-store"});
+   const d=await r.json().catch(()=>null);
+   if(!r.ok||!d?.ok)return false;
+   let owner="";try{owner=localStorage.getItem("maykzzzplay-personal-owner")||""}catch(e){}
+   const server=normalizePersonalState(d.state);
+   /* Si este navegador era de otra cuenta, su estado local no se
+      mezcla en la nueva: manda el servidor de esta cuenta. Sin dueño
+      guardado (datos de antes de esta función) se fusiona y se sube. */
+   const merged=(owner&&owner!==key)?server:
+    mergePersonalStates(personalStateFromS(),server);
+   applyPersonalState(merged);
+   personalAccountKey=key;personalRevision=Number(d.revision)||0;
+   personalReady=true;
+   try{localStorage.setItem("maykzzzplay-personal-owner",key);
+    localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}
+   personalHash=JSON.stringify(merged)===JSON.stringify(server)?
+    JSON.stringify(merged):"";
+   renderChrome();scheduleProfileSync();
+   if(!$("#modal")?.classList.contains("on")&&(tab==="juego"||tab==="inicio"))
+    (VIEWS[tab]||VIEWS.inicio)();
+   if(!personalHash)schedulePersonalSync();
+   return true;
+  }catch(e){return false}
+  finally{personalLoading=null}
+ })();
+ return personalLoading;
+}
+async function pushPersonalState(keepalive=false,attempt=0){
+ if(!AUTH.user||!personalReady||personalPushing)return;
+ const state=personalStateFromS(),hash=JSON.stringify(state);
+ if(hash===personalHash)return;
+ personalPushing=true;
+ try{
+  const r=await fetch("/api/personal-state",{method:"POST",
+   credentials:"same-origin",keepalive:!!keepalive,
+   headers:{"content-type":"application/json"},
+   body:JSON.stringify({state,baseRevision:personalRevision})});
+  const d=await r.json().catch(()=>null);
+  if(r.ok&&d?.ok){
+   personalRevision=Number(d.revision)||personalRevision;
+   personalHash=hash;
+  }else if(r.status===409&&d&&attempt<3){
+   /* Otro dispositivo guardó antes: fusionar sin borrar y reintentar
+      con la revisión nueva. Nunca se pisa su estado con el nuestro. */
+   personalRevision=Number(d.revision)||0;
+   applyPersonalState(mergePersonalStates(personalStateFromS(),d.state));
+   try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}
+   personalHash="";personalPushing=false;
+   renderChrome();scheduleProfileSync();
+   if(tab==="juego"&&!$("#modal").classList.contains("on"))VIEWS.juego();
+   return pushPersonalState(keepalive,attempt+1);
+  }else{
+   personalHash="";
+   clearTimeout(personalRetryTimer);
+   personalRetryTimer=setTimeout(()=>pushPersonalState(),15000);
+  }
+ }catch(e){
+  personalHash="";
+  clearTimeout(personalRetryTimer);
+  personalRetryTimer=setTimeout(()=>pushPersonalState(),15000);
+ }
+ personalPushing=false;
+ /* Si cambió algo mientras se guardaba, guardar también eso. */
+ if(AUTH.user&&personalReady&&
+   JSON.stringify(personalStateFromS())!==personalHash)
+  schedulePersonalSync();
+}
+function schedulePersonalSync(){
+ if(!AUTH.user)return;
+ clearTimeout(personalTimer);
+ if(!personalReady){
+  /* Nunca empujar antes de cargar/fusionar el servidor. */
+  personalTimer=setTimeout(()=>loadPersonalState(),800);
+  return;
+ }
+ personalTimer=setTimeout(()=>pushPersonalState(),800);
+}
+function flushPersonalState(){
+ clearTimeout(personalTimer);
+ if(AUTH.user&&personalReady)pushPersonalState(true);
+}
+addEventListener("pagehide",flushPersonalState);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="hidden")flushPersonalState()});
 let tab="inicio",sub={juego:"reto",duo:"buscar",tier:"mia",cards:"todas"};
-function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();scheduleSharedSync()}
+function save(){try{localStorage.setItem("maykzzzplay",JSON.stringify(S))}catch(e){}renderChrome();scheduleProfileSync();schedulePersonalSync();scheduleSharedSync()}
 function notify(title,body,scope="Para ti"){S.notices.unshift({id:uid(),title,body,at:Date.now(),read:false,scope});save();if(scope!=="Comunidad")playSound("aviso")}
 function rankImg(r){return RANKIMG[r]?`<img class="rankimg" src="assets/rangos/${RANKIMG[r]}.png" alt="${esc(r)}" title="${esc(r)}">`:'<span class="rank-dash" title="Sin rango">—</span>'}
 function modal(html,cls=""){const m=$("#mbox");m.className="mbox "+cls;m.innerHTML=html;$("#modal").classList.add("on")}
@@ -354,6 +599,8 @@ async function loadAuth(){
   if(linkedTw&&!S.profile.twitch)S.profile.twitch=linkedTw;
  }
  save();
+ await Promise.race([loadPersonalState(),
+  new Promise(r=>setTimeout(r,4000))]);
  if(params.get("login")==="ok"){
   history.replaceState(null,"",location.pathname);
   notify("✅ Sesión iniciada","Has entrado con "+(u.provider==="twitch"?"Twitch":"Battle.net")+". Completa tu perfil: rango, rol y héroes.");
@@ -424,6 +671,7 @@ function watchPresenceStatus(names){
  },45000);
 }
 async function logoutAuth(){
+ flushPersonalState();
  clearInterval(presenceTimer);presenceTimer=null;
  clearInterval(unreadTimer);unreadTimer=null;serverUnread=0;
  try{await fetch("/auth/logout",{method:"POST"})}catch(e){}
@@ -1378,12 +1626,15 @@ function giftPacks(){
 function doGiftPacks(n){
  if(!adminOnly())return;
  S.packs+=n;notify("🎴 Sobres recibidos","Has recibido "+n+" sobre(s). ¡A abrirlos en Colección!");
- save();closeModal();sub.juego="coleccion";go("juego");
+ save();flushPersonalState();closeModal();sub.juego="coleccion";go("juego");
 }
 function resetDaily(){
  if(!adminOnly())return;
- delete S.game.results[madridDay()];save();closeModal();
+ const day=madridDay();
+ S.game.resetDays={...(S.game.resetDays||{}),[day]:Date.now()};
+ delete S.game.results[day];save();closeModal();
  notify("Juego diario reiniciado","El reto de hoy vuelve a estar disponible (conservas tus sobres).");
+ flushPersonalState();
  sub.juego="reto";go("juego");
 }
 
@@ -2241,7 +2492,7 @@ function finishDaily(c,ok,points,attempts){
  const dayRes=S.game.results[c.day]&&Array.isArray(S.game.results[c.day].games)
   ?S.game.results[c.day]:{games:Array(DAILY_SLOTS).fill(null),packsAwarded:false};
  while(dayRes.games.length<DAILY_SLOTS)dayRes.games.push(null);
- dayRes.games[c.slot]={ok,points,attempts,packs:0,answer:c.answer||""};
+ dayRes.games[c.slot]={ok,points,attempts,packs:0,answer:c.answer||"",finishedAt:Date.now()};
  if(c.type==="categorias"){
   const st=dailyStates[c.day+"-"+c.slot];
   if(st)dayRes.games[c.slot].guesses=st.attempts.map(a=>a.text);

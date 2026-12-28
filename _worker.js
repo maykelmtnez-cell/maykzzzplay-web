@@ -417,6 +417,7 @@ async function getDb(env) {
         `CREATE TABLE IF NOT EXISTS perk_votes (provider TEXT NOT NULL, provider_id TEXT NOT NULL, hero TEXT NOT NULL, level TEXT NOT NULL, choice INTEGER NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id,hero,level))`,
         `CREATE TABLE IF NOT EXISTS sub_pack_claims (provider TEXT NOT NULL, provider_id TEXT NOT NULL, saturday TEXT NOT NULL, claimed_at INTEGER NOT NULL, PRIMARY KEY(provider,provider_id,saturday))`,
         `CREATE TABLE IF NOT EXISTS tier_lists (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
+        `CREATE TABLE IF NOT EXISTS personal_states (provider TEXT NOT NULL, provider_id TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', revision INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(provider,provider_id))`,
       ]) await env.DB.prepare(q).run();
 const pmInfo = await env.DB.prepare("PRAGMA table_info(private_messages)").all();
       const pmHave = new Set((pmInfo.results || []).map((r) => r.name));
@@ -633,6 +634,27 @@ async function mergeAccounts(db, a, b) {
     `UPDATE chat_messages SET author_provider = ?, author_id = ?
      WHERE author_provider = ? AND author_id = ?`)
     .bind(a.provider, String(a.id), b.provider, String(b.id)).run();
+  // El estado personal del duplicado se fusiona en la cuenta que
+  // queda (unión/máximos, sin borrar nada) antes de quitar su fila.
+  try {
+    const rowPA = await personalStateRow(db, a);
+    const rowPB = await personalStateRow(db, b);
+    if (rowPB) {
+      const merged = mergePersonalStates(parsePersonalRow(rowPA),
+        parsePersonalRow(rowPB));
+      const rev = Math.max(rowPA?.revision || 0, rowPB.revision || 0) + 1;
+      await db.prepare(
+        `INSERT INTO personal_states (provider, provider_id, data, revision, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(provider, provider_id) DO UPDATE SET
+           data = excluded.data, revision = excluded.revision,
+           updated_at = excluded.updated_at`)
+        .bind(a.provider, String(a.id), JSON.stringify(merged), rev, Date.now()).run();
+      await db.prepare(
+        "DELETE FROM personal_states WHERE provider = ? AND provider_id = ?")
+        .bind(b.provider, String(b.id)).run();
+    }
+  } catch { /* sin tabla aún: no se toca nada */ }
   await db.prepare(
     "DELETE FROM users WHERE provider = ? AND provider_id = ?")
     .bind(b.provider, String(b.id)).run();
@@ -855,6 +877,212 @@ async function syncProfile(env, request) {
       cleanNameColor(body?.nameColor), cleanFirma(body?.firma),
       account.provider, String(account.id)).run();
   return json({ ok: true });
+}
+/* ---------- Estado personal del juego en la cuenta ----------
+   Juegos diarios, sobres, colección, créditos y abiertos de cada
+   cuenta canónica en D1 (tabla personal_states, se crea sola), para
+   que no se pierdan si el navegador borra localStorage ni al cambiar
+   de dispositivo. Solo con sesión y solo el estado propio: el
+   endpoint nunca acepta un id de otro usuario. Cada guardado lleva
+   baseRevision (la revisión que el cliente cargó); si el servidor ya
+   va por otra, 409 con el estado actual y el cliente fusiona sin
+   borrar (unión/máximos) y reintenta. Así una copia vacía o vieja
+   nunca machaca lo guardado, y gastar sobres/créditos sí se refleja
+   cuando el guardado parte de la revisión vigente. La marca de
+   reinicio diario (resetDays) solo la puede crear el administrador,
+   y solo en su propia cuenta. */
+const PERSONAL_RARITIES = ["comun", "rara", "epica", "legendaria", "arte"];
+const personalNum = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));
+const personalDayOk = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+function cleanPersonalResult(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const out = { ok: r.ok === true, points: personalNum(r.points, 100),
+    attempts: Math.min(5, Math.max(1, personalNum(r.attempts, 5) || 1)),
+    packs: personalNum(r.packs, 3), answer: cleanText(r.answer, 120) };
+  if (Array.isArray(r.guesses))
+    out.guesses = r.guesses.slice(0, 5).map((g) => cleanText(g, 40));
+  const at = Math.floor(Number(r.finishedAt) || 0);
+  if (at > 0 && at <= Date.now() + 86400e3) out.finishedAt = at;
+  return out;
+}
+function cleanPersonalState(src) {
+  const s = (src && typeof src === "object" && !Array.isArray(src)) ? src : {};
+  const g = (s.game && typeof s.game === "object" && !Array.isArray(s.game)) ? s.game : {};
+  const resetDays = {};
+  if (g.resetDays && typeof g.resetDays === "object" && !Array.isArray(g.resetDays))
+    for (const d of Object.keys(g.resetDays).sort().slice(-90)) {
+      const at = Math.floor(Number(g.resetDays[d]) || 0);
+      if (personalDayOk(d) && at > 0 && at <= Date.now() + 86400e3) resetDays[d] = at;
+    }
+  const results = {};
+  const rawResults = (g.results && typeof g.results === "object" &&
+    !Array.isArray(g.results)) ? g.results : {};
+  for (const day of Object.keys(rawResults).sort().slice(-1000)) {
+    if (!personalDayOk(day)) continue;
+    const raw = rawResults[day];
+    let games = [], packsAwarded = false;
+    if (raw && Array.isArray(raw.games)) {
+      games = raw.games.slice(0, 5).map(cleanPersonalResult);
+      packsAwarded = raw.packsAwarded === true;
+    } else if (raw && typeof raw === "object") {
+      const one = cleanPersonalResult(raw);
+      if (one) { games = [one]; packsAwarded = one.packs > 0; }
+    }
+    while (games.length < 5) games.push(null);
+    const resetAt = resetDays[day] || 0;
+    if (resetAt) games = games.map((r) => (r && (r.finishedAt || 0) > resetAt) ? r : null);
+    if (!games.some(Boolean) && !resetAt) continue;
+    if (resetAt && !games.every(Boolean)) packsAwarded = false;
+    results[day] = { games, packsAwarded };
+  }
+  const collection = {};
+  const rawCol = (s.collection && typeof s.collection === "object" &&
+    !Array.isArray(s.collection)) ? s.collection : {};
+  for (const id of Object.keys(rawCol).sort().slice(0, 55)) {
+    if (!/^[a-z0-9-]{2,30}$/.test(id)) continue;
+    const c = rawCol[id];
+    if (!c || typeof c !== "object") continue;
+    collection[id] = {
+      rarity: PERSONAL_RARITIES.includes(c.rarity) ? c.rarity : "comun",
+      count: Math.min(10000, Math.max(1, personalNum(c.count, 10000) || 1)) };
+  }
+  const streak = personalNum(g.streak, 10000);
+  return { v: 1,
+    game: { points: personalNum(g.points, 1000000), streak,
+      bestStreak: Math.max(streak, personalNum(g.bestStreak, 10000)),
+      lastDay: personalDayOk(g.lastDay) ? g.lastDay : "", results, resetDays },
+    packs: personalNum(s.packs, 1000000), collection,
+    credits: personalNum(s.credits, 1000000),
+    opened: personalNum(s.opened, 1000000),
+    wins: { solo: personalNum(s.wins?.solo, 1000000),
+      team: personalNum(s.wins?.team, 1000000) },
+    stats: { challengesDone: personalNum(s.stats?.challengesDone, 1000000),
+      tournaments: personalNum(s.stats?.tournaments, 1000000),
+      community: personalNum(s.stats?.community, 1000000) },
+    seenBadges: [...new Set((Array.isArray(s.seenBadges) ? s.seenBadges : [])
+      .map((x) => cleanText(x, 60)).filter(Boolean))].sort().slice(0, 24) };
+}
+/* Misma fusión sin borrar que en el cliente; se usa al vincular
+   cuentas para que el estado del duplicado no se pierda. */
+function mergePersonalStates(a, b) {
+  const x = cleanPersonalState(a), y = cleanPersonalState(b);
+  const resetDays = {};
+  for (const d of [...Object.keys(x.game.resetDays), ...Object.keys(y.game.resetDays)])
+    resetDays[d] = Math.max(x.game.resetDays[d] || 0, y.game.resetDays[d] || 0);
+  const results = {};
+  for (const day of [...new Set([...Object.keys(x.game.results),
+      ...Object.keys(y.game.results), ...Object.keys(resetDays)])].sort()) {
+    const resetAt = resetDays[day] || 0, games = [];
+    for (let i = 0; i < 5; i++) {
+      const cands = [x.game.results[day]?.games[i], y.game.results[day]?.games[i]]
+        .filter((r) => r && (!resetAt || (r.finishedAt || 0) > resetAt));
+      if (!cands.length) { games.push(null); continue; }
+      cands.sort((p, q) => (q.points - p.points) ||
+        ((q.ok ? 1 : 0) - (p.ok ? 1 : 0)) ||
+        ((q.finishedAt || 0) - (p.finishedAt || 0)));
+      const win = { ...cands[0] };
+      win.packs = Math.max(...cands.map((r) => r.packs || 0));
+      games.push(win);
+    }
+    let packsAwarded = !!(x.game.results[day]?.packsAwarded ||
+      y.game.results[day]?.packsAwarded);
+    if (resetAt && !games.every(Boolean)) packsAwarded = false;
+    if (games.some(Boolean) || resetAt) results[day] = { games, packsAwarded };
+  }
+  const collection = {};
+  for (const id of [...new Set([...Object.keys(x.collection),
+      ...Object.keys(y.collection)])].sort()) {
+    const cx = x.collection[id], cy = y.collection[id];
+    if (cx && cy) collection[id] = {
+      rarity: PERSONAL_RARITIES[Math.max(PERSONAL_RARITIES.indexOf(cx.rarity),
+        PERSONAL_RARITIES.indexOf(cy.rarity))],
+      count: Math.max(cx.count, cy.count) };
+    else collection[id] = { ...(cx || cy) };
+  }
+  const later = x.game.lastDay === y.game.lastDay ? null :
+    (x.game.lastDay > y.game.lastDay ? x : y);
+  const streak = later ? later.game.streak :
+    Math.max(x.game.streak, y.game.streak);
+  return cleanPersonalState({ v: 1,
+    game: { points: Math.max(x.game.points, y.game.points), streak,
+      bestStreak: Math.max(x.game.bestStreak, y.game.bestStreak, streak),
+      lastDay: later ? later.game.lastDay : x.game.lastDay, results, resetDays },
+    packs: Math.max(x.packs, y.packs), collection,
+    credits: Math.max(x.credits, y.credits),
+    opened: Math.max(x.opened, y.opened),
+    wins: { solo: Math.max(x.wins.solo, y.wins.solo),
+      team: Math.max(x.wins.team, y.wins.team) },
+    stats: { challengesDone: Math.max(x.stats.challengesDone, y.stats.challengesDone),
+      tournaments: Math.max(x.stats.tournaments, y.stats.tournaments),
+      community: Math.max(x.stats.community, y.stats.community) },
+    seenBadges: [...x.seenBadges, ...y.seenBadges] });
+}
+async function personalStateRow(db, account) {
+  return db.prepare(
+    "SELECT data, revision, updated_at FROM personal_states WHERE provider=? AND provider_id=?")
+    .bind(account.provider, String(account.id)).first();
+}
+function parsePersonalRow(row) {
+  if (!row) return null;
+  try { return cleanPersonalState(JSON.parse(row.data || "{}")); }
+  catch { return cleanPersonalState(null); }
+}
+async function getPersonalState(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const row = await personalStateRow(auth.db, auth.account);
+  return json({ ok: true, state: parsePersonalRow(row),
+    revision: row?.revision || 0, updatedAt: row?.updated_at || 0 });
+}
+async function putPersonalState(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  const text = await request.text();
+  if (text.length > 900000)
+    return json({ ok: false, error: "demasiado_grande" }, 413);
+  let body;
+  try { body = JSON.parse(text); }
+  catch { return json({ ok: false, error: "json_invalido" }, 400); }
+  if (!body?.state || typeof body.state !== "object" || Array.isArray(body.state))
+    return json({ ok: false, error: "datos_no_validos" }, 400);
+  const baseRevision = Math.floor(Number(body.baseRevision) || 0);
+  const row = await personalStateRow(auth.db, auth.account);
+  const revision = row?.revision || 0;
+  if (baseRevision !== revision)
+    return json({ ok: false, error: "version_conflicto",
+      state: parsePersonalRow(row), revision }, 409);
+  const existing = parsePersonalRow(row);
+  const state = cleanPersonalState(body.state);
+  /* Las marcas de reinicio ya guardadas nunca desaparecen (si no,
+     una copia vieja resucitaría los resultados reiniciados), y crear
+     una marca nueva es solo del administrador en su cuenta. */
+  for (const [day, at] of Object.entries(existing?.game.resetDays || {}))
+    state.game.resetDays[day] = Math.max(state.game.resetDays[day] || 0, at);
+  const addsReset = Object.entries(state.game.resetDays).some(([day, at]) =>
+    at > (existing?.game.resetDays?.[day] || 0));
+  if (addsReset && !auth.user.isAdmin)
+    return json({ ok: false, error: "solo_admin" }, 403);
+  const cleaned = cleanPersonalState(state);
+  const data = JSON.stringify(cleaned);
+  const nextRevision = revision + 1, now = Date.now();
+  const write = row
+    ? await auth.db.prepare(
+        `UPDATE personal_states SET data=?, revision=?, updated_at=?
+         WHERE provider=? AND provider_id=? AND revision=?`)
+        .bind(data, nextRevision, now, auth.account.provider,
+          String(auth.account.id), revision).run()
+    : await auth.db.prepare(
+        `INSERT OR IGNORE INTO personal_states
+           (provider, provider_id, data, revision, updated_at)
+         VALUES (?, ?, ?, ?, ?)`)
+        .bind(auth.account.provider, String(auth.account.id),
+          data, nextRevision, now).run();
+  if (!(write?.meta?.changes > 0)) {
+    const cur = await personalStateRow(auth.db, auth.account);
+    return json({ ok: false, error: "version_conflicto",
+      state: parsePersonalRow(cur), revision: cur?.revision || 0 }, 409);
+  }
+  return json({ ok: true, revision: nextRevision, updatedAt: now });
 }
 function parseJsonArray(v) {
   try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; }
@@ -1869,6 +2097,8 @@ export default {
     if (path === "/api/presence/offline" && request.method === "POST") return presence(env, request, true);
     if (path === "/api/presence/status" && request.method === "POST") return presenceStatus(env, request);
     if (path === "/api/profile" && request.method === "POST") return syncProfile(env, request);
+    if (path === "/api/personal-state" && request.method === "GET") return getPersonalState(env, request);
+    if (path === "/api/personal-state" && request.method === "POST") return putPersonalState(env, request);
     if (path === "/api/members" && request.method === "GET") return members(env, request);
     if (path === "/api/messages" && request.method === "GET") return listConversations(env, request);
     if (path === "/api/messages" && request.method === "POST") return sendPrivateMessage(env, request);

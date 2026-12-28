@@ -1062,44 +1062,42 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-seg button{border:0;background:none;color:#b9c8dc;padding:7px 16px;border-radius:999px;cursor:pointer;
  font:700 14px "Barlow Condensed",sans-serif;letter-spacing:1px}
 .hx-seg button.on{background:#ff7a1a;color:#16100a}
-.hx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-bottom:16px}
+.hx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px;margin-bottom:16px}
 .hx-tile{position:relative;border:1px solid #24497e;background:linear-gradient(180deg,#14315e,#0c1e3c);color:#fff;
  padding:0;cursor:pointer;overflow:hidden;text-align:left;transition:.15s;
  clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
 .hx-tile:hover{transform:translateY(-3px);border-color:#ff8a3d}
 .hx-tile.sel{outline:2px solid #ff8a3d;outline-offset:-2px}
 .hx-tile img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-.hx-tile-name{display:block;padding:7px 9px;font:700 16px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-tile-name{display:flex;align-items:center;min-height:32px;padding:5px 6px;font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;line-height:1.05}
 .hx-tile-role{position:absolute;top:6px;left:6px;background:rgba(5,15,32,.82);border:1px solid #3fa9f5;color:#bfe3ff;
- width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-size:13px}
+ width:22px;height:22px;display:grid;place-items:center;border-radius:50%;font-size:11px}
 .hx-detail{background:linear-gradient(180deg,rgba(20,49,94,.72),rgba(9,24,48,.9));border:1px solid #2b5ea8;
  padding:20px;margin-bottom:14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
 .hx-title{font-style:italic;margin:0 0 6px}
-.hx-hero-head{display:grid;grid-template-columns:280px 1fr;gap:22px}
+.hx-hero-head{display:grid;grid-template-columns:280px 1fr;gap:18px}
 .hx-art{background:radial-gradient(circle at 50% 30%,#2b5ea8,#0a1c38 72%);border:1px solid #3fa9f5;
- display:grid;place-items:end center;min-height:340px;overflow:hidden}
+ display:grid;place-items:end center;min-height:360px;overflow:hidden}
 .hx-art img{max-height:380px;max-width:100%;object-fit:contain}
 .hx-hero-info h2,.hx-counter-head h2,.hx-perk-head h2{font-size:44px;margin:2px 0 8px;font-style:italic;text-transform:uppercase}
 .hx-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .hx-h{font:800 20px "Barlow Condensed",sans-serif;letter-spacing:1px;text-transform:uppercase;margin:16px 0 8px}
 .hx-h.bad{color:#ff8a94}.hx-h.good{color:#5eeaa0}
-.hx-cards{display:flex;gap:9px;flex-wrap:wrap}
+.hx-cards{display:flex;gap:8px;flex-wrap:wrap}
 .hx-card{position:relative;width:104px;border:1px solid #2b5ea8;background:#0c1e3c;color:#fff;padding:0;cursor:pointer;
  overflow:hidden;text-align:left;transition:.15s}
-.hx-cards.big .hx-card{width:128px}
+.hx-cards.big .hx-card{width:60px}
 .hx-card:hover{transform:translateY(-3px)}
 .hx-card.bad{border-color:#8e2f3c}.hx-card.good{border-color:#1f7a4d}
 .hx-card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-.hx-card-name{display:block;padding:6px 8px 0;font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hx-card-role{display:block;padding:0 8px 7px;color:#9fb6d4;font-size:12px}
+.hx-card-name{display:block;padding:5px 6px 0;font:700 14px "Barlow Condensed",sans-serif;text-transform:uppercase;line-height:1.05}
+.hx-card-role{display:block;padding:0 6px 6px;color:#9fb6d4;font-size:11px}
 .hx-chip{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;letter-spacing:.6px;padding:3px 7px;border-radius:999px}
 .hx-chip.bad{background:#c62f42;color:#fff}.hx-chip.good{background:#15965c;color:#fff}
-.hx-chip.review{top:auto;bottom:44px;background:#ffd23f;color:#231a00}
+.hx-chip.review{top:auto;bottom:40px;background:#ffd23f;color:#231a00}
 .hx-warn{background:rgba(255,210,63,.14);border:1px solid #ffd23f;color:#ffe29a;padding:9px 12px;border-radius:6px}
 .hx-counter-head,.hx-perk-head{display:flex;gap:18px;align-items:center}
-.hx-counter-head>img{width:110px;height:110px;object-fit:cover;border:2px solid #ff8a3d}
+.hx-counter-head>img{width:76px;height:76px;object-fit:cover;border:2px solid #ff8a3d}
 .hx-perk-head>img{height:150px;max-width:180px;object-fit:contain}
 .hx-perk-mini{margin-top:18px;border-top:1px solid #2b5ea8;padding-top:8px}
 .hx-perk-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -1125,8 +1123,8 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-edge{padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700}
 .hx-edge.good{background:rgba(47,214,163,.16);color:#7fe8c8;border:1px solid #1f7a4d}
 .hx-edge.bad{background:rgba(255,90,110,.14);color:#ffb3bc;border:1px solid #8e2f3c}
-.hx-perk-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:8px}
-.hx-perk-strip button{flex:0 0 auto;width:52px;height:52px;padding:0;border:1px solid #2b5ea8;background:#0c1e3c;cursor:pointer;overflow:hidden}
+.hx-perk-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:7px;margin-bottom:14px}
+.hx-perk-strip button{aspect-ratio:1;padding:0;border:1px solid #2b5ea8;background:#0c1e3c;cursor:pointer;overflow:hidden}
 .hx-perk-strip button.sel{outline:2px solid #ff8a3d;outline-offset:-2px}
 .hx-perk-strip img{width:100%;height:100%;object-fit:cover;display:block}
 .hx-perk{width:100%;text-align:left;background:#0c1e3c;border:1px solid #2b5ea8;color:#fff;padding:14px;margin-bottom:10px;cursor:pointer;transition:.15s}
@@ -1137,7 +1135,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-perk-top span{color:#7fd0ff;font-weight:800}
 .hx-bar{display:block;height:9px;background:#12294d;border-radius:999px;overflow:hidden;margin:10px 0 7px}
 .hx-bar>span{display:block;height:100%;background:linear-gradient(90deg,#3fa9f5,#2fd6a3);transition:width .3s}
-.hx-allperks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.hx-allperks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .hx-allperk{display:grid;gap:5px;text-align:left;background:#0c1e3c;border:1px solid #2b5ea8;color:#fff;padding:12px;cursor:pointer}
 .hx-allperk:hover{border-color:#ff8a3d}
 .hx-allperk img{width:64px;height:64px;object-fit:cover}
@@ -1173,7 +1171,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  .hx-perk-cols{grid-template-columns:1fr}
  .hx-comp{grid-template-columns:1fr}.hx-vs-big{margin:0 auto}
 .hx-banner img{display:none}
- .hx-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+ .hx-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px}
 }
 
 /* ---------- Subs Twitch: color y firma con degradado ---------- */

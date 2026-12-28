@@ -685,3 +685,16 @@ ll/y) con tolerancia según longitud y margen claro sobre el
 segundo héroe, para no confundir Ana/Anran, Mei/Mauga o Echo/Emre.
 Si una palabra no encaja con nadie sigue avisando «No he
 reconocido».
+
+## Héroes: 14 por fila y buscador por prefijo (28 dic 2026, caché v=20261228q)
+
+En 🦸 Héroes, la selección de personaje de Fichas, Counters y Perks
+va en filas de 14 en escritorio (antes 8 en Fichas), con buscador
+encima que filtra en directo por el principio del nombre, sin
+distinguir mayúsculas ni acentos («lu» deja Lúcio; al borrar vuelven
+todos). En la pestaña Counters las tarjetas de counter también van
+pequeñas. Queda grande como antes: en la ficha el arte principal y
+las tarjetas de «Le hacen counter / Fuerte contra», la ventana al
+pulsar una tarjeta, el contenido de perks del héroe elegido (render
+de cabecera y «Lo más votado») y los retratos de Equipos 5v5 y
+Recomendación.

@@ -4296,7 +4296,7 @@ let heroUI={mode:"fichas",role:"Todos",q:"",sel:"ana",
  recRival:S.comp?.b?.some(Boolean)?[...S.comp.b]:[...COMP_DEF_B],
  recVoiceText:"",recVoiceMsg:"",recVoiceDiag:"",recShowMine:!!S.comp?.recShowMine,
  compVoiceText:"",compVoiceMsg:"",compVoiceDiag:"",
- perkHero:"ana",perkAll:false};
+ perkHero:"ana",perkAll:false,perkQ:""};
 let perkVotes={counts:{},mine:{},loaded:false};
 const heroStrong=id=>HEROES.filter(h=>(HERO_DATA[h.id]?.c||[]).includes(id)).map(h=>h.id);
 const heroCounters=id=>HERO_DATA[id]?.c||[];
@@ -4325,11 +4325,13 @@ function heroEdgeInfo(target,counter){
   <div class="row"><button class="btn" onclick="closeModal();heroUI.sel='${counter}';heroUI.mode='counters';VIEWS.heroes()">Ver counters de ${esc(c.name)}</button>
   <button class="btn ghost" onclick="closeModal()">Cerrar</button></div></div>`);
 }
+const hxNorm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const hxPrefix=(name,q)=>!q||hxNorm(name).startsWith(q);
 function heroPickerGrid(onclickPrefix){
- const q=heroUI.q.trim().toLowerCase();
- const list=HEROES.filter(h=>(heroUI.role==="Todos"||h.role===heroUI.role)&&(!q||h.name.toLowerCase().includes(q)));
+ const q=hxNorm(heroUI.q);
+ const list=HEROES.filter(h=>(heroUI.role==="Todos"||h.role===heroUI.role)&&hxPrefix(h.name,q));
  return `<div class="hx-tools">
-  <label class="hx-search">🔎<input type="search" placeholder="Buscar héroe…" value="${esc(heroUI.q)}"
+  <label class="hx-search">🔎<input type="search" placeholder="Buscar por el principio del nombre…" value="${esc(heroUI.q)}"
    oninput="heroUI.q=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
   <div class="hx-seg">${["Todos","Tanque","DPS","Support"].map(r=>
    `<button class="${heroUI.role===r?"on":""}" onclick="heroUI.role='${r}';VIEWS.heroes()">${r==="DPS"?"DAÑO":r.toUpperCase()}</button>`).join("")}</div></div>
@@ -5075,10 +5077,13 @@ function heroPerks(){
      <span class="small mut">⭐ Comunidad MaykzzzPlay: ${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
      <span class="hx-kitsune-line">🦊 OW Kitsune: ${kitsunePct(h.id,idx,i)===null?"sin datos suficientes":kitsunePct(h.id,idx,i)+"%"}</span>
     </button>`}).join("")}</div>`};
+ const pq=hxNorm(heroUI.perkQ),plist=HEROES.filter(x=>hxPrefix(x.name,pq));
  return `<section class="hx-detail">
-  <div class="hx-perk-strip">${HEROES.map(x=>`<button type="button" title="${esc(x.name)}"
+  <div class="hx-tools"><label class="hx-search">🔎<input type="search" placeholder="Buscar por el principio del nombre…" value="${esc(heroUI.perkQ)}"
+   oninput="heroUI.perkQ=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label></div>
+  <div class="hx-perk-strip">${plist.map(x=>`<button type="button" title="${esc(x.name)}"
    class="${x.id===h.id?"sel":""}" onclick="heroUI.perkHero='${x.id}';VIEWS.heroes()">
-   <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}"></button>`).join("")}</div>
+   <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}"></button>`).join("")||'<p class="mut">Ningún héroe empieza por esas letras.</p>'}</div>
   <div class="hx-perk-head"><img src="assets/renders/${h.id}.png" alt="" onerror="this.src='assets/heroes/${h.id}.png'">
    <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
    <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>

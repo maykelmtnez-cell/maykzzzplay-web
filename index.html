@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261230ab">
+<link rel="stylesheet" href="style.css?v=20261230ac">
 </head>
 <body>
 <header id="hero"></header>
@@ -36,6 +36,19 @@
    página sigue vacía, se ofrece recargar saltando la caché en vez de
    dejar la pantalla azul sin explicación. */
 if(typeof structuredClone!=="function"){window.structuredClone=function(o){return o===undefined?o:JSON.parse(JSON.stringify(o))}}
+/* Autocuración (30 dic 2026): si app.js revienta al arrancar con un
+   estado guardado en mal estado (página azul solo con el chat, que
+   se arreglaba borrando cookies y volvía al cerrar el navegador),
+   se limpia SOLO el estado local de esta web y se recarga una vez.
+   La cuenta y los datos viven en el servidor, no se pierde nada. */
+window.addEventListener("error",function(){
+ var m=document.getElementById("main"),h=document.getElementById("hero");
+ if(m&&h&&!m.innerHTML.trim()&&!h.innerHTML.trim()&&!sessionStorage.getItem("maykzzzplay-boot-fix")){
+  sessionStorage.setItem("maykzzzplay-boot-fix","1");
+  try{Object.keys(localStorage).filter(function(k){return k.indexOf("maykzzzplay")===0}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+  location.replace(location.pathname+"?r="+Date.now());
+ }
+});
 setTimeout(function(){
  var m=document.getElementById("main"),h=document.getElementById("hero");
  if(m&&h&&!m.innerHTML.trim()&&!h.innerHTML.trim()){
@@ -46,6 +59,6 @@ setTimeout(function(){
  }
 },5000);
 </script>
-<script src="app.js?v=20261230ab"></script>
+<script src="app.js?v=20261230ac"></script>
 </body>
 </html>

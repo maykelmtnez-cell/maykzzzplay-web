@@ -101,9 +101,17 @@ let navOpenId=null;
 function positionNavMenu(wrap){
  const btn=wrap?.querySelector(".nav-group-btn"),menu=wrap?.querySelector(".nav-menu");
  if(!btn||!menu)return;
+ /* Pegado justo debajo del botón: coordenadas de viewport, porque el
+    menú es position:fixed y ningún ancestro crea containing block
+    (ojo: backdrop-filter/filter/transform en #nav lo rompería y el
+    menú saldría desplazado por la posición de la barra). */
  const r=btn.getBoundingClientRect(),w=menu.offsetWidth||220;
  menu.style.top=(r.bottom+6)+"px";
- menu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";
+ /* Alineado al borde izquierdo del botón; si no cabe, al derecho. */
+ let left=r.left;
+ if(left+w>innerWidth-8)left=r.right-w;
+ menu.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+"px";
+ menu.style.transformOrigin=(left<r.left?"top right":"top left");
 }
 function closeNavMenus(){
  navOpenId=null;
@@ -135,6 +143,8 @@ document.addEventListener("keydown",e=>{
 addEventListener("scroll",()=>{
  if(navOpenId)positionNavMenu(document.querySelector(`[data-nav-group="${navOpenId}"]`))},
  {capture:true,passive:true});
+addEventListener("resize",()=>{
+ if(navOpenId)positionNavMenu(document.querySelector(`[data-nav-group="${navOpenId}"]`))});
 const SOC_IG='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="4.4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="17.4" cy="6.6" r="1.5" fill="#fff"/></svg>';
 const SOC_TW='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.3 2 2 6.6v13.2h5.4V22h3l2.2-2.2h4.1L22 14.5V2H4.3zm15.9 11.4-3 3h-5.1l-2.3 2.3v-2.3H4.6V3.8h15.6v9.6zM16.9 7.4h-2v5h2v-5zm-5.2 0h-2v5h2v-5z"/></svg>';
 const SOC_YT='<svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 23.5 12 31 31 0 0 0 23 7.2zM9.8 15.5v-7l6 3.5-6 3.5z"/></svg>';

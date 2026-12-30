@@ -1,5 +1,14 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230i): los desplegables del menú salen
+> pegados a su botón. La causa de que salieran descolgados era el
+> backdrop-filter de #nav, que crea un containing block para los
+> descendientes fixed: el menú se anclaba con coordenadas de
+> viewport pero se pintaba sumando la posición de la barra. Se quita
+> el blur de la barra (fondo casi opaco), el menú se alinea al borde
+> izquierdo del botón o al derecho si no cabe, y se recalcula en
+> scroll y resize. Acumulativo sobre v=20261230h.
+>
 > 30 dic 2026 (caché v=20261230h): editar sorteos ya creados (botón
 > «Editar» solo admin en sorteos activos y finalizados, mismo
 > formulario precargado: premio, descripción, imagen y fecha; el

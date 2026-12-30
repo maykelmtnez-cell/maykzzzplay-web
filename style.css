@@ -137,9 +137,12 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
 .myteam-strip a{color:#f99e1a;font-weight:700}
 
 /* ---------- PESTAÑAS ---------- */
+/* Sin backdrop-filter en #nav: crearía un containing block para los
+   descendientes fixed y el desplegable (position:fixed anclado por JS
+   con coordenadas de viewport) se pintaría desplazado por la posición
+   de la barra, descolgado de su botón. Fondo casi opaco en su lugar. */
 #nav{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--border);
- background:color-mix(in srgb,var(--bg) 95%,transparent);
- backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+ background:color-mix(in srgb,var(--bg) 97%,transparent)}
 .nav-in{max-width:1280px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;
  padding:8px 8px;scrollbar-width:none}
 @media(min-width:640px){.nav-in{padding:8px 12px}}

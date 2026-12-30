@@ -1916,3 +1916,18 @@ details.card.team.team-orange{border:3px solid #ff8a3d}
 details.card.team.team-red{border:3px solid #ff4655}
 details.card.team.team-full{border:3px solid #ff4655;
  border-image:repeating-linear-gradient(45deg,#ff4655 0 14px,#111 14px 28px) 1}
+.team-legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;font-weight:700;color:#cfe0f5}
+.team-legend span{display:inline-flex;gap:6px;align-items:center}
+.team-legend i{width:22px;height:14px;border-radius:3px;background:#0c1e3c;display:inline-block}
+.team-legend .lg-green{border:3px solid #2ecc71}
+.team-legend .lg-orange{border:3px solid #ff8a3d}
+.team-legend .lg-red{border:3px solid #ff4655}
+.team-legend .lg-full{border:3px solid #ff4655;
+ border-image:repeating-linear-gradient(45deg,#ff4655 0 6px,#111 6px 12px) 1}
+/* Borde de equipo más discreto (30 dic 2026): de 3px a 2px. */
+details.card.team.team-green{border-width:2px}
+details.card.team.team-orange{border-width:2px}
+details.card.team.team-red{border-width:2px}
+details.card.team.team-full{border-width:2px}
+.team-legend .lg-green,.team-legend .lg-orange,
+.team-legend .lg-red,.team-legend .lg-full{border-width:2px}

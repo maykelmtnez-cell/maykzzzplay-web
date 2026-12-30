@@ -1566,6 +1566,12 @@ function teamMini(t){
 let teamPage=1,teamShowAll=false;
 VIEWS.equipos=function(){
  $("#main").innerHTML=`<div class="spread"><h1>🛡️ Equipos</h1>
+ <div class="team-legend" aria-label="Leyenda de colores de los equipos">
+  <span><i class="lg-green"></i>Verde · 6 a 5 huecos</span>
+  <span><i class="lg-orange"></i>Naranja · 4 a 3 huecos</span>
+  <span><i class="lg-red"></i>Rojo · 2 a 1 hueco</span>
+  <span><i class="lg-full"></i>Rojo con rayas · equipo completo</span>
+ </div>
  <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>
  <div class="row" style="margin-bottom:14px">
   <select id="f-server" style="max-width:240px" onchange="filterTeams(true)">

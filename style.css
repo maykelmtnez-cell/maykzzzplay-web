@@ -1898,3 +1898,13 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .hx-slot-btn:hover{border-color:#ff8a3d}
 .hx-slot-name{display:block;font-size:17px;font-weight:800;margin-top:2px}
 .hx-slot-change{margin-left:auto;color:#7fd0ff;font-size:12px;font-weight:800;white-space:nowrap}
+/* Sorteo activo: parpadeo bien visible (30 dic 2026), a petición
+   de Maykzzz. El botón de Sorteos late en morado brillante para
+   que se vea de un vistazo que hay sorteo en marcha. */
+#nav button.nav-glow{animation:sorteos-blink 1s ease-in-out infinite}
+@keyframes sorteos-blink{
+ 0%,100%{background:#7b3ff2;filter:drop-shadow(0 0 4px rgba(185,140,255,.5));transform:scale(1)}
+ 50%{background:#d6b3ff;filter:drop-shadow(0 0 18px rgba(185,140,255,1));transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){
+ #nav button.nav-glow{animation:none;background:#b98cff;
+  filter:drop-shadow(0 0 12px rgba(185,140,255,.95))}}

@@ -839,7 +839,8 @@ const TRIAL_HEROES={
  Support:["ana","kiriko","lucio","mercy","moira","zenyatta"]};
 const TRIAL_HERO_SET=new Set(Object.values(TRIAL_HEROES).flat());
 /* En Fichas y Counters la prueba es más corta (30 dic 2026):
-   solo 2 héroes por rol, para no enseñar todos los counters. */
+   solo 2 héroes por rol, para no enseñar todos los counters.
+   Perks entra también en ese límite corto (30 dic 2026). */
 const TRIAL_FICHA_HEROES={Tanque:["reinhardt","d-va"],DPS:["ashe","cassidy"],Support:["ana","kiriko"]};
 const TRIAL_FICHA_SET=new Set(Object.values(TRIAL_FICHA_HEROES).flat());
 function heroTrialFichaLocked(id){return heroesTrialActive()&&!!id&&!TRIAL_FICHA_SET.has(id)}
@@ -881,7 +882,7 @@ function heroesLockHtml(opts={}){
   </div>
   ${inTrial?"":`<div class="heroes-try-wrap">
    <button type="button" class="btn heroes-try-btn" onclick="startHeroesTrial()">▶ Probar</button>
-   <span>Prueba gratuita limitada: 2 héroes por rol en Fichas y Counters, 6 en el resto, sin cuenta.</span>
+   <span>Prueba gratuita limitada: 2 héroes por rol en Fichas, Counters y Perks, 6 en el resto, sin cuenta.</span>
   </div>`}
  </div>`;
 }
@@ -899,7 +900,7 @@ function heroesTrialTeam(team,fallback){
 function sanitizeHeroesTrial(){
  if(!heroesTrialActive()||typeof heroUI==="undefined")return;
  if(heroTrialFichaLocked(heroUI.sel))heroUI.sel="ana";
- if(heroTrialLocked(heroUI.perkHero))heroUI.perkHero="ana";
+ if(heroTrialFichaLocked(heroUI.perkHero))heroUI.perkHero="ana";
  heroUI.compA=heroesTrialTeam(heroUI.compA,
   ["reinhardt","cassidy","ashe","ana","mercy"]);
  heroUI.compB=heroesTrialTeam(heroUI.compB,
@@ -954,7 +955,7 @@ function heroesSyncTrialAccess(){
 function heroesTrialBannerHtml(){
  if(!heroesTrialActive())return "";
  return `<div class="heroes-trial-banner" role="status">
-  <div><b>🧪 Modo prueba</b><span>En Fichas y Counters, 2 héroes por rol; en el resto, 6 por rol. Suscríbete a Maykzzzplay en Twitch para desbloquearlos todos.</span></div>
+  <div><b>🧪 Modo prueba</b><span>En Fichas, Counters y Perks, 2 héroes por rol; en el resto, 6 por rol. Suscríbete a Maykzzzplay en Twitch para desbloquearlos todos.</span></div>
   <div class="heroes-trial-actions">
    <a class="btn small-btn" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscribirme</a>
    <button type="button" class="btn ghost small-btn" onclick="exitHeroesTrial()">Salir de la prueba</button>
@@ -5560,7 +5561,7 @@ function heroPerks(){
    <p class="small mut">${KITSUNE_NOTE}</p>
    <div class="hx-allperks">${HEROES.map(h=>{const p=HERO_DATA[h.id].p;
     const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
-    const locked=heroTrialLocked(h.id);
+    const locked=heroTrialFichaLocked(h.id);
     const k0=kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1,k1=kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1;
     return `<button type="button" class="hx-allperk${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${h.id}')`:`heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
      <span class="hx-allperk-hero"><span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span><b>${esc(h.name)}</b></span>
@@ -5586,7 +5587,7 @@ function heroPerks(){
  return `<section class="hx-detail">
   <div class="hx-tools"><label class="hx-search">🔎<input type="search" placeholder="Buscar por el principio del nombre…" value="${esc(heroUI.perkQ)}"
    oninput="heroUI.perkQ=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label></div>
-  <div class="hx-perk-strip">${plist.map(x=>{const locked=heroTrialLocked(x.id);
+  <div class="hx-perk-strip">${plist.map(x=>{const locked=heroTrialFichaLocked(x.id);
    return `<button type="button" title="${esc(x.name)}${locked?" · Solo para suscriptores":""}"
    class="${x.id===h.id?"sel":""}${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${x.id}')`:`heroUI.perkHero='${x.id}';VIEWS.heroes()`}"${locked?` aria-label="${esc(x.name)}, bloqueado en la prueba. Solo para suscriptores"`:""}>
    <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</button>`}).join("")||'<p class="mut">Ningún héroe empieza por esas letras.</p>'}</div>

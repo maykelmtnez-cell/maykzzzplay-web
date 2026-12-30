@@ -238,7 +238,11 @@ details.team summary::-webkit-details-marker{display:none}
  font-size:16px;color:var(--dim);border-bottom:1px solid var(--border);padding-bottom:8px}
 .tabla-head .hv{color:#2fd6a3;text-align:center}.tabla-head .hd{color:#ff4655;text-align:center}
 .tabla-head .hp{text-align:right}
-.tabla-row{padding:10px 0;border-bottom:1px solid var(--border)}
+.tabla-row{padding:10px 12px;border-bottom:1px solid var(--border);border-radius:8px}
+.tabla-head{padding-inline:12px}
+.tabla-row.has-firma{margin-bottom:6px;border-bottom-color:transparent;color:#fff}
+.tabla-row.has-firma .tabla-meta{color:rgba(255,255,255,.78)}
+.tabla-row.has-firma .tabla-num,.tabla-row.has-firma .tabla-pct,.tabla-row.has-firma .tabla-pos{text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .tabla-row:last-child{border-bottom:0}
 .tabla-pos{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:24px}
 .tabla-pos.first{color:#f99e1a}
@@ -1775,12 +1779,13 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 /* Cuerpo entero sin fondo, encuadrado a medio cuerpo */
 .coach-pick-img{display:block;width:calc(100% + 32px);margin:0 -16px;border:0;padding:0;cursor:pointer;
  background:radial-gradient(ellipse 72% 88% at 50% 108%,rgba(255,122,26,.20),transparent 68%)}
-.coach-pick-art{position:relative;display:block;height:196px;overflow:hidden;--coach-img-h:372px}
-/* Cara centrada ligeramente por encima del centro (~38 % de la
-   altura visible): --face-x/--face-y vienen por héroe desde app.js
-   (COACH_FACE); Torbjörn y similares suben, los demás bajan un poco. */
+.coach-pick-art{position:relative;display:block;height:196px;overflow:hidden;--coach-img-h:436px}
+/* Cabeza casi tocando la parte superior (~15 % de la altura
+   visible) y personaje ocupando el máximo: --face-x/--face-y/
+   --face-at vienen por héroe desde app.js (COACH_FACE).
+   Torbjörn conserva su encuadre anterior (--face-at:38 %). */
 .coach-pick-art img{position:absolute;left:50%;height:var(--coach-img-h);width:auto;max-width:none;
- top:calc(38% - var(--face-y,.1)*var(--coach-img-h));
+ top:calc(var(--face-at,15%) - var(--face-y,.1)*var(--coach-img-h));
  transform:translateX(calc(-50% + (.5 - var(--face-x,.5))*100%));
  display:block;filter:drop-shadow(0 16px 22px rgba(0,0,0,.38))}
 .coach-pick-name{margin:12px 0 2px;font:800 31px/1 "Barlow Condensed",sans-serif;
@@ -1810,7 +1815,7 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-alt-main{display:flex;align-items:center;gap:12px;border:0;background:none;color:var(--text);
  cursor:pointer;padding:0;text-align:left}
 .coach-alt-main img{width:52px;height:52px;object-fit:cover;border-radius:50%;
- object-position:calc(var(--face-x,.5)*100%) calc(var(--face-y,.1)*100%);
+ object-position:calc(var(--face-x,.5)*100%) var(--face-pos,3%);
  background:radial-gradient(circle at 50% 90%,rgba(255,122,26,.28),var(--surface))}
 .coach-alt-main b{display:block;font:800 19px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.6px;text-transform:uppercase}
@@ -1824,7 +1829,7 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-comp-row{margin-bottom:16px}
 .coach-player{display:block;font:800 15px "Barlow Condensed",sans-serif;letter-spacing:1px;
  text-transform:uppercase;color:var(--coach-org2);margin-bottom:7px}
-.coach-comp-row .coach-pick-art{height:168px;--coach-img-h:322px}
+.coach-comp-row .coach-pick-art{height:168px;--coach-img-h:378px}
 .coach-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 .coach-cta{display:inline-flex;align-items:center;justify-content:center;border:0;
  background:linear-gradient(90deg,var(--coach-org2),var(--coach-amber));color:#1a1206;
@@ -1841,10 +1846,10 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 
 .mbox.coach-ficha-mbox{max-width:820px;width:min(94vw,820px);max-height:92vh;overflow:auto}
 .coach-ficha-head{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
-.coach-ficha-art{position:relative;height:300px;overflow:hidden;border-radius:12px;--coach-img-h:520px;
+.coach-ficha-art{position:relative;height:300px;overflow:hidden;border-radius:12px;--coach-img-h:606px;
  background:radial-gradient(ellipse 78% 90% at 50% 108%,rgba(255,122,26,.22),transparent 70%)}
 .coach-ficha-art img{position:absolute;left:50%;height:var(--coach-img-h);width:auto;max-width:none;
- top:calc(38% - var(--face-y,.1)*var(--coach-img-h));
+ top:calc(var(--face-at,15%) - var(--face-y,.1)*var(--coach-img-h));
  transform:translateX(calc(-50% + (.5 - var(--face-x,.5))*100%));
  display:block;filter:drop-shadow(0 16px 22px rgba(0,0,0,.38))}
 .coach-ficha-name{margin:2px 0 8px;font:800 38px/1 "Barlow Condensed",sans-serif;
@@ -1862,7 +1867,7 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-ficha-mini.bad em{color:#ff7a8a}.coach-ficha-mini.good em{color:#2fd6a3}
 @media(max-width:640px){
  .coach-ficha-head{grid-template-columns:minmax(0,1fr)}
- .coach-ficha-art{height:210px;--coach-img-h:400px}
+ .coach-ficha-art{height:210px;--coach-img-h:466px}
 }
 .coach-sources{color:var(--dim);font-size:12.5px;line-height:1.55;margin:14px 0 0}
 @media(max-width:1100px){
@@ -1885,7 +1890,7 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 }
 @media(max-width:430px){
  .coach-top-grid{grid-template-columns:minmax(0,1fr)}
- .coach-pick-art{height:180px;--coach-img-h:344px}
+ .coach-pick-art{height:180px;--coach-img-h:404px}
  .coach-slots{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
  .coach-format button{padding:6px 12px}
 }

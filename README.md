@@ -998,3 +998,22 @@ nivel 1» y «Elige tu perk nivel 2». Mismo arreglo de envoltura de
 texto en la vista de perks de un héroe y en el mini de la ficha.
 Datos, votos y Coach sin tocar; votar sigue siendo solo subs y en
 modo prueba no se vota.
+
+## Tabla con firmas y cabezas arriba en Coach (30 dic 2026, caché v=20261230ab)
+
+Tabla: solo aparecen equipos con al menos una victoria o una
+derrota; los que van 0-0 quedan fuera de la clasificación y, si
+ningún equipo ha jugado, se muestra «Aún no hay equipos
+clasificados: aparecerán cuando jueguen su primer partido» en
+vez de una tabla de ceros. Cada equipo clasificado lleva su
+firma de fondo personalizada si la tiene puesta y vigente (la
+misma condición que en su tarjeta de equipo), con degradado a
+la derecha, color de nombre si lo tiene y texto legible encima.
+Orden, columnas V/D/% y panel recogido y centrado intactos.
+
+Coach: la cabeza de los personajes queda casi tocando la parte
+superior de la tarjeta (cara al ~15 % de la altura visible) y
+el render escala más grande para ocupar el máximo, en tarjeta
+top, composición en equipo, otras opciones y modal de ficha,
+también en móvil. Torbjörn conserva su encuadre anterior
+(~38 %), que ya se veía bien con el humo de su render.

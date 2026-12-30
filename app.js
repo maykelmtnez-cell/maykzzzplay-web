@@ -2238,7 +2238,9 @@ function saveTeamScore(id){
 }
 VIEWS.tabla=function(){
  if(!AUTH.checked)loadAuth().then(()=>{if(tab==="tabla")VIEWS.tabla()});
- const all=[...S.teams].sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
+ /* Solo clasificados los que han jugado: a 0-0 no aparecen. */
+ const all=[...S.teams].filter(t=>(t.wins||0)+(t.losses||0)>0)
+  .sort((a,b)=>((b.wins||0)-(a.wins||0))||((a.losses||0)-(b.losses||0)));
  const q=tablaQuery.trim().toLowerCase();
  const rows=all.map((t,i)=>({t,i})).filter(({t})=>!q||String(t.name||"").toLowerCase().includes(q)||String(t.tag||"").toLowerCase().includes(q));
  const mine=myTeam(),captain=mine&&S.profile&&mine.captain===S.profile.name;
@@ -2249,18 +2251,20 @@ VIEWS.tabla=function(){
   ${all.length?(rows.length?`
   <div class="tabla-head"><span>#</span><span>Equipo</span><span class="hv">V</span><span class="hd">D</span><span class="hp">% Vic</span></div>
   ${rows.map(({t,i})=>{const w=t.wins||0,l=t.losses||0,cap=t.members.find(m=>m&&m.name===t.captain);
-   return `<div class="tabla-row">
+   const teamSubOk=(t.subUntil||0)>Date.now()&&!!normFirma(t.firma);
+   return `<div class="tabla-row ${teamSubOk?"has-firma":""}" ${teamSubOk?`style="${firmaStyle(t.firma)}"`:""}>
     <span class="tabla-pos ${i===0?"first":""}">${i+1}</span>
     <span class="tabla-team">${emblemHtml(t,30)}
-     <span style="min-width:0"><span class="team-name"><span style="color:${SERVER_COLOR[t.server]}">[${esc(t.tag||"—")}]</span> ${esc(t.name)}</span>
+     <span style="min-width:0"><span class="team-name" ${teamSubOk&&t.nameColor?`style="color:${esc(t.nameColor)}"`:""}><span style="color:${SERVER_COLOR[t.server]}">[${esc(t.tag||"—")}]</span> ${esc(t.name)}</span>
      <span class="tabla-meta" style="display:block">${esc(t.server)} · ${w+l} partidas · ${teamCount(t)}/7 jugadores · Capitán ${esc(t.captain)} ${cap?rankImg(cap.rank).replace('class="rankimg"','class="rankimg" style="width:20px;height:20px;vertical-align:-5px"')+" "+esc(cap.rank||""):""}</span>
      ${isAdmin()?`<button class="btn ghost small-btn tabla-edit" onclick="editTeamScore('${t.id}')">✏️ Modificar V/D · admin</button>`:""}</span></span>
     <span class="tabla-num v">${w}</span><span class="tabla-num d">${l}</span>
     <span class="tabla-pct">${w+l?Math.round(w/(w+l)*100):0}%</span>
    </div>`}).join("")}`
   :`<p class="mut">Ningún equipo coincide con «${esc(tablaQuery)}».</p>`)
-  :`<p class="mut">Aún no hay equipos en la clasificación. Crea el tuyo y anota vuestras partidas.</p>
-    <button class="btn" onclick="editTeam()">+ Crear equipo</button>`}
+  :(S.teams.length?`<p class="mut">Aún no hay equipos clasificados: aparecerán cuando jueguen su primer partido.</p>`
+   :`<p class="mut">Aún no hay equipos en la clasificación. Crea el tuyo y anota vuestras partidas.</p>
+    <button class="btn" onclick="editTeam()">+ Crear equipo</button>`)}
   ${captain?`<div id="record-box">${recordState.teamId===mine.id?recordFormHtml(mine):""}</div>
    ${recordState.teamId===mine.id?"":`<button class="btn" style="margin-top:16px" onclick="recordState={teamId:'${mine.id}',result:'v',msg:''};VIEWS.tabla()">Anotar resultado de ${esc(mine.name)}</button>`}
    ${lastMatchesHtml(mine)}`:""}
@@ -5841,8 +5845,10 @@ function coachQuality(stars){
 /* Cara de cada héroe dentro de su render [x,y] como fracción del
    PNG, estimada sobre la hoja de renders (humo/armas/mechas quedan
    por encima de la cara en Torbjörn, D.Va, Mauga, etc.). Coach la
-   usa para dejar la cara al ~38 % de la altura visible de la
-   tarjeta en todos los héroes, sin deformar ni cortar la cabeza. */
+   usa para dejar la cabeza casi tocando la parte superior de la
+   tarjeta (~15 % de la altura visible) ocupando el máximo, sin
+   deformar ni cortar la cara. Torbjörn se queda como estaba
+   (~38 %): con el humo de su render ya se veía bien. */
 const COACH_FACE={
 ana:[0.48,0.050],anran:[0.50,0.050],ashe:[0.47,0.045],baptiste:[0.55,0.065],
 bastion:[0.50,0.075],brigitte:[0.50,0.045],cassidy:[0.48,0.065],"d-mon":[0.52,0.285],
@@ -5859,7 +5865,9 @@ sombra:[0.42,0.090],symmetra:[0.50,0.075],torbjorn:[0.50,0.300],tracer:[0.50,0.0
 vendetta:[0.42,0.155],venture:[0.42,0.150],widowmaker:[0.48,0.075],winston:[0.48,0.195],
 "wrecking-ball":[0.52,0.180],wuyang:[0.55,0.085],zarya:[0.50,0.065],zenyatta:[0.42,0.120]};
 const coachFaceStyle=id=>{const f=COACH_FACE[id]||[.5,.1];
- return ` style="--face-x:${f[0]};--face-y:${f[1]}"`};
+ const at=id==="torbjorn"?"38%":"15%";
+ const pos=id==="torbjorn"?f[1]*100:f[1]*30;
+ return ` style="--face-x:${f[0]};--face-y:${f[1]};--face-at:${at};--face-pos:${pos}%"`};
 let coachFichaId="";
 function coachFichaMini(id,kind,rating){
  const h=heroById(id);if(!h)return"";

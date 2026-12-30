@@ -838,6 +838,11 @@ const TRIAL_HEROES={
  DPS:["ashe","cassidy","genji","reaper","soldado-76","tracer"],
  Support:["ana","kiriko","lucio","mercy","moira","zenyatta"]};
 const TRIAL_HERO_SET=new Set(Object.values(TRIAL_HEROES).flat());
+/* En Fichas y Counters la prueba es más corta (30 dic 2026):
+   solo 2 héroes por rol, para no enseñar todos los counters. */
+const TRIAL_FICHA_HEROES={Tanque:["reinhardt","d-va"],DPS:["ashe","cassidy"],Support:["ana","kiriko"]};
+const TRIAL_FICHA_SET=new Set(Object.values(TRIAL_FICHA_HEROES).flat());
+function heroTrialFichaLocked(id){return heroesTrialActive()&&!!id&&!TRIAL_FICHA_SET.has(id)}
 let heroesTrial=false,heroesTrialSnapshot=null;
 function heroesAccess(){return isSubPriv()}
 function heroesTrialActive(){return heroesTrial&&!heroesAccess()}
@@ -876,7 +881,7 @@ function heroesLockHtml(opts={}){
   </div>
   ${inTrial?"":`<div class="heroes-try-wrap">
    <button type="button" class="btn heroes-try-btn" onclick="startHeroesTrial()">▶ Probar</button>
-   <span>Prueba gratuita limitada: 6 héroes por rol, sin cuenta.</span>
+   <span>Prueba gratuita limitada: 2 héroes por rol en Fichas y Counters, 6 en el resto, sin cuenta.</span>
   </div>`}
  </div>`;
 }
@@ -893,7 +898,7 @@ function heroesTrialTeam(team,fallback){
 }
 function sanitizeHeroesTrial(){
  if(!heroesTrialActive()||typeof heroUI==="undefined")return;
- if(heroTrialLocked(heroUI.sel))heroUI.sel="ana";
+ if(heroTrialFichaLocked(heroUI.sel))heroUI.sel="ana";
  if(heroTrialLocked(heroUI.perkHero))heroUI.perkHero="ana";
  heroUI.compA=heroesTrialTeam(heroUI.compA,
   ["reinhardt","cassidy","ashe","ana","mercy"]);
@@ -949,7 +954,7 @@ function heroesSyncTrialAccess(){
 function heroesTrialBannerHtml(){
  if(!heroesTrialActive())return "";
  return `<div class="heroes-trial-banner" role="status">
-  <div><b>🧪 Modo prueba</b><span>6 héroes por rol. Suscríbete a Maykzzzplay en Twitch para desbloquearlos todos.</span></div>
+  <div><b>🧪 Modo prueba</b><span>En Fichas y Counters, 2 héroes por rol; en el resto, 6 por rol. Suscríbete a Maykzzzplay en Twitch para desbloquearlos todos.</span></div>
   <div class="heroes-trial-actions">
    <a class="btn small-btn" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscribirme</a>
    <button type="button" class="btn ghost small-btn" onclick="exitHeroesTrial()">Salir de la prueba</button>
@@ -4782,14 +4787,14 @@ function heroPickerGrid(onclickPrefix){
    oninput="heroUI.q=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
   <div class="hx-seg">${["Todos","Tanque","DPS","Support"].map(r=>
    `<button class="${heroUI.role===r?"on":""}" onclick="heroUI.role='${r}';VIEWS.heroes()">${r==="DPS"?"DAÑO":r.toUpperCase()}</button>`).join("")}</div></div>
-  <div class="hx-grid">${list.map(h=>{const locked=heroTrialLocked(h.id);
+  <div class="hx-grid">${list.map(h=>{const locked=heroTrialFichaLocked(h.id);
    return `<button type="button" class="hx-tile ${heroUI.sel===h.id?"sel":""}${locked?" trial-locked":""}"
    onclick="${locked?`openTrialLockedHero('${h.id}')`:`${onclickPrefix}('${h.id}')`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
    <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}" loading="lazy">
    ${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}
    <span class="hx-tile-name">${esc(h.name)}</span></button>`}).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
 }
-function heroSelect(id){if(heroTrialLocked(id)){openTrialLockedHero(id);return}heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
+function heroSelect(id){if(heroTrialFichaLocked(id)){openTrialLockedHero(id);return}heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
 function hxFichaView(){
  const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
  const perks=HERO_DATA[h.id]?.p||[[],[]];
@@ -4839,6 +4844,46 @@ function heroCountersView(){
 function heroOptions(role,sel){return HEROES.filter(h=>(!role||h.role===role)&&heroAllowedInTrial(h.id))
  .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("")}
 const COMP_ROLES=["Tanque","DPS","DPS","Support","Support"];
+/* Selector visual de héroe para Equipos 5v5 y Recomendación
+   (30 dic 2026): como en Coach, se elige tocando la imagen del
+   personaje en una rejilla, no un desplegable de nombres. */
+function heroSlotHtml(teamKey,i,id){
+ const role=COMP_ROLES[i],h=heroById(id);
+ return `<button type="button" class="hx-slot hx-slot-btn" onclick="openHeroSlotPicker('${teamKey}',${i})"
+  aria-label="Cambiar ${role==="DPS"?"daño":role.toLowerCase()}: ${esc(h.name)}">
+  <img src="assets/heroes/${id}.png" alt="">
+  <span><span class="hx-slot-role">${role==="DPS"?"DAÑO":role.toUpperCase()}</span>
+  <span class="hx-slot-name">${esc(h.name)}</span></span>
+  <span class="hx-slot-change">Cambiar ▾</span></button>`;
+}
+function openHeroSlotPicker(teamKey,i){
+ const role=COMP_ROLES[i],team=heroUI[teamKey],cur=team[i];
+ const list=HEROES.filter(h=>h.role===role);
+ modal(`<div class="coach-modal coach-picker-modal">
+  <div class="coach-modal-head"><div><div class="hx-eyebrow">🦸 HÉROES</div>
+   <h3>${teamKey==="compA"?"Tu equipo":teamKey==="compB"?"Equipo rival":"Equipo rival"} · ${role==="DPS"?"Daño":role}</h3></div>
+   <button type="button" class="coach-modal-x" aria-label="Cerrar" onclick="closeModal()">×</button></div>
+  <div class="coach-picker-scroll"><div class="coach-hero-grid">${list.map(h=>{
+   const locked=heroTrialLocked(h.id);
+   const dup=!locked&&team.some((v,j)=>v===h.id&&j!==i);
+   const why=locked?"🔒 Solo subs":dup?"Ya está en el equipo":"";
+   return `<button type="button" class="coach-hero-tile ${h.id===cur?"on":""} ${dup?"disabled":""}${locked?" trial-locked":""}"
+    ${dup?'disabled aria-disabled="true"':""} title="${esc(h.name)}${why?" · "+why:""}"
+    aria-label="${esc(h.name)}${why?", "+why:""}"
+    onclick="${locked?`openTrialLockedHero('${h.id}')`:`pickHeroSlot('${teamKey}',${i},'${h.id}')`}">
+    <span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="" loading="lazy">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span>
+    <span>${esc(h.name)}</span>${why?`<small>${why}</small>`:""}</button>`}).join("")}</div></div>
+ </div>`,"coach-picker-wrap");
+}
+function pickHeroSlot(teamKey,i,id){
+ if(heroTrialLocked(id)){openTrialLockedHero(id);return}
+ heroUI[teamKey][i]=id;
+ if(teamKey==="compB")heroUI.recRival[i]=id;
+ if(teamKey==="recRival")heroUI.compB[i]=id;
+ if(!heroesTrialActive())schedulePersonalSync();
+ closeModal();VIEWS.heroes();
+}
+
 function heroCompScore(A,B){
  let score=0,known=0;const edges=[];
  for(const x of A)for(const y of B){
@@ -4854,10 +4899,7 @@ function heroComp(){
  const label=r.score>=3?"🟢 Ventaja clara de tu equipo":r.score>0?"🟢 Ventaja ligera de tu equipo":
   r.score<=-3?"🔴 Ventaja clara del rival":r.score<0?"🔴 Ventaja ligera del rival":
   "⚪ Neutro: ningún equipo lleva ventaja según los counters conocidos";
- const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
-   <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
-    <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}if(!heroesTrialActive())schedulePersonalSync();VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+ const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>heroSlotHtml(key,i,id)).join("")}</div>`;
  const edgeHero=(id,win)=>{const h=heroById(id);return `<span class="hx-edge-hero ${win?"win":"lose"}" title="${esc(h.name)}">
     <span class="hx-edge-pic"><img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">${win?"":hxCross}</span><span class="hx-edge-name">${esc(h.name)}</span></span>`};
  const edgeList=(edges,cls,empty)=>edges.length
@@ -5455,10 +5497,7 @@ function heroRec(){
  const used=new Set(rival);
  const opts=(role,sel)=>HEROES.filter(h=>h.role===role&&heroAllowedInTrial(h.id)&&(!used.has(h.id)||h.id===sel))
   .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("");
- const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>`
-   <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
-    <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;if(!heroesTrialActive())schedulePersonalSync();VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+ const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>heroSlotHtml("recRival",i,id)).join("")}</div>`;
  const pick=c=>{const h=heroById(c.id);
   const rev=c.beats.some(y=>heroEdgeReview(y,c.id));
   return `<div class="hx-rec-pick">

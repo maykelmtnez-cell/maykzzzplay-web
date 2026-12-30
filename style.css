@@ -1894,3 +1894,7 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
  .coach-slots{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
  .coach-format button{padding:6px 12px}
 }
+.hx-slot-btn{width:100%;text-align:left;color:#fff;cursor:pointer;font:inherit}
+.hx-slot-btn:hover{border-color:#ff8a3d}
+.hx-slot-name{display:block;font-size:17px;font-weight:800;margin-top:2px}
+.hx-slot-change{margin-left:auto;color:#7fd0ff;font-size:12px;font-weight:800;white-space:nowrap}

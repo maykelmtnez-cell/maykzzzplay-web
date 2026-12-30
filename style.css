@@ -1908,3 +1908,11 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 @media(prefers-reduced-motion:reduce){
  #nav button.nav-glow{animation:none;background:#b98cff;
   filter:drop-shadow(0 0 12px rgba(185,140,255,.95))}}
+.team-pager{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0}
+/* Borde de equipo según jugadores (30 dic 2026): 1-2 verde,
+   3-4 naranja, 5-6 rojo, 7/7 rojo con rayas diagonales negras. */
+details.card.team.team-green{border:3px solid #2ecc71}
+details.card.team.team-orange{border:3px solid #ff8a3d}
+details.card.team.team-red{border:3px solid #ff4655}
+details.card.team.team-full{border:3px solid #ff4655;
+ border-image:repeating-linear-gradient(45deg,#ff4655 0 14px,#111 14px 28px) 1}

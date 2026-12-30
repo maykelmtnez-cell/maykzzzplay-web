@@ -1563,26 +1563,43 @@ function teamMini(t){
 }
 
 /* ---------------- EQUIPOS ---------------- */
+let teamPage=1,teamShowAll=false;
 VIEWS.equipos=function(){
  $("#main").innerHTML=`<div class="spread"><h1>🛡️ Equipos</h1>
  <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>
  <div class="row" style="margin-bottom:14px">
-  <select id="f-server" style="max-width:240px" onchange="filterTeams()">
+  <select id="f-server" style="max-width:240px" onchange="filterTeams(true)">
    <option value="">Todos los servidores (${S.teams.length})</option>
    ${SERVERS.map(s=>`<option value="${s}">${s} (${S.teams.filter(t=>t.server===s).length})</option>`).join("")}</select>
-  <select id="f-role" style="max-width:220px" onchange="filterTeams()">
+  <select id="f-role" style="max-width:220px" onchange="filterTeams(true)">
    <option value="">Cualquier hueco</option><option>Tanque</option><option>DPS</option><option>Support</option><option>Suplente</option></select>
-  <input id="f-q" style="max-width:260px" placeholder="Buscar equipo…" oninput="filterTeams()">
+  <input id="f-q" style="max-width:260px" placeholder="Buscar equipo…" oninput="filterTeams(true)">
+  <button type="button" class="btn ghost" id="f-all" onclick="teamShowAll=!teamShowAll;teamPage=1;filterTeams()">${teamShowAll?"Ver por páginas":"Mostrar todos"}</button>
  </div><div id="teamlist"></div>`;
  filterTeams();
 };
-function filterTeams(){
+function filterTeams(reset){
+ if(reset)teamPage=1;
  const sv=$("#f-server").value,role=$("#f-role").value,q=$("#f-q").value.toLowerCase();
  const list=S.teams.filter(t=>(!sv||t.server===sv)&&t.name.toLowerCase().includes(q)
    &&(!role||missingRoles(t).some(([r])=>r===role)));
- $("#teamlist").innerHTML=list.length?list.map(teamCard).join("")
-  :`<div class="card"><p class="mut">No hay equipos así todavía. Crea el primero y sé capitán.</p>
+ const allBtn=$("#f-all");if(allBtn)allBtn.textContent=teamShowAll?"Ver por páginas":"Mostrar todos";
+ if(!list.length){
+  $("#teamlist").innerHTML=`<div class="card"><p class="mut">No hay equipos así todavía. Crea el primero y sé capitán.</p>
     <button class="btn" onclick="editTeam()">+ Crear equipo</button></div>`;
+  return;
+ }
+ /* Paginación de equipos (30 dic 2026): 7 por página, con botón
+    «Mostrar todos» junto a los filtros para verlos de golpe. */
+ const PER=7,pages=Math.max(1,Math.ceil(list.length/PER));
+ if(teamPage>pages)teamPage=pages;
+ const shown=teamShowAll?list:list.slice((teamPage-1)*PER,teamPage*PER);
+ const pager=(!teamShowAll&&pages>1)?`<div class="team-pager">
+   <button type="button" class="btn ghost small-btn" ${teamPage===1?"disabled":""} onclick="teamPage--;filterTeams()">‹ Anterior</button>
+   ${Array.from({length:pages},(_,i)=>`<button type="button" class="btn ${i+1===teamPage?"":"ghost"} small-btn" onclick="teamPage=${i+1};filterTeams()">${i+1}</button>`).join("")}
+   <button type="button" class="btn ghost small-btn" ${teamPage===pages?"disabled":""} onclick="teamPage++;filterTeams()">Siguiente ›</button>
+   <span class="small mut">Página ${teamPage} de ${pages} · ${list.length} equipos</span></div>`:"";
+ $("#teamlist").innerHTML=shown.map(teamCard).join("")+pager;
 }
 function teamCard(t){
  const mine=S.profile&&t.members.some(m=>m&&m.name===S.profile.name);
@@ -1597,7 +1614,9 @@ function teamCard(t){
  const slots=[0,1,2,3,4].map(slotHtml).join("")+
   `<div class="subsrow">${slotHtml(5)}${slotHtml(6)}</div>`;
  const teamSubOk=(t.subUntil||0)>Date.now()&&!!normFirma(t.firma);
- return `<details class="card team ${teamSubOk?"has-firma":""}" style="margin-bottom:12px;${teamSubOk?firmaStyle(t.firma):""}">
+ const n=teamCount(t);
+ const fillCls=n>=7?"team-full":n>=5?"team-red":n>=3?"team-orange":"team-green";
+ return `<details class="card team ${fillCls} ${teamSubOk?"has-firma":""}" style="margin-bottom:12px;${teamSubOk?firmaStyle(t.firma):""}">
   <summary><div class="teammini">${emblemHtml(t,38)}
    <div style="flex:1;min-width:0">
     <div class="team-name" ${teamSubOk&&t.nameColor?`style="color:${esc(t.nameColor)}"`:""}>[${esc(t.tag||"—")}] ${esc(t.name)}

@@ -2985,19 +2985,27 @@ async function openLbRegistry(){
  const totalList=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
  modal(`<h2>📒 Registro de la clasificación</h2>
   <p class="mut">Cada semana, los 10 primeros de la clasificación ganan puntos de registro: 10 el primero, 9 el segundo, 8 el tercero… hasta 1 el décimo. Se van sumando semana a semana.</p>
-  ${totalList.length?`<h3>Puntuación acumulada</h3>
-   <div class="duo-seen-list">${totalList.map(([name,pts],i)=>`<div class="duo-seen-row">
+  <button type="button" class="btn ghost lb-fold" onclick="toggleLbFold(this)">▾ Puntuación acumulada</button>
+  <div class="lb-fold-body">
+  ${totalList.length?`<div>${totalList.slice(0,10).map(([name,pts],i)=>`<div class="duo-seen-row">
     <span class="lb-pos p${i+1}">${i+1}</span>
     <div style="flex:1;min-width:0"><b>${esc(name)}</b></div>
     <b>${pts} pts</b></div>`).join("")}</div>`:'<p class="mut">Todavía no hay ninguna semana cerrada.</p>'}
-  ${weeks.map(w=>`<h3>Semana ${w.n}</h3>
-   <div class="duo-seen-list">${(w.top||[]).map((t,i)=>`<div class="duo-seen-row">
+  </div>
+  ${weeks.map(w=>`<button type="button" class="btn ghost lb-fold" onclick="toggleLbFold(this)">▸ Semana ${w.n}</button>
+   <div class="lb-fold-body" hidden>
+   <div>${(w.top||[]).map((t,i)=>`<div class="duo-seen-row">
     <span class="lb-pos p${i+1}">${i+1}</span>
     <div style="flex:1;min-width:0"><b>${esc(t.name)}</b>
      <div class="small mut">${t.points} pts en la clasificación</div></div>
-    <b>+${t.award}</b></div>`).join("")}</div>`).join("")}
+    <b>+${t.award}</b></div>`).join("")}</div></div>`).join("")}
   <p class="small mut" style="margin-top:12px">Esta puntuación servirá para realizar sorteos futuros.</p>
   <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+}
+function toggleLbFold(btn){
+ const body=btn.nextElementSibling;if(!body)return;
+ body.hidden=!body.hidden;
+ btn.textContent=(body.hidden?"▸ ":"▾ ")+btn.textContent.slice(2);
 }
 async function resetLbWeek(){
  if(!confirm("¿Reiniciar la clasificación? Los 10 primeros quedan guardados en el registro con 10, 9, 8… 1 puntos, y todo el mundo vuelve a 0."))return;

@@ -1,3 +1,13 @@
+> 30 dic 2026 (caché v=20261230v): maqueta de Coach en dos
+> tarjetas mitad/mitad (Mapa y rango | Tu rol y baneos) y
+> Equipos a todo el ancho con aliado a la izquierda y rival a
+> la derecha; mapa en franja baja, destacan más pequeños y
+> rangos con aire. Recomendación premium con degradado y
+> resplandor naranja, personajes de cuerpo entero sin fondo
+> (assets/renders) encuadrados a medio cuerpo, y clic en un
+> personaje abre su ficha (counters con rating y perks con
+> voto) en ventana modal sin salir de Coach.
+>
 # MaykzzzPlay · maykzzzplay.com
 
 > 30 dic 2026 (caché v=20261230t): Coach integrado en la página.

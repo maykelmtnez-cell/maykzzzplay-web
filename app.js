@@ -5383,13 +5383,15 @@ async function loadPerkVotes(){
   if(d?.ok)perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};
  }catch(e){}
  if(tab==="heroes"&&heroUI.mode==="perks")VIEWS.heroes();
+ if(tab==="heroes"&&heroUI.mode==="coach"&&coachFichaId)coachOpenFicha(coachFichaId);
 }
 async function votePerk(hero,level,choice){
  if(!needConnected("votar las perks"))return;
  try{const r=await fetch("/api/perks/vote",{method:"POST",credentials:"same-origin",
    headers:{"content-type":"application/json"},body:JSON.stringify({hero,level,choice})});
   const d=await r.json().catch(()=>null);
-  if(d?.ok){perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};VIEWS.heroes()}
+  if(d?.ok){perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};VIEWS.heroes();
+   if(tab==="heroes"&&heroUI.mode==="coach"&&coachFichaId)coachOpenFicha(coachFichaId)}
   else if(d?.error==="sin_sesion")needConnected("votar las perks");
   else if(d?.error==="no_sub")openHeroesLock();
   else notify("⭐ Perks","No se ha podido guardar el voto.");
@@ -5621,6 +5623,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{
  if(e.key!=="Escape"||tab!=="heroes"||heroUI.mode!=="coach")return;
  const c=coachState();
+ if(coachFichaId){coachCloseFicha();return}
  if(c.pickTarget||c.ocrOpen){c.pickTarget=null;c.ocrOpen=false;closeModal();return}
  if(c.mapOpen){c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
 });
@@ -5717,11 +5720,62 @@ function coachQuality(stars){
  if(stars>=3)return["Opción situacional","warn"];
  return["Solo si lo dominas","warn"];
 }
+
+/* Ficha en ventana dentro de Coach: clic en un personaje recomendado
+   abre counters/perks en modal sin cambiar de pestaña; fuera, × o
+   Escape cierra y la selección de Coach queda intacta. */
+let coachFichaId="";
+function coachFichaMini(id,kind,rating){
+ const h=heroById(id);if(!h)return"";
+ return `<button type="button" class="coach-ficha-mini ${kind}" onclick="coachOpenFicha('${id}')"
+  title="Ver ficha de ${esc(h.name)}"><img src="assets/heroes/${id}.png" alt="" loading="lazy">
+  <span><b>${esc(h.name)}</b><small>${esc(h.role)}${rating?` · +${String(rating).replace(".",",")}`:""}</small></span>
+  <em>${kind==="bad"?"TE GANA":"COUNTER"}</em></button>`;
+}
+function coachOpenFicha(id){
+ const h=heroById(id);if(!h)return;
+ coachFichaId=id;
+ if(!perkVotes.loaded)loadPerkVotes();
+ const bad=heroCounters(id),good=heroStrong(id),perks=HERO_DATA[id]?.p||[[],[]];
+ const pair=(level,idx,title)=>{
+  const c=perkVotes.counts[id+"|"+level]||[0,0],total=c[0]+c[1],mine=perkVotes.mine[id+"|"+level];
+  return `<div class="hx-perk-pair"><div class="hx-level ${level}">${title}</div>
+   ${perks[idx].map((p,i)=>{const pct=total?Math.round(c[i]/total*100):0;const [pn,pd]=perkEs(id,idx,i);
+    return `<button type="button" class="hx-perk ${mine===i?"mine":""} ${total&&perkWinner(id,level)===i?"winner":""}"
+     onclick="votePerk('${id}','${level}',${i})">
+     <span class="hx-perk-top"><b>${esc(pn)}</b><span>${total?pct+"%":"–"}</span></span>
+     ${pd?`<span class="hx-perk-desc">${esc(pd)}</span>`:""}
+     <span class="hx-bar"><span style="width:${pct}%"></span></span>
+     <span class="small mut">⭐ Comunidad MaykzzzPlay: ${c[i]} voto${c[i]===1?"":"s"}${mine===i?" · tu voto ✓":" · pulsa para votar"}</span>
+     <span class="hx-kitsune-line">🦊 OW Kitsune: ${kitsunePct(id,idx,i)===null?"sin datos suficientes":kitsunePct(id,idx,i)+"%"}</span>
+    </button>`}).join("")}</div>`};
+ modal(`<div class="coach-modal coach-ficha">
+  <div class="coach-modal-head"><div><div class="hx-eyebrow">🎧 COACH · FICHA</div>
+   <h3>${esc(h.name)}</h3></div>
+   <button type="button" class="coach-modal-x" aria-label="Cerrar ficha" onclick="coachCloseFicha()">×</button></div>
+  <div class="coach-ficha-head">
+   <div class="coach-ficha-art"><img src="assets/renders/${id}.png" alt="${esc(h.name)}"
+    onerror="this.onerror=null;this.src='assets/heroes/${id}.png'"></div>
+   <div class="coach-ficha-info">
+    <div class="hx-eyebrow">${esc(h.role).toUpperCase()}${h.ulti?" · ULTI: "+esc(h.ulti).toUpperCase():""}</div>
+    <h3 class="coach-ficha-name">${esc(h.name)}</h3>
+    <h4 class="hx-h bad">🔴 Le hacen counter (${bad.length})</h4>
+    <div class="coach-ficha-minis">${bad.map(x=>coachFichaMini(x,"bad",HERO_COUNTER_RATINGS[id]?.[x])).join("")||'<p class="mut">Sin counters en la lista.</p>'}</div>
+    <h4 class="hx-h good">🟢 Fuerte contra (${good.length})</h4>
+    <div class="coach-ficha-minis">${good.map(x=>coachFichaMini(x,"good",HERO_COUNTER_RATINGS[x]?.[id])).join("")||'<p class="mut">No consta como counter de nadie en la lista.</p>'}</div>
+    <p class="small mut">El número es el rating de Counterwatch: 0 empate, de 8 en adelante counter duro. Toca un héroe para ver su ficha aquí mismo.</p>
+   </div></div>
+  <h4 class="coach-label">⭐ Perks</h4>
+  <div class="hx-perk-cols">${pair("minor",0,"NIVEL 1 · MENOR")}${pair("major",1,"NIVEL 2 · MAYOR")}</div>
+  <p class="small mut">${KITSUNE_NOTE}</p>
+ </div>`,"coach-mbox coach-ficha-mbox");
+}
+function coachCloseFicha(){coachFichaId="";closeModal()}
 function coachPickCard(s,extra){
  const h=heroById(s.id),[q,qc]=coachQuality(s.stars);
  return `<article class="coach-pick ${extra||""}">
   <button type="button" class="coach-ban-btn" aria-label="Descartar a ${esc(h.name)}: pasa a baneos y recalcula" title="Descartar: pasa a baneos y recalcula" onclick="coachBan('${s.id}')">⊘</button>
-  <button type="button" class="coach-pick-img" onclick="heroUI.sel='${s.id}';heroUI.mode='fichas';VIEWS.heroes()" title="Ver ficha de ${esc(h.name)}"><img src="assets/heroes/${s.id}.png" alt="${esc(h.name)}" loading="lazy"></button>
+  <button type="button" class="coach-pick-img" onclick="coachOpenFicha('${s.id}')" title="Ver ficha de ${esc(h.name)} sin salir de Coach"><span class="coach-pick-art"><img src="assets/renders/${s.id}.png" alt="${esc(h.name)}" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'"></span></button>
   <div class="coach-pick-body">
    <h4 class="coach-pick-name">${esc(h.name)}</h4>
    ${coachStars(s.stars)}
@@ -5732,8 +5786,8 @@ function coachPickCard(s,extra){
 function coachAltPill(s){
  const h=heroById(s.id);
  return `<div class="coach-alt-pill">
-  <button type="button" class="coach-alt-main" onclick="heroUI.sel='${s.id}';heroUI.mode='fichas';VIEWS.heroes()" title="Ver ficha de ${esc(h.name)}">
-   <img src="assets/heroes/${s.id}.png" alt="" loading="lazy">
+  <button type="button" class="coach-alt-main" onclick="coachOpenFicha('${s.id}')" title="Ver ficha de ${esc(h.name)} sin salir de Coach">
+   <img src="assets/renders/${s.id}.png" alt="" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'">
    <span><b>${esc(h.name)}</b>${coachStars(s.stars)}</span></button>
   <button type="button" class="coach-ban-btn" aria-label="Descartar a ${esc(h.name)}: pasa a baneos y recalcula" title="Descartar: pasa a baneos y recalcula" onclick="coachBan('${s.id}')">⊘</button>
  </div>`;
@@ -6192,13 +6246,19 @@ function heroCoach(){
       onclick="coachOpenPicker('ban','',-1,'')"><span>⊘ Añadir baneo…</span></button>`
      :`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}
    </section>
-   <section class="coach-step">
+   <section class="coach-step coach-step--teams">
     <div class="coach-step-head"><span class="coach-step-num">3</span><div>
      <h3>Equipos</h3><p>Cuantos más héroes pongas, más afino.</p></div></div>
-    <h4 class="coach-label">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h4>
-    ${coachSlotHtml("ally",soloAllyRoles,c.ally)}
-    <h4 class="coach-label">Equipo rival</h4>
-    ${coachSlotHtml("enemy",roles,c.enemy)}
+    <div class="coach-teams-grid">
+     <div class="coach-team-col coach-team-ally">
+      <h4 class="coach-label">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h4>
+      ${coachSlotHtml("ally",soloAllyRoles,c.ally)}
+     </div>
+     <div class="coach-team-col coach-team-enemy">
+      <h4 class="coach-label">Equipo rival</h4>
+      ${coachSlotHtml("enemy",roles,c.enemy)}
+     </div>
+    </div>
     <button type="button" class="coach-ocr-line" onclick="coachOpenOcr()">
      📸 Manda tu captura y rellenamos los equipos <span>(beta)</span></button>
     ${c.ocrMsg&&!c.ocrOpen?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}

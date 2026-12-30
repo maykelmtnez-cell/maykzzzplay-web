@@ -1499,9 +1499,13 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .coach-intro h2 span{color:var(--coach-org2)}
 .coach-intro p{margin:0;color:var(--dim);max-width:620px;line-height:1.45}
 .coach-intro-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.coach-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
-.coach-step{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px;min-width:0}
-.coach-step-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.coach-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.coach-step--teams{grid-column:1/-1}
+.coach-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.coach-team-col{min-width:0}
+.coach-team-col .coach-label{margin-top:2px}
+.coach-step{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px;min-width:0}
+.coach-step-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
 .coach-step-num{flex:none;width:38px;height:38px;display:grid;place-items:center;color:#1a1206;
  background:linear-gradient(135deg,var(--coach-amber),var(--coach-org2));
  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
@@ -1509,7 +1513,7 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .coach-step-head h3{margin:0;font-size:25px;line-height:1}
 .coach-step-head p{margin:2px 0 0;color:var(--dim);font-size:13.5px}
 .coach-label{font:800 17px "Barlow Condensed",sans-serif;letter-spacing:.8px;text-transform:uppercase;
- color:var(--dim);margin:18px 0 9px}
+ color:var(--dim);margin:13px 0 8px}
 .coach-note{color:var(--dim);font-size:13.5px;line-height:1.5;margin:10px 0}
 .coach-seg{display:inline-flex;background:var(--surface2);border:1px solid var(--border);
  border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap;max-width:100%}
@@ -1526,12 +1530,12 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 /* Selector de mapas con foto */
 .coach-map-picker{position:relative}
 .coach-map-btn{width:100%;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;
- background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px 8px 8px}
+ background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 12px 5px 5px}
 .coach-map-btn:hover{border-color:var(--coach-org2)}
-.coach-map-btn.empty{padding:14px}
+.coach-map-btn.empty{padding:9px 14px}
 .coach-map-thumb{position:relative;display:block;overflow:hidden;border-radius:4px;flex:none;
  background:linear-gradient(135deg,#2b5ea8,#0c1e3c)}
-.coach-map-thumb--btn{width:104px;height:58px}
+.coach-map-thumb--btn{width:88px;height:38px}
 .coach-map-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .coach-map-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:6px;text-align:center;
  color:#dceaff;font:800 14px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px}
@@ -1554,9 +1558,9 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .coach-map-card .coach-map-thumb{width:100%;height:64px;border-radius:0}
 .coach-map-card .coach-map-meta{padding:7px 9px 8px}
 .coach-map-card .coach-map-meta b{font-size:16px}
-.coach-strong{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.coach-strong{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .coach-strong-hero{position:relative;border:0;background:none;padding:0;cursor:pointer;line-height:0}
-.coach-strong-hero img{width:34px;height:34px;object-fit:cover;border-radius:50%;
+.coach-strong-hero img{width:26px;height:26px;object-fit:cover;border-radius:50%;
  border:2px solid rgba(255,122,26,.65);background:var(--surface2);display:block}
 .coach-strong-tip{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%) translateY(3px);
  background:var(--surface);color:var(--text);border:1px solid var(--coach-org2);border-radius:6px;
@@ -1564,11 +1568,11 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
  opacity:0;pointer-events:none;transition:.15s;box-shadow:0 10px 24px rgba(0,0,0,.3)}
 .coach-strong-hero:hover .coach-strong-tip,.coach-strong-hero:focus-visible .coach-strong-tip,
 .coach-strong-hero.on .coach-strong-tip{opacity:1;transform:translateX(-50%) translateY(0)}
-.coach-ranks{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
-.coach-rank{border:0;background:none;color:var(--dim);cursor:pointer;padding:6px 1px 8px;
+.coach-ranks{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.coach-rank{border:0;background:none;color:var(--dim);cursor:pointer;padding:5px 2px 7px;
  display:grid;justify-items:center;gap:5px;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;transition:.15s}
 .coach-rank img{width:36px;height:36px;object-fit:contain;filter:grayscale(.55) brightness(.9);transition:.15s}
-.coach-rank span{font:700 11px "Barlow Condensed",sans-serif;letter-spacing:.3px;text-transform:uppercase;
+.coach-rank span{font:700 12px "Barlow Condensed",sans-serif;letter-spacing:.3px;text-transform:uppercase;
  line-height:1.05;text-align:center}
 .coach-rank:hover{color:var(--text)}
 .coach-rank:hover img{filter:none}
@@ -1703,16 +1707,23 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-incomplete span{color:var(--dim);font-size:14.5px;line-height:1.45}
 .coach-top-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .coach-top-grid--one{grid-template-columns:minmax(0,300px)}
-.coach-pick{position:relative;background:var(--surface2);border:1px solid var(--border);
- border-radius:6px;padding:16px;overflow:hidden;transition:.15s}
-.coach-pick:hover{transform:translateY(-3px);border-color:var(--coach-org2)}
+.coach-pick{position:relative;overflow:hidden;transition:.18s;padding:0 16px 16px;
+ background:linear-gradient(165deg,color-mix(in srgb,var(--coach-org) 10%,var(--surface2)),var(--surface2) 46%,color-mix(in srgb,#3fa9f5 7%,var(--surface2)));
+ border:1px solid color-mix(in srgb,var(--coach-org) 38%,var(--border));border-radius:14px;
+ box-shadow:0 10px 28px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.07)}
+.coach-pick::before{content:"";position:absolute;inset:0 0 auto;height:3px;
+ background:linear-gradient(90deg,transparent,var(--coach-org2),var(--coach-amber),transparent);opacity:.85}
+.coach-pick:hover{transform:translateY(-3px);border-color:var(--coach-org2);
+ box-shadow:0 16px 36px rgba(0,0,0,.22),0 0 0 1px rgba(255,122,26,.35)}
 .coach-pick.coach-top{border-color:var(--coach-org2);
- box-shadow:0 0 0 1px rgba(255,122,26,.55),0 14px 32px rgba(255,122,26,.16)}
+ box-shadow:0 0 0 1px rgba(255,122,26,.55),0 16px 38px rgba(255,122,26,.20)}
 .coach-pick.coach-fixed{border-color:var(--coach-amber)}
-.coach-pick-img{display:block;width:100%;border:0;border-radius:6px;
- background:radial-gradient(circle at 50% 32%,rgba(63,169,245,.35),#0c1e3c 72%);padding:8px;cursor:pointer}
-.coach-pick-img img{width:100%;height:185px;object-fit:contain;display:block;
- filter:drop-shadow(0 14px 20px rgba(0,0,0,.45))}
+/* Cuerpo entero sin fondo, encuadrado a medio cuerpo */
+.coach-pick-img{display:block;width:calc(100% + 32px);margin:0 -16px;border:0;padding:0;cursor:pointer;
+ background:radial-gradient(ellipse 72% 88% at 50% 108%,rgba(255,122,26,.20),transparent 68%)}
+.coach-pick-art{position:relative;display:block;height:196px;overflow:hidden}
+.coach-pick-art img{position:absolute;left:50%;top:2px;height:372px;width:auto;max-width:none;
+ transform:translateX(-50%);display:block;filter:drop-shadow(0 16px 22px rgba(0,0,0,.38))}
 .coach-pick-name{margin:12px 0 2px;font:800 31px/1 "Barlow Condensed",sans-serif;
  letter-spacing:.6px;text-transform:uppercase;color:var(--text);overflow-wrap:anywhere}
 .coach-stars{display:block;color:var(--coach-org2);letter-spacing:4px;font-size:19px;line-height:1.25}
@@ -1739,7 +1750,8 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
  border:1px solid var(--border);border-radius:999px;padding:6px 8px 6px 6px}
 .coach-alt-main{display:flex;align-items:center;gap:12px;border:0;background:none;color:var(--text);
  cursor:pointer;padding:0;text-align:left}
-.coach-alt-main img{width:52px;height:52px;object-fit:cover;border-radius:50%;background:#0c1e3c}
+.coach-alt-main img{width:52px;height:52px;object-fit:cover;object-position:50% 8%;border-radius:50%;
+ background:radial-gradient(circle at 50% 90%,rgba(255,122,26,.28),var(--surface))}
 .coach-alt-main b{display:block;font:800 19px/1.05 "Barlow Condensed",sans-serif;
  letter-spacing:.6px;text-transform:uppercase}
 .coach-alt-pill .coach-stars{font-size:13px;letter-spacing:2.5px}
@@ -1752,7 +1764,8 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-comp-row{margin-bottom:16px}
 .coach-player{display:block;font:800 15px "Barlow Condensed",sans-serif;letter-spacing:1px;
  text-transform:uppercase;color:var(--coach-org2);margin-bottom:7px}
-.coach-comp-row .coach-pick-img img{height:140px}
+.coach-comp-row .coach-pick-art{height:168px}
+.coach-comp-row .coach-pick-art img{height:322px}
 .coach-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 .coach-cta{display:inline-flex;align-items:center;justify-content:center;border:0;
  background:linear-gradient(90deg,var(--coach-org2),var(--coach-amber));color:#1a1206;
@@ -1766,9 +1779,34 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 .coach-summary .hx-h{color:var(--coach-org2);margin-top:0}
 .coach-list{margin:6px 0 12px;padding-left:20px}
 .coach-list li{margin-bottom:5px;line-height:1.45}
+
+.mbox.coach-ficha-mbox{max-width:820px;width:min(94vw,820px);max-height:92vh;overflow:auto}
+.coach-ficha-head{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
+.coach-ficha-art{position:relative;height:300px;overflow:hidden;border-radius:12px;
+ background:radial-gradient(ellipse 78% 90% at 50% 108%,rgba(255,122,26,.22),transparent 70%)}
+.coach-ficha-art img{position:absolute;left:50%;top:0;height:520px;width:auto;max-width:none;
+ transform:translateX(-50%);display:block;filter:drop-shadow(0 16px 22px rgba(0,0,0,.38))}
+.coach-ficha-name{margin:2px 0 8px;font:800 38px/1 "Barlow Condensed",sans-serif;
+ letter-spacing:.6px;text-transform:uppercase}
+.coach-ficha-minis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.coach-ficha-mini{display:flex;align-items:center;gap:9px;cursor:pointer;text-align:left;
+ background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;
+ padding:4px 12px 4px 4px;transition:.15s}
+.coach-ficha-mini:hover{border-color:var(--coach-org2);transform:translateY(-1px)}
+.coach-ficha-mini img{width:38px;height:38px;object-fit:cover;border-radius:50%;background:#0c1e3c}
+.coach-ficha-mini span{display:grid;line-height:1.15}
+.coach-ficha-mini b{font:800 16px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase}
+.coach-ficha-mini small{color:var(--dim);font-weight:700;font-size:11.5px}
+.coach-ficha-mini em{font:800 10px Barlow,sans-serif;font-style:normal;letter-spacing:.8px}
+.coach-ficha-mini.bad em{color:#ff7a8a}.coach-ficha-mini.good em{color:#2fd6a3}
+@media(max-width:640px){
+ .coach-ficha-head{grid-template-columns:minmax(0,1fr)}
+ .coach-ficha-art{height:210px}.coach-ficha-art img{height:400px}
+}
 .coach-sources{color:var(--dim);font-size:12.5px;line-height:1.55;margin:14px 0 0}
 @media(max-width:1020px){
  .coach-steps{grid-template-columns:minmax(0,1fr)}
+ .coach-teams-grid{grid-template-columns:minmax(0,1fr)}
  .coach-top-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 }
 @media(max-width:640px){
@@ -1785,7 +1823,8 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
 }
 @media(max-width:430px){
  .coach-top-grid{grid-template-columns:minmax(0,1fr)}
- .coach-pick-img img{height:170px}
+ .coach-pick-art{height:180px}
+ .coach-pick-art img{height:344px}
  .coach-slots{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
  .coach-format button{padding:6px 12px}
 }

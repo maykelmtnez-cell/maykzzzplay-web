@@ -1140,9 +1140,9 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-edge.good .hx-edge-arrow{color:#2fd6a3;filter:drop-shadow(0 0 5px rgba(47,214,163,.65))}
 .hx-edge.bad .hx-edge-arrow{color:#ff5a6e;filter:drop-shadow(0 0 5px rgba(255,90,110,.7))}
 .hx-rec-crosses{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px}
-.hx-mini-hero{display:inline-flex;align-items:center;gap:5px;background:#081831;border:1px solid #2b5ea8;
- padding:2px 8px 2px 2px;border-radius:999px;font-weight:700;font-size:12px}
-.hx-mini-hero img{width:30px;height:30px;object-fit:cover;border-radius:50%;display:block}
+.hx-mini-hero{display:inline-flex;align-items:center;gap:4px;background:#081831;border:1px solid #2b5ea8;
+ padding:1px 7px 1px 1px;border-radius:999px;font-weight:700;font-size:11px;line-height:1.2}
+.hx-mini-hero img{width:20px;height:20px;object-fit:cover;border-radius:50%;display:block}
 .hx-mini-hero.good{border-color:#1f7a4d}.hx-mini-hero.bad{border-color:#8e2f3c}
 .hx-perk-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:7px;margin-bottom:14px}
 .hx-perk-strip button{aspect-ratio:1;padding:0;border:1px solid #2b5ea8;background:#0c1e3c;cursor:pointer;overflow:hidden}

@@ -1331,6 +1331,7 @@ function requestJoin(id,slot){
   <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
 }
 function sendJoinRequest(id,slot){
+ if(myTeam()){alert("Ya estás en un equipo. Sal primero si quieres cambiar.");return}
  const t=S.teams.find(x=>x.id===id);
  t.requests=t.requests||[];
  t.requests.push({id:uid(),name:S.profile.name,rank:S.profile.rank,slot,
@@ -1480,6 +1481,12 @@ function answerRequest(teamId,reqId,accept){
  if(!r)return;
  if(accept){
   if(t.members[r.slot]){alert("Ese hueco ya está ocupado.");return}
+  /* Una persona, un equipo (30 dic 2026): pedir hueco se comprueba al
+     solicitar, pero alguien sin equipo puede pedir en varios y dos
+     capitanes aceptarle. Al aceptar hay que volver a comprobarlo. */
+  const ya=S.teams.find(x=>x.members.some(m=>m&&m.name===r.name));
+  if(ya){r.status="rechazada";save();VIEWS.miequipo();
+   alert("«"+r.name+"» ya está en «"+ya.name+"», así que no puede entrar también en tu equipo. Su solicitud queda rechazada.");return}
   t.members[r.slot]={name:r.name,rank:r.rank};r.status="aceptada";
   notify("Solicitud aceptada","«"+r.name+"» ya ocupa su hueco en "+t.name+".");
  }else{r.status="rechazada";notify("Solicitud rechazada","Has rechazado la solicitud de «"+r.name+"».")}

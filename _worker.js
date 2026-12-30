@@ -1797,6 +1797,19 @@ async function putShared(env,request){
   }
   for(const k of newMap.keys())if(!oldMap.has(k))return deny("solo_admin");
  }
+ // Una persona, un equipo (30 dic 2026): se rechaza cualquier guardado
+ // que ponga a alguien en más equipos de los que ya ocupaba. Los
+ // duplicados antiguos no bloquean guardar ni limpiarlos, pero no
+ // pueden crecer ni aparecer nuevos, acepte quien acepte.
+ if(name==="teams"){
+  const countByName=list=>{const m=new Map();
+   for(const t of list)for(const mem of t?.members||[])
+    if(mem?.name){const k=normName(mem.name);m.set(k,(m.get(k)||0)+1)}
+   return m};
+  const before=countByName(oldList),after=countByName(body.data);
+  for(const[k,n]of after)if(n>1&&n>(before.get(k)||0))
+   return deny("ya_en_un_equipo");
+ }
  // Vaciar de golpe una colección con cosas: solo si todo lo borrado
  // lo podía borrar quien lo pide (ya comprobado arriba); si no, fuera.
  if(oldList.length&&!body.data.length&&!isAdm&&name!=="teams")

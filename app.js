@@ -826,7 +826,7 @@ function normFirma(f){return FIRMA_OLD[f]||(FIRMAS.includes(f)?f:"")}
 const SUB_COLORS=["#ff7a1a","#ffd23f","#2fd6a3","#3fa9f5","#b98cff","#ff5c8a","#ff4655","#ffffff"];
 function subState(){return AUTH.sub||AUTH.user?.sub||{active:false,months:0,privileges:isAdmin()}}
 function isSubPriv(){return isAdmin()||subState().privileges===true}
-const PRIME_LINE="¿Tienes Twitch Prime? Suscríbete gratis cada mes con tu Prime.";
+const PRIME_LINE="¿Tienes Amazon Prime? Suscríbete gratis cada mes con tu Prime.";
 /* Héroes para subs de Twitch, con prueba limitada (30 dic 2026):
    entra completo quien tenga ventajas de sub verificadas
    (incluida la semana de gracia) y Maykzzz como administrador.
@@ -3902,6 +3902,58 @@ function duoSwipeCard(m,behind){
   <p class="duo-overlap">♥ ${overlap?"Coincidís en "+overlap+" franja(s) de horario":"Sin horario en común marcado"}</p>
  </article>`;
 }
+
+/* Listas de tarjetas de Buscar dúo (30 dic 2026): a la izquierda
+   la gente que has pasado (no), a la derecha a la que has dado
+   match. Desde la lista de pasados puedes dar corazón si te
+   equivocaste, o reiniciar las tarjetas pasadas para que vuelvan
+   a salir en el mazo. */
+function duoSeenList(kind){
+ const seen=S.duo.seen||{};
+ return (membersData||[]).filter(m=>m.key&&seen[m.key]===kind)
+  .sort((a,b)=>duoCompat(b)-duoCompat(a));
+}
+function duoSeenBarHtml(){
+ const seen=S.duo.seen||{};
+ const passes=Object.values(seen).filter(v=>v==="pass").length;
+ const likes=Object.values(seen).filter(v=>v==="like").length;
+ return `<div class="duo-seen-bar">
+  <button type="button" class="btn ghost small-btn" onclick="openDuoSeenList('pass')">✕ Pasados (${passes})</button>
+  <button type="button" class="btn ghost small-btn" onclick="openDuoSeenList('like')">♥ Matches dados (${likes})</button>
+ </div>`;
+}
+async function openDuoSeenList(kind){
+ try{await fetchMembers()}catch(e){}
+ const list=duoSeenList(kind);
+ const row=m=>`<div class="duo-seen-row">
+   ${duoHeroImg((m.heroes||[])[0],"duo-seen-av",m)}
+   <div style="flex:1;min-width:0"><b>${esc((m.battletag||m.name).split("#")[0])}</b>
+    <span class="duo-seen-pct">${duoCompat(m)}%</span>
+    <div class="small mut">${esc(duoRoleEs(m.role||""))} · ${esc(m.server||"")}${m.platform?" · "+esc(m.platform):""} · ${rankImg(m.rank)} ${esc(m.rank||"Sin rango")}</div></div>
+   ${kind==="pass"?`<button type="button" class="duo-round yes duo-seen-heart" aria-label="Dar match a ${esc(m.name)}" title="Me equivoqué: dar match" onclick="duoSeenLike('${m.key}')">♥</button>`:""}
+  </div>`;
+ modal(`<h2>${kind==="pass"?"✕ Gente que has pasado":"♥ Gente a la que has dado match"}</h2>
+  <p class="mut">${kind==="pass"
+   ?"Estas tarjetas no te volverán a salir. Si te equivocaste con alguien, dale al corazón y le llegará tu match."
+   :"A estas personas les has dado match. Si te aceptan, saldrán con borde verde en la pestaña Matches."}</p>
+  <div class="duo-seen-list">${list.length?list.map(row).join(""):'<p class="mut">Todavía no hay nadie aquí.</p>'}</div>
+  <div class="row" style="margin-top:14px">
+   ${kind==="pass"&&list.length?`<button class="btn" onclick="duoResetPasses()">↺ Reiniciar tarjetas pasadas</button>`:""}
+   <button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+}
+async function duoSeenLike(key){
+ const m=(membersData||[]).find(x=>x.key===key);if(!m)return;
+ S.duo.seen=S.duo.seen||{};S.duo.seen[key]="like";save();
+ await duoLike(key,m.name);
+ openDuoSeenList("pass");
+}
+function duoResetPasses(){
+ const seen=S.duo.seen||{};
+ for(const k of Object.keys(seen))if(seen[k]==="pass")delete seen[k];
+ S.duo.seen=seen;save();closeModal();
+ notify("↺ Tarjetas reiniciadas","La gente que habías pasado volverá a salirte en Buscar dúo.");
+ if(tab==="duo")VIEWS.duo();
+}
 function renderDuoDeck(){
  const box=$("#duobody");if(!box)return;
  const cur=duoDeck[duoDeckIdx],next=duoDeck[duoDeckIdx+1];
@@ -3915,7 +3967,7 @@ function renderDuoDeck(){
     <button class="btn ghost" onclick="duoSearching=false;renderDuoSearch()">Volver</button></div></div>`;
   return;
  }
- box.innerHTML=`<div style="text-align:center;margin-bottom:8px"><button class="btn ghost small-btn" onclick="duoSearching=false;renderDuoSearch()">← Mi tarjeta</button></div><div class="duo-deck-wrap">
+ box.innerHTML=`<div style="text-align:center;margin-bottom:8px"><button class="btn ghost small-btn" onclick="duoSearching=false;renderDuoSearch()">← Mi tarjeta</button></div>${duoSeenBarHtml()}<div class="duo-deck-wrap">
   <span class="duo-arrow left" id="duoArrowL">‹</span>
   <div class="duo-deck">
    ${next?duoSwipeCard(next,true):""}
@@ -3983,6 +4035,7 @@ function renderDuoSearch(){
   <label>Buscas (máx. 2)<span class="duo-chiprow" style="margin-top:6px">${["Me da igual","Tanque","DPS","Support"].map(m=>`<button type="button" class="duo-chip ${(d.wantRoles||[]).includes(m)?"on":""}" onclick="toggleWantRole('${m}',true)">${(d.wantRoles||[]).includes(m)?"✓ ":""}${m}</button>`).join("")}</span></label>
  </div>
  ${duoCardMe()}
+ ${duoSeenBarHtml()}
  <div style="text-align:center;margin-top:18px">
   <button class="btn duo-start" onclick="startDuoSearch()">Empezar a buscar</button>
   <div style="margin-top:12px"><a href="#" class="duo-complete" onclick="sub.duo='ajustes';VIEWS.duo();return false">Completa tu tarjeta (opcional)</a></div>
@@ -4033,7 +4086,13 @@ async function renderDuoFlash(){
       <button class="btn ghost small-btn" onclick="flashDuo()">Salir</button>`
     :`<button class="btn green small-btn" onclick="flashDuo()">Activar</button>`}
  </div>
- <h2>⚡ Buscando dúo ahora</h2><div id="flashList"><div class="card"><p class="mut">Mirando quién tiene el Flash activo…</p></div></div>`;
+ <h2>⚡ Buscando dúo ahora</h2>
+ <div class="team-legend" style="margin-bottom:12px" aria-label="Leyenda de colores del Flash">
+  <span><i class="lg-flash-green"></i>Verde · mismo servidor y plataforma que tú</span>
+  <span><i class="lg-orange"></i>Naranja · coincide solo servidor o plataforma</span>
+  <span><i class="lg-red"></i>Rojo · no coincide ni servidor ni plataforma</span>
+ </div>
+ <div id="flashList"><div class="card"><p class="mut">Mirando quién tiene el Flash activo…</p></div></div>`;
  tickCountdowns();
  try{await fetchMembers()}catch(e){}
  const box=$("#flashList");if(!box||tab!=="duo"||sub.duo!=="flash")return;

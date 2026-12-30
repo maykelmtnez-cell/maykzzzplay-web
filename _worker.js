@@ -1809,6 +1809,13 @@ async function putShared(env,request){
   const before=countByName(oldList),after=countByName(body.data);
   for(const[k,n]of after)if(n>1&&n>(before.get(k)||0))
    return deny("ya_en_un_equipo");
+  // Solicitar en varios equipos sí vale; el primero que acepta se lo
+  // queda y las demás solicitudes pendientes de esa persona se
+  // cancelan solas aquí, en el servidor.
+  const inTeam=new Set(after.keys());
+  for(const t of body.data)for(const r of t?.requests||[])
+   if(r?.status==="pendiente"&&inTeam.has(normName(r.name)))
+    r.status="rechazada";
  }
  // Vaciar de golpe una colección con cosas: solo si todo lo borrado
  // lo podía borrar quien lo pide (ya comprobado arriba); si no, fuera.

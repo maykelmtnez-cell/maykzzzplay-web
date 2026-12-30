@@ -1373,3 +1373,57 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
  #nav button.nav-glow{animation:none;
   filter:drop-shadow(0 0 6px rgba(185,140,255,.7));
   box-shadow:inset 0 0 0 1px rgba(185,140,255,.8)}}
+
+/* Borde en cada botón de la barra (30 dic 2026): la barra se veía
+   plana y los botones se confundían entre sí. El fondo del botón es
+   el color de su apartado (--navc, puesto en línea desde NAV)
+   mezclado con la superficie, y un ::before recortado 1,5px por
+   dentro pinta el interior: queda un borde tintado que sigue la
+   forma inclinada del botón, sin mover el layout ni la altura.
+   En reposo tenue, al pasar el ratón más marcado; activo y grupo
+   pulsado en naranja como hasta ahora. Sin backdrop-filter en #nav. */
+.nav-in{gap:6px}
+#nav .nav-in>button,#nav .nav-group-btn{
+ background:color-mix(in srgb,var(--navc,#8fa3bf) 58%,var(--surface2))}
+#nav .nav-in>button::before,#nav .nav-group-btn::before{content:"";
+ position:absolute;inset:1.5px;z-index:0;background:var(--surface2);
+ clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);
+ transition:background .15s}
+#nav .nav-in>button .ic,#nav .nav-group-btn .ic,
+#nav .nav-label,#nav .nav-chev{position:relative;z-index:1}
+#nav .nav-in>button:hover,#nav .nav-group-btn:hover{
+ background:color-mix(in srgb,var(--navc,#8fa3bf) 88%,var(--surface2))}
+#nav .nav-in>button:hover::before,#nav .nav-group-btn:hover::before{
+ background:color-mix(in srgb,var(--navc,#8fa3bf) 16%,var(--surface2))}
+#nav .nav-in>button.on,#nav .nav-group-btn.on{background:var(--accent)}
+#nav .nav-in>button.on::before,#nav .nav-group-btn.on::before{
+ background:var(--accent)}
+#nav .nav-in>button.on:hover::before,#nav .nav-group-btn.on:hover::before{
+ background:color-mix(in srgb,var(--accent) 88%,#fff)}
+/* Con un desplegable abierto, el activo anterior se apaga pero
+   conserva su borde tintado, igual que en reposo. */
+#nav.menu-open .nav-in>button.on,
+#nav.menu-open .nav-group:not(.open)>.nav-group-btn.on{
+ background:color-mix(in srgb,var(--navc,#8fa3bf) 58%,var(--surface2));
+ color:var(--dim)}
+#nav.menu-open .nav-in>button.on::before,
+#nav.menu-open .nav-group:not(.open)>.nav-group-btn.on::before{
+ background:var(--surface2)}
+.nav-group.open>.nav-group-btn{background:var(--accent)}
+.nav-group.open>.nav-group-btn::before{background:var(--accent)}
+/* Brillo de Sorteos un punto más visible que en v=20261230k
+   (antes 3-9px/.45-.9): borde morado pleno, interior ligeramente
+   tintado y resplandor 5-14px, para destacar sobre el borde normal
+   nuevo de los demás botones sin llegar a neón. */
+#nav button.nav-glow{background:#b98cff}
+#nav button.nav-glow::before{
+ background:color-mix(in srgb,#b98cff 20%,var(--surface2))}
+#nav button.nav-glow.on::before{background:var(--accent)}
+@keyframes sorteos-glow{
+ 0%,100%{filter:drop-shadow(0 0 5px rgba(185,140,255,.65))}
+ 50%{filter:drop-shadow(0 0 14px rgba(185,140,255,1))}}
+#nav button.nav-glow:hover{filter:brightness(1.12)
+ drop-shadow(0 0 17px rgba(185,140,255,1))}
+@media(prefers-reduced-motion:reduce){
+ #nav button.nav-glow{animation:none;
+  filter:drop-shadow(0 0 9px rgba(185,140,255,.9))}}

@@ -1227,15 +1227,15 @@ function renderChrome(){
    return null};
  const badgeHtml=b=>b?`<span class="badge"${b.title?` title="${b.title}"`:""}>${b.n}</span>`:"";
  const itemBtn=it=>{const glow=it.id==="sorteos"&&hasActiveGiveaway();
-  return `<button class="${tab===it.id?"on":""}${glow?" nav-glow":""}"${glow?' title="Hay un sorteo activo"':""} onclick="go('${it.id}')"><span class="ic" style="color:${it.color}">${it.ic}</span>${it.label}${badgeHtml(badgeOf(it.id))}</button>`};
+  return `<button class="${tab===it.id?"on":""}${glow?" nav-glow":""}" style="--navc:${it.color}"${glow?' title="Hay un sorteo activo"':""} onclick="go('${it.id}')"><span class="ic" style="color:${it.color}">${it.ic}</span><span class="nav-label">${it.label}</span>${badgeHtml(badgeOf(it.id))}</button>`};
  $("#nav").innerHTML='<div class="nav-in">'+NAV.map(it=>{
    if(!it.group)return itemBtn(it);
    const active=it.items.some(x=>x.id===tab);
    const total=it.items.reduce((a,x)=>a+(badgeOf(x.id)?.n||0),0);
    const open=navOpenId===it.group;
    return `<div class="nav-group${open?" open":""}" data-nav-group="${it.group}">
-    <button class="nav-group-btn${active?" on":""}" aria-haspopup="true" aria-expanded="${open}"
-     onclick="toggleNavMenu('${it.group}',event)"><span class="ic" style="color:${it.color}">${it.ic}</span>${it.label}<span class="nav-chev" aria-hidden="true">▾</span>${badgeHtml(total?{n:total}:null)}</button>
+    <button class="nav-group-btn${active?" on":""}" style="--navc:${it.color}" aria-haspopup="true" aria-expanded="${open}"
+     onclick="toggleNavMenu('${it.group}',event)"><span class="ic" style="color:${it.color}">${it.ic}</span><span class="nav-label">${it.label}</span><span class="nav-chev" aria-hidden="true">▾</span>${badgeHtml(total?{n:total}:null)}</button>
     <div class="nav-menu" role="menu">${it.items.map(x=>
      `<button class="nav-menu-item${tab===x.id?" on":""}" role="menuitem" onclick="go('${x.id}')"><span class="ic" style="color:${x.color}">${x.ic}</span>${x.label}${badgeHtml(badgeOf(x.id))}</button>`).join("")}</div>
    </div>`}).join("")+"</div>";

@@ -1,5 +1,14 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230l): cada botón de la barra lleva un
+> borde tintado con el color de su apartado (tenue en reposo, más
+> marcado al pasar el ratón; activo y grupo pulsado en naranja como
+> hasta ahora) para que no se vea todo plano ni se confundan los
+> botones vecinos. El brillo morado de Sorteos con sorteo activo se
+> ve un punto más (resplandor 5-14px y borde morado pleno) para
+> destacar sobre el borde normal nuevo. Acumulativo sobre
+> v=20261230k.
+>
 > 30 dic 2026 (caché v=20261230k): el botón Sorteos de la barra
 > lleva un brillo morado ligero pulsante en el borde cuando hay un
 > sorteo activo (mismo criterio que la vista: sin ganador todavía,

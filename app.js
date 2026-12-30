@@ -837,10 +837,10 @@ function heroesLockCase(){
 function heroesLockHtml(){
  const caso=heroesLockCase();
  const intro=caso==="sin_cuenta"
-  ?"Para entrar necesitas estar suscrito a <b>Maykzzz</b> en Twitch y conectar tu cuenta de Twitch aquí, para que podamos comprobar tu suscripción."
+  ?"Para entrar necesitas estar suscrito a <b>Maykzzzplay</b> en Twitch y conectar tu cuenta de Twitch aquí, para que podamos comprobar tu suscripción."
   :caso==="sin_twitch"
-  ?"Tienes la cuenta conectada, pero aún no has vinculado tu <b>Twitch</b>. Vincúlalo y, si estás suscrito a <b>Maykzzz</b>, podrás entrar."
-  :"Tu Twitch está vinculado, pero no consta tu suscripción a <b>Maykzzz</b>. Suscríbete y luego pulsa «Comprobar mi suscripción».";
+  ?"Tienes la cuenta conectada, pero aún no has vinculado tu <b>Twitch</b>. Vincúlalo y, si estás suscrito a <b>Maykzzzplay</b>, podrás entrar."
+  :"Tu Twitch está vinculado, pero no consta tu suscripción a <b>Maykzzzplay</b>. Suscríbete y luego pulsa «Comprobar mi suscripción».";
  const action=caso==="sin_cuenta"
   ?`<a class="btn pur" href="/auth/twitch">Iniciar sesión con Twitch</a>`
   :caso==="sin_twitch"
@@ -849,7 +849,7 @@ function heroesLockHtml(){
  return `<div class="heroes-lock">
   <div class="heroes-lock-ic" aria-hidden="true">🔒</div>
   <h2>Héroes solo para subs de Twitch</h2>
-  <p class="mut">Necesitas estar suscrito a <b>Maykzzz</b> en Twitch para disfrutar de estas ventajas: counters de cada personaje, a cuáles les haces counter tú, recomendación de equipos y perks más seleccionadas.</p>
+  <p class="mut">Necesitas estar suscrito a <b>Maykzzzplay</b> en Twitch para disfrutar de estas ventajas: counters de cada personaje, a cuáles les haces counter tú, recomendación de equipos y perks más seleccionadas.</p>
   <p class="mut">${intro}</p>
   <p class="prime-line">🟣 ${PRIME_LINE}</p>
   <div class="row heroes-lock-btns">
@@ -2032,7 +2032,7 @@ function openProfile(){
  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">🟣 Suscripción de Twitch</h3>
  <p class="mut">${isSubPriv()
    ?`Tienes las ventajas de sub activas${subState().months?` · ${subState().months} mes(es) estimado(s) en la web`:""}: apartado Héroes con counters, recomendación y perks, color y firma en tu tarjeta, sobre gratis cada sábado e insignias de 1, 5 y 12 meses.`
-   :"Suscríbete a Maykzzz en Twitch y desbloquea el apartado Héroes con counters, recomendación y perks, color y firma en tu tarjeta, sobre gratis cada sábado e insignias de sub."}</p>
+   :"Suscríbete a Maykzzzplay en Twitch y desbloquea el apartado Héroes con counters, recomendación y perks, color y firma en tu tarjeta, sobre gratis cada sábado e insignias de sub."}</p>
  <p class="prime-line">🟣 ${PRIME_LINE}</p>
  <div class="row"><a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a>
  <span id="sub-pack-box">${subPackHtml()}</span></div></div>
@@ -3431,7 +3431,7 @@ function badges(){
   ["🏆","Torneos",S.stats.tournaments,[1,3,5],"torneos en los que te has apuntado"],
   ["⚔️","Victorias",S.wins.solo+S.wins.team,[5,100,250],"victorias registradas"],
   ["💬","Comunidad",S.chat.length+S.messages.filter(m=>m.from===S.profile?.name).length+S.stats.community,[5,150,400],"mensajes en chat y privados"],
-  ["🟣","Sub Twitch",subState().months||0,[1,5,12],"meses suscrito a Maykzzz en Twitch (estimado en la web)"]];
+  ["🟣","Sub Twitch",subState().months||0,[1,5,12],"meses suscrito a Maykzzzplay en Twitch (estimado en la web)"]];
  const levels=["Bronce","Plata","Oro"],out=[];
  fams.forEach(([icon,name,value,goals,desc])=>goals.forEach((goal,i)=>
   out.push({icon,name:name+" "+goal,level:levels[i],value,goal,desc:goal+" "+desc,got:value>=goal})));
@@ -5442,6 +5442,365 @@ function heroPerks(){
   <p class="small mut">${KITSUNE_NOTE}</p>
  </section>`;
 }
+/* ---------- COACH (30 dic 2026, en pruebas) ----------
+   Recomendador de pick por mapa, rango, formato, baneos y equipos,
+   al lado de Perks. Recomendación se queda como está.
+   Fuentes: counters Counterwatch 29-dic-2026 (ratings, 5v5 todos los
+   rangos); mejor héroe por mapa/rol según win rates de Blizzard
+   leídos el 22-dic-2026 y publicados por tierlist.gg (solo ese
+   héroe por rol recibe bonus de mapa, no hay matriz completa);
+   perks % OW Kitsune 28-dic-2026. Rango y sinergias: ajuste
+   editorial orientativo de MaykzzzPlay, no datos medidos. */
+const COACH_RANKS=["Bronce","Plata","Oro","Platino","Diamante","Master","Grand Master","Top 500","Campeón"];
+const COACH_MAP_NOTE="🗺️ Bonus de mapa: solo el héroe que más gana por rol en cada mapa según los win rates de Blizzard (competitivo, ratón y teclado, Europa+América) leídos el 22 dic 2026 y publicados por tierlist.gg. No hay datos verificados del resto, así que el resto no suma ni resta por mapa.";
+const COACH_RANK_NOTE="🎚️ El ajuste por rango es orientativo (criterio editorial): en rangos bajos pesan un poco más los héroes constantes y en altos los de techo alto. No son win rates por rango.";
+const COACH_SYN_NOTE="🤝 Sinergias: reglas editoriales concretas de MaykzzzPlay (velocidad con corto alcance, daño potenciado con hitscan, burbuja con flankers…), no datos medidos.";
+/* [id,nombre,modo,con lados,best Tanque,DPS,Support] best=[héroe,win%] o null */
+const COACH_MAPS=[
+["antarctic-peninsula","Antarctic Peninsula","Control",0,["junker-queen",56.5],["symmetra",55.3],["illari",51.8]],
+["busan","Busan","Control",0,["d-mon",53.9],["torbjorn",55.6],["jetpack-cat",50.6]],
+["ilios","Ilios","Control",0,["roadhog",50.8],["pharah",57.3],["lucio",55.3]],
+["lijiang-tower","Lijiang Tower","Control",0,["reinhardt",56.7],["symmetra",55.0],["jetpack-cat",52.3]],
+["nepal","Nepal","Control",0,null,["symmetra",55.4],["moira",52.3]],
+["oasis","Oasis","Control",0,null,["torbjorn",56.0],["jetpack-cat",50.8]],
+["samoa","Samoa","Control",0,["junker-queen",59.1],["symmetra",54.7],["illari",52.6]],
+["circuit-royal","Circuit Royal","Escolta",1,["domina",57.1],["ashe",54.3],["juno",53.8]],
+["dorado","Dorado","Escolta",1,["wrecking-ball",52.5],["hudson",53.2],["sombra",52.6]],
+["grimsvotn","Grímsvötn","Escolta",1,["hazard",50.0],["hanzo",53.0],["mercy",52.3]],
+["havana","Havana","Escolta",1,["domina",54.8],["widowmaker",53.4],["doctrine",50.8]],
+["junkertown","Junkertown","Escolta",1,["wrecking-ball",53.3],["hudson",52.6],["lifeweaver",50.5]],
+["rialto","Rialto","Escolta",1,["roadhog",51.8],["widowmaker",53.1],["illari",50.4]],
+["route-66","Route 66","Escolta",1,["wrecking-ball",52.9],["freja",50.7],["wuyang",53.5]],
+["shambali","Shambali Monastery","Escolta",1,["d-mon",52.8],["hudson",52.5],["wuyang",55.1]],
+["gibraltar","Watchpoint: Gibraltar","Escolta",1,["wrecking-ball",52.3],["widowmaker",53.5],["doctrine",50.2]],
+["blizzard-world","Blizzard World","Híbrido",1,["doomfist",52.5],["hudson",51.2],["juno",51.0]],
+["eichenwalde","Eichenwalde","Híbrido",1,["reinhardt",55.5],["echo",51.6],["jetpack-cat",51.3]],
+["hollywood","Hollywood","Híbrido",1,["doomfist",52.4],["venture",52.8],["zenyatta",53.7]],
+["kings-row","King's Row","Híbrido",1,["doomfist",54.0],["widowmaker",53.8],["zenyatta",54.4]],
+["midtown","Midtown","Híbrido",1,["zarya",50.1],["venture",54.4],["illari",51.0]],
+["neon-junction","Neon Junction","Híbrido",1,["doomfist",53.7],["hanzo",52.1],["zenyatta",54.9]],
+["numbani","Numbani","Híbrido",1,["wrecking-ball",51.0],["echo",50.0],["wuyang",52.5]],
+["paraiso","Paraíso","Híbrido",1,["winston",51.1],["ashe",50.1],["wuyang",52.1]],
+["colosseo","Colosseo","Avance",0,["d-mon",53.2],["venture",56.5],["lucio",52.8]],
+["esperanca","Esperança","Avance",0,["winston",54.0],["mei",53.4],["sombra",52.9]],
+["new-queen-street","New Queen Street","Avance",0,["ramattra",50.7],["reaper",53.1],["mizuki",52.3]],
+["runasapi","Runasapi","Avance",0,["winston",54.7],["soldado-76",50.5],["sombra",53.4]],
+["aatlis","Aatlis","Flashpoint",0,["junker-queen",58.7],["tracer",55.1],["brigitte",55.9]],
+["new-junk-city","New Junk City","Flashpoint",0,["junker-queen",60.0],["shion",53.9],["brigitte",54.5]],
+["suravasa","Suravasa","Flashpoint",0,["doomfist",54.8],["vendetta",55.6],["brigitte",55.8]]
+].map(([id,name,mode,sides,t,d,s])=>({id,name,mode,sides:!!sides,best:{Tanque:t,DPS:d,Support:s}}));
+const coachMap=id=>COACH_MAPS.find(m=>m.id===id)||null;
+/* Ajuste editorial por rango: constantes vs techo alto */
+const COACH_EASY=new Set(["reinhardt","orisa","mauga","roadhog","soldado-76","torbjorn","bastion","junkrat","mei","reaper","moira","mercy","lucio","brigitte","lifeweaver"]);
+const COACH_HARD=new Set(["doomfist","wrecking-ball","d-va","genji","tracer","widowmaker","hanzo","echo","sojourn","ana","kiriko","zenyatta","baptiste","venture","freja"]);
+/* Reglas de sinergia editoriales: [héroe A, héroes B, puntos, motivo] */
+const COACH_SYN_RULES=[
+["lucio",["reaper","reinhardt","mei","symmetra","venture","ramattra","junker-queen","brigitte","zarya"],2,"la velocidad de Lúcio lo mete en su rango corto"],
+["juno",["reaper","reinhardt","mei","ramattra","junker-queen","venture"],1.5,"el anillo de velocidad de Juno lo mete en rango"],
+["mercy",["ashe","widowmaker","soldado-76","cassidy","sojourn","pharah","hanzo","echo"],2,"el daño potenciado de Mercy rinde con su daño a distancia"],
+["ana",["genji","reinhardt","ramattra","reaper","winston","mauga","junker-queen","vendetta"],2,"el Nanoestimulante de Ana le da una entrada brutal"],
+["zarya",["genji","tracer","venture","reaper","winston","doomfist","vendetta","wrecking-ball"],2,"la burbuja de Zarya le cubre la entrada"],
+["kiriko",["reaper","genji","venture","junker-queen","mauga","roadhog"],1.5,"la limpieza de Kiriko le quita el anti-curación y el control"],
+["lifeweaver",["ana","zenyatta","torbjorn","bastion","ashe","widowmaker"],1.5,"el tirón de Lifeweaver rescata a un héroe sin movilidad"],
+["brigitte",["ana","zenyatta","ashe","widowmaker"],1.5,"Brigitte le hace peel contra flankers"],
+["sigma",["ashe","widowmaker","hanzo","soldado-76","zenyatta"],1.5,"el escudo de Sigma le da línea de tiro segura"],
+["winston",["tracer","genji","sombra","venture","echo"],1.5,"bucea a la vez que Winston sobre el mismo objetivo"],
+["wrecking-ball",["tracer","sombra","genji","venture"],1.5,"aprovecha el caos que crea Wrecking Ball"],
+["d-va",["genji","tracer","venture","reaper"],1.5,"la matriz de D.Va le cubre la entrada"],
+["domina",["reaper","mei","symmetra","venture","ramattra"],1.5,"el escudo de Domina le abre paso"],
+["zenyatta",["tracer","genji","winston","venture","reaper"],1.5,"el orbe de discordia de Zenyatta acelera su foco"],
+["baptiste",["bastion","soldado-76","cassidy","ashe","mauga"],1.5,"la Matriz de Baptiste duplica su daño en el choke"],
+["sombra",["tracer","genji","venture","winston","doomfist"],1.5,"el hackeo de Sombra le deja el objetivo sin escape"]
+];
+function coachSynergy(a,b){
+ let pts=0;const reasons=[];
+ for(const [x,ys,p,why] of COACH_SYN_RULES){
+  if(a===x&&ys.includes(b)){pts+=p;reasons.push(why)}
+  else if(b===x&&ys.includes(a)){pts+=p;reasons.push(why)}
+ }
+ return{pts,reasons};
+}
+const coachRoles=fmt=>fmt==="6v6"?["Tanque","Tanque","DPS","DPS","Support","Support"]:["Tanque","DPS","DPS","Support","Support"];
+function coachDefault(){return{party:"solo",partySize:2,format:"5v5",map:"",side:"Ataque",rank:"",role:"",fixed:"",
+ bans:[],banQ:"",ally:["","","","","",""],enemy:["","","","","",""],
+ playerRoles:["DPS","Support","Tanque","DPS","Support","Tanque"],playerFixed:["","","","","",""],
+ filter:"total",seed:0,summary:false,ocrTarget:"enemy",ocrMsg:"",ocrBusy:false}}
+function coachState(){if(!heroUI.coach)heroUI.coach=coachDefault();return heroUI.coach}
+function coachScore(id,c,allies,enemies){
+ const h=heroById(id);let counter=0;const beats=[],weak=[];
+ for(const y of enemies.filter(Boolean)){
+  const r=HERO_COUNTER_RATINGS[y]?.[id];
+  if(r){counter+=r/3;beats.push([y,r])}
+  else if(heroCounters(y).includes(id)){counter+=1.5;beats.push([y,null])}
+  const rw=HERO_COUNTER_RATINGS[id]?.[y];
+  if(rw){counter-=rw/4;weak.push([y,rw])}
+  else if(heroCounters(id).includes(y)){counter-=1;weak.push([y,null])}
+ }
+ let synergy=0;const syn=[];
+ for(const a of allies.filter(Boolean)){if(a===id)continue;const s=coachSynergy(id,a);
+  if(s.pts){synergy+=s.pts;syn.push([a,s.reasons[0]])}}
+ let map=0,mapNote="";
+ const m=coachMap(c.map);
+ if(m){const best=m.best[h.role];
+  if(best&&best[0]===id){map=Math.min(4,(best[1]-50)*0.7);mapNote=`es el ${h.role==="DPS"?"daño":h.role.toLowerCase()} que más gana en ${m.name} (${String(best[1]).replace(".",",")} %)`}}
+ let rank=0;const ri=COACH_RANKS.indexOf(c.rank);
+ if(ri>=0){const low=ri<=2,high=ri>=5;
+  if(low&&COACH_EASY.has(id))rank=1.2;else if(low&&COACH_HARD.has(id))rank=-1.2;
+  else if(high&&COACH_HARD.has(id))rank=1.2;else if(high&&COACH_EASY.has(id))rank=-0.6}
+ const total=counter+synergy+map+rank;
+ const stars=Math.max(1,Math.min(5,Math.round((3+total/5)*2)/2));
+ return{id,total,counter,synergy,map,rank,stars,beats,weak,syn,mapNote};
+}
+function coachCandidates(c,role,allies,enemies,exclude){
+ const banned=new Set([...c.bans,...allies.filter(Boolean),...enemies.filter(Boolean),...(exclude||[])]);
+ let list=HEROES.filter(h=>h.role===role&&!banned.has(h.id))
+  .map(h=>coachScore(h.id,c,allies,enemies));
+ const key=c.filter==="counter"?"counter":c.filter==="synergy"?"synergy":c.filter==="map"?"map":"total";
+ return list.sort((a,b)=>(b[key]-a[key])||(b.total-a.total));
+}
+function coachStars(n){
+ let out="";for(let i=1;i<=5;i++)out+=n>=i?"★":n>=i-0.5?"⯨":"☆";
+ return `<span class="coach-stars" title="${String(n).replace(".",",")} de 5">${out}</span>`;
+}
+function coachMotives(s){
+ const parts=[];
+ if(s.beats.length)parts.push(`<span class="hx-rec-crosses"><b>🟢 Counterea a:</b>${s.beats.map(([y,r])=>hxMiniHero(y,"good")).join("")}${s.beats.some(([,r])=>r)?` <span class="small mut">(${s.beats.filter(([,r])=>r).map(([y,r])=>esc(heroById(y).name)+" +"+String(r).replace(".",",")).join(" · ")})</span>`:""}</span>`);
+ if(s.weak.length)parts.push(`<span class="hx-rec-crosses"><b>🔴 Ojo, le ganan:</b>${s.weak.map(([y])=>hxMiniHero(y,"bad")).join("")}</span>`);
+ for(const [a,why] of s.syn)parts.push(`<span class="coach-why">🤝 Con ${esc(heroById(a).name)}: ${esc(why)}.</span>`);
+ if(s.mapNote)parts.push(`<span class="coach-why">🗺️ Mapa: ${esc(s.mapNote)}.</span>`);
+ if(s.rank>0)parts.push(`<span class="coach-why">🎚️ Rango: encaja con tu rango según el ajuste orientativo.</span>`);
+ if(s.rank<0)parts.push(`<span class="coach-why">🎚️ Rango: en tu rango cuesta más sacarle partido (ajuste orientativo).</span>`);
+ return parts.join("")||`<span class="coach-why">⚪ Sin ventaja conocida con lo elegido: entra por rol.</span>`;
+}
+function coachPickCard(s,extra){
+ const h=heroById(s.id);
+ return `<div class="coach-pick ${extra||""}">
+  <button type="button" class="coach-pick-img" onclick="heroUI.sel='${s.id}';heroUI.mode='fichas';VIEWS.heroes()" title="Ver ficha de ${esc(h.name)}"><img src="assets/heroes/${s.id}.png" alt="${esc(h.name)}" loading="lazy"></button>
+  <div class="coach-pick-body"><div class="coach-pick-head"><b>${esc(h.name)}</b>
+   <span class="hx-card-role" style="display:inline">${h.role==="DPS"?"Daño":esc(h.role)}</span>${coachStars(s.stars)}
+   <button type="button" class="coach-ban-btn" title="Descartar: lo añade a baneos y recalcula" onclick="coachBan('${s.id}')">🚫</button></div>
+  <div class="small">${coachMotives(s)}</div></div></div>`;
+}
+function coachBan(id){const c=coachState();
+ if(!c.bans.includes(id)&&c.bans.length<5)c.bans.push(id);
+ VIEWS.heroes()}
+function coachUnban(id){const c=coachState();c.bans=c.bans.filter(x=>x!==id);VIEWS.heroes()}
+function coachSet(key,value){const c=coachState();c[key]=value;VIEWS.heroes()}
+function coachSlot(team,i,value,el){
+ const c=coachState();c[team][i]=value;
+ /* El rival de Coach es el mismo equipo rival de Recomendación/5v5
+    en 5v5, para que las pestañas no se pisen. */
+ if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...c.enemy.slice(0,5)];heroUI.compB=[...c.enemy.slice(0,5)];schedulePersonalSync()}
+ VIEWS.heroes();
+ const next=document.querySelector(`[data-coach-next="${team}-${i+1}"]`);
+ if(next&&value)next.focus();
+}
+function coachSlotHtml(team,roles,values){
+ const c=coachState();
+ return roles.map((role,i)=>{
+  const used=new Set([...values.filter((v,j)=>v&&j!==i),...c.bans]);
+  const opts=HEROES.filter(h=>h.role===role&&!used.has(h.id))
+   .map(h=>`<option value="${h.id}" ${values[i]===h.id?"selected":""}>${esc(h.name)}</option>`).join("");
+  return `<label class="hx-slot coach-slot">${values[i]?`<img src="assets/heroes/${values[i]}.png" alt="">`:`<span class="coach-slot-empty">?</span>`}
+   <span><span class="hx-slot-role">${role==="DPS"?"DAÑO":role.toUpperCase()}</span>
+   <select data-coach-next="${team}-${i}" onchange="coachSlot('${team}',${i},this.value,this)">
+    <option value="">— elegir —</option>${opts}</select></span></label>`}).join("");
+}
+function coachTeamComp(c){
+ const size=c.partySize==="full"?coachRoles(c.format).length:c.partySize;
+ const roles=c.playerRoles.slice(0,size);
+ const enemies=c.enemy.filter(Boolean);
+ const allyBase=c.ally.filter(Boolean);
+ const pools=roles.map((role,i)=>{
+  if(c.playerFixed[i])return[coachScore(c.playerFixed[i],c,allyBase,enemies)];
+  return coachCandidates(c,role,allyBase,enemies,[]).slice(0,7)});
+ let best=null;const seen=new Set();
+ const walk=(i,picked,score)=>{
+  if(i===roles.length){
+   let syn=0;for(let a=0;a<picked.length;a++)for(let b=a+1;b<picked.length;b++)
+    syn+=coachSynergy(picked[a].id,picked[b].id).pts;
+   const total=score+syn*1.5;
+   const sig=picked.map(p=>p.id).join(",");
+   if(!seen.has(sig)){seen.add(sig);
+    if(!best||total>best.total)best={picked:[...picked],total,syn}}
+   return}
+  for(const cand of pools[i]){
+   if(picked.some(p=>p.id===cand.id))continue;
+   /* «Otra composición»: salta la mejor de cada rol según la semilla */
+   picked.push(cand);walk(i+1,picked,score+cand.total);picked.pop()}
+ };
+ /* Con semilla, rota los pools para forzar una composición distinta */
+ if(c.seed)for(const pool of pools)if(pool.length>1)pool.push(pool.shift());
+ walk(0,[],0);
+ return best;
+}
+function coachSummaryHtml(c,allies,enemies,recIds){
+ const mine=[...allies.filter(Boolean),...recIds.filter(id=>!allies.includes(id))];
+ const foe=enemies.filter(Boolean);
+ if(!foe.length)return"";
+ let counterScore=0;const plan=[];
+ for(const x of mine)for(const y of foe){
+  const r=HERO_COUNTER_RATINGS[y]?.[x];
+  if(r){counterScore+=r/3;plan.push([r,x,y])}
+  else if(heroCounters(y).includes(x))counterScore+=1.5;
+  const rw=HERO_COUNTER_RATINGS[x]?.[y];
+  if(rw)counterScore-=rw/4;else if(heroCounters(x).includes(y))counterScore-=1;
+ }
+ let synPts=0,combo=null;
+ for(let a=0;a<mine.length;a++)for(let b=a+1;b<mine.length;b++){
+  const s=coachSynergy(mine[a],mine[b]);
+  if(s.pts){synPts+=s.pts;if(!combo||s.pts>combo.pts)combo={a:mine[a],b:mine[b],pts:s.pts,why:s.reasons[0]}}}
+ const diag=counterScore>=4?"🟢 Ventaja de counters clara":counterScore>0?"🟢 Ventaja ligera de counters":
+  counterScore<=-4?"🔴 El rival os counterea: valora cambiar picks":counterScore<0?"🔴 Ligera desventaja de counters":"⚪ Counters parejos";
+ plan.sort((a,b)=>b[0]-a[0]);
+ const ultis=foe.map(y=>{const h=heroById(y);return `<li><b>${esc(h.name)}</b>: ${h.ulti?esc(h.ulti):"su ulti"}</li>`}).join("");
+ const advice=foe.map(y=>{
+  const killers=mine.filter(x=>heroCounters(y).includes(x));
+  const danger=mine.filter(x=>heroCounters(x).includes(y));
+  return `<li><b>${esc(heroById(y).name)}</b>: ${killers.length?`que lo fijen ${killers.map(x=>esc(heroById(x).name)).join(" y ")}`:"nadie de tu equipo consta como su counter; jugadle con distancia y foco conjunto"}${danger.length?`; ojo, le gana a ${danger.map(x=>esc(heroById(x).name)).join(" y ")}`:""}.</li>`}).join("");
+ return `<div class="hx-verdict coach-summary"><h3 class="hx-h">📋 Resumen de partida</h3>
+  <p><b>Diagnóstico:</b> ${diag} (counters ${counterScore>=0?"+":""}${counterScore.toFixed(1).replace(".",",")} · sinergias editoriales ${synPts.toFixed(1).replace(".",",")}).</p>
+  ${plan.length?`<p><b>Plan:</b> vuestro mejor matchup es ${esc(heroById(plan[0][1]).name)} contra ${esc(heroById(plan[0][2]).name)} (+${String(plan[0][0]).replace(".",",")}): jugad alrededor de ese duelo y forzadlo en cada pelea.</p>`:""}
+  ${combo?`<p><b>Combo aliado:</b> ${esc(heroById(combo.a).name)} + ${esc(heroById(combo.b).name)} — ${esc(combo.why)}.</p>`:""}
+  <p><b>Ultis enemigas a vigilar:</b></p><ul class="coach-list">${ultis}</ul>
+  <p><b>Consejo por enemigo:</b></p><ul class="coach-list">${advice}</ul>
+  <p class="small mut">Resumen derivado de los counters Counterwatch y las sinergias editoriales de esta pestaña. No garantiza ganar: mapa, ultis y nivel pesan tanto o más.</p></div>`;
+}
+/* OCR de captura en el navegador (beta): la imagen no sale del
+   navegador; Tesseract.js se carga solo al usarlo. */
+const COACH_OCR_ALIASES={"soldier 76":"soldado-76","soldier":"soldado-76","d va":"d-va","dva":"d-va","wrecking ball":"wrecking-ball","ball":"wrecking-ball","junker queen":"junker-queen","queen":"junker-queen","jetpack cat":"jetpack-cat","lucio":"lucio","torbjorn":"torbjorn","d mon":"d-mon","dmon":"d-mon"};
+function coachOcrNames(text){
+ const norm=" "+hxNorm(text).replace(/[^a-z0-9]+/g," ")+" ";
+ const found=[];
+ for(const h of HEROES){
+  const names=[hxNorm(h.name),h.id.replace(/-/g," ")];
+  if(names.some(n=>n&&norm.includes(" "+n+" ")))found.push(h.id);
+ }
+ for(const [alias,id] of Object.entries(COACH_OCR_ALIASES))
+  if(norm.includes(" "+alias+" ")&&!found.includes(id))found.push(id);
+ return found;
+}
+async function coachOcrFile(file){
+ const c=coachState();if(!file)return;
+ c.ocrBusy=true;c.ocrMsg="Leyendo la captura en tu navegador…";VIEWS.heroes();
+ try{
+  if(!window.Tesseract){
+   await new Promise((res,rej)=>{const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=res;s.onerror=()=>rej(new Error("cdn"));document.head.appendChild(s)});
+  }
+  const {data}=await window.Tesseract.recognize(file,"eng");
+  const found=coachOcrNames(data?.text||"");
+  const roles=coachRoles(c.format),team=c.ocrTarget;
+  const slots=[...c[team]];let placed=0;
+  for(const id of found){
+   if(slots.includes(id))continue;
+   const role=heroById(id).role;
+   const i=roles.findIndex((r,j)=>r===role&&!slots[j]);
+   if(i>=0){slots[i]=id;placed++}
+  }
+  c[team]=slots;
+  if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...slots.slice(0,5)];heroUI.compB=[...slots.slice(0,5)];schedulePersonalSync()}
+  c.ocrMsg=placed?`✅ Captura leída: ${placed} héroe(s) colocados en ${team==="enemy"?"el equipo rival":"tu equipo"}. Revisa los huecos, el OCR puede fallar.`
+   :"⚠️ No he reconocido héroes en esa captura. Prueba con la pantalla de selección o el Tab en PC (foto de la pantalla no suele funcionar) o rellena a mano.";
+ }catch(e){
+  c.ocrMsg="⚠️ No se ha podido leer la captura (sin conexión con el lector OCR o imagen no válida). Rellena los equipos a mano.";
+ }
+ c.ocrBusy=false;VIEWS.heroes();
+}
+document.addEventListener("paste",e=>{
+ if(tab!=="heroes"||heroUI.mode!=="coach")return;
+ const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/"));
+ if(item)coachOcrFile(item.getAsFile());
+});
+function heroCoach(){
+ const c=coachState();
+ const roles=coachRoles(c.format);
+ const m=coachMap(c.map);
+ const missing=[!c.map&&"mapa",!c.rank&&"rango",c.party==="solo"&&!c.role&&!c.fixed&&"tu rol"].filter(Boolean);
+ /* Huecos aliados en Solo: el equipo sin tu hueco */
+ let soloAllyRoles=roles.slice();
+ if(c.party==="solo"&&c.role){const i=soloAllyRoles.indexOf(c.role);if(i>=0)soloAllyRoles.splice(i,1)}
+ const allies=c.ally.slice(0,soloAllyRoles.length);
+ const enemies=c.enemy.slice(0,roles.length);
+ const seg=(key,opts)=>`<div class="hx-seg coach-seg">${opts.map(([v,l])=>`<button class="${c[key]===v?"on":""}" onclick="coachSet('${key}','${v}')">${l}</button>`).join("")}</div>`;
+ const mapOpts=Object.entries(COACH_MAPS.reduce((g,mp)=>{(g[mp.mode]=g[mp.mode]||[]).push(mp);return g},{}))
+  .map(([mode,list])=>`<optgroup label="${esc(mode)}">${list.map(mp=>`<option value="${mp.id}" ${c.map===mp.id?"selected":""}>${esc(mp.name)}</option>`).join("")}</optgroup>`).join("");
+ const banList=HEROES.filter(h=>hxNorm(h.name).startsWith(hxNorm(c.banQ))&&!c.bans.includes(h.id));
+ let panel="";
+ if(missing.length){
+  panel=`<div class="coach-panel"><h3>🧭 Tu coach</h3>
+   <div class="coach-missing">${missing.map(x=>`<div class="coach-missing-card"><span>?</span><b>Falta: ${x}</b></div>`).join("")}</div>
+   <p class="mut">Elige ${missing.join(", ")} y la recomendación aparece aquí en vivo, sin botón de enviar.</p></div>`;
+ }else if(c.party==="solo"){
+  const role=c.fixed?heroById(c.fixed).role:c.role;
+  const list=coachCandidates(c,role,allies,enemies,c.fixed?[c.fixed]:[]);
+  const fixedCard=c.fixed?coachPickCard(coachScore(c.fixed,c,allies,enemies),"coach-fixed"):"";
+  panel=`<div class="coach-panel"><div class="spread"><h3>🧭 Tu coach</h3>
+    <div class="hx-seg coach-seg">${[["total","Mejor"],["counter","Counter"],["synergy","Sinergia"],["map","Mapa"]].map(([v,l])=>`<button class="${c.filter===v?"on":""}" onclick="coachSet('filter','${v}')">${l}</button>`).join("")}</div></div>
+   ${c.fixed?`<p class="mut">Tu héroe fijado y cómo rinde en esta partida:</p>${fixedCard}<h4 class="coach-sub">Alternativas de ${role==="DPS"?"daño":role.toLowerCase()}</h4>`:""}
+   ${list.slice(0,3).map((s,i)=>coachPickCard(s,i===0&&!c.fixed?"coach-top":"")).join("")}
+   ${list.length>3?`<h4 class="coach-sub">Otras opciones</h4>${list.slice(3,7).map(s=>coachPickCard(s,"coach-alt")).join("")}`:""}
+   <p class="small mut">Estrellas: de 1 a 5 según la puntuación total (counters con rating, sinergias, bonus de mapa y ajuste de rango). 🚫 descarta un héroe: pasa a baneos y recalcula.</p>
+   ${c.summary?coachSummaryHtml(c,allies,enemies,c.fixed?[c.fixed]:list.slice(0,1).map(s=>s.id)):""}
+   <div class="row"><button class="btn" onclick="coachSet('summary',${c.summary?"false":"true"})">${c.summary?"Ocultar resumen":"📋 Generar resumen de partida"}</button></div></div>`;
+ }else{
+  const comp=coachTeamComp(c);
+  panel=`<div class="coach-panel"><h3>🧭 Composición recomendada</h3>
+   ${comp?comp.picked.map((s,i)=>`<div class="coach-comp-row"><span class="coach-player">Jugador ${i+1} · ${c.playerRoles[i]==="DPS"?"Daño":esc(c.playerRoles[i])}</span>${coachPickCard(s,i===0?"coach-top":"")}</div>`).join("")
+    :`<p class="mut">Sin composición posible con esos baneos y héroes fijados.</p>`}
+   <div class="row"><button class="btn ghost" onclick="coachState().seed++;VIEWS.heroes()">🔀 Otra composición</button>
+   <button class="btn" onclick="coachSet('summary',${c.summary?"false":"true"})">${c.summary?"Ocultar resumen":"📋 Generar resumen de partida"}</button></div>
+   ${c.summary&&comp?coachSummaryHtml(c,allies,enemies,comp.picked.map(s=>s.id)):""}</div>`;
+ }
+ const size=c.partySize==="full"?roles.length:c.partySize;
+ return `<section class="hx-detail coach">
+  <h2 class="hx-title">COACH <span>DE PARTIDA</span></h2>
+  <p class="mut">Elige mapa, rango, formato y equipos: te digo qué jugar y por qué, en vivo. <b>En pruebas</b>: convive con Recomendación mientras Maykzzz decide.</p>
+  <div class="coach-steps">
+   <div class="coach-step"><h3><span>1</span> Modo y formato</h3>
+    ${seg("party",[["solo","👤 Solo"],["team","👥 En equipo"]])}
+    ${seg("format",[["5v5","5v5 · 1-2-2"],["6v6","6v6 · 2-2-2"]])}
+    ${c.format==="6v6"?`<p class="small mut">⚠️ Los counters son datos 5v5; en 6v6 la recomendación es orientativa.</p>`:""}
+    ${c.party==="team"?`<div class="hx-seg coach-seg">${[[2,"Dúo"],[3,"Trío"],["full","Equipo completo"]].map(([v,l])=>`<button class="${String(c.partySize)===String(v)?"on":""}" onclick="coachState().partySize=${typeof v==="string"?`'${v}'`:v};coachState().seed=0;VIEWS.heroes()">${l}</button>`).join("")}</div>
+     ${Array.from({length:size},(_,i)=>`<div class="coach-player-row"><b>Jugador ${i+1}</b>
+      <select onchange="coachState().playerRoles[${i}]=this.value;coachState().playerFixed[${i}]='';VIEWS.heroes()">${["Tanque","DPS","Support"].map(r=>`<option ${c.playerRoles[i]===r?"selected":""} value="${r}">${r==="DPS"?"Daño":r}</option>`).join("")}</select>
+      <select onchange="coachState().playerFixed[${i}]=this.value;VIEWS.heroes()"><option value="">héroe libre</option>${heroOptions(c.playerRoles[i],c.playerFixed[i])}</select></div>`).join("")}`:""}
+   </div>
+   <div class="coach-step"><h3><span>2</span> Mapa y rango</h3>
+    <label class="coach-field">Mapa<select onchange="coachSet('map',this.value)"><option value="">— elegir mapa —</option>${mapOpts}</select></label>
+    ${m&&m.sides?seg("side",[["Ataque","⚔️ Ataque"],["Defensa","🛡️ Defensa"]]):""}
+    ${m?`<p class="small mut">Fuertes en ${esc(m.name)} según la fuente: ${["Tanque","DPS","Support"].map(r=>m.best[r]?`${r==="DPS"?"Daño":r}: <b>${esc(heroById(m.best[r][0]).name)}</b> ${String(m.best[r][1]).replace(".",",")} %`:`${r==="DPS"?"Daño":r}: nadie destaca`).join(" · ")}</p>`:""}
+    <label class="coach-field">Tu rango<select onchange="coachSet('rank',this.value)"><option value="">— elegir rango —</option>${COACH_RANKS.map(r=>`<option ${c.rank===r?"selected":""}>${r}</option>`).join("")}</select></label>
+   </div>
+   ${c.party==="solo"?`<div class="coach-step"><h3><span>3</span> Tu rol</h3>
+    ${seg("role",[["Tanque","🛡️ Tanque"],["DPS","⚔️ Daño"],["Support","💉 Support"]])}
+    <label class="coach-field">…o ya sé mi héroe<select onchange="coachSet('fixed',this.value)"><option value="">— pedir recomendación —</option>${HEROES.map(h=>`<option value="${h.id}" ${c.fixed===h.id?"selected":""}>${esc(h.name)} · ${h.role==="DPS"?"Daño":esc(h.role)}</option>`).join("")}</select></label>
+   </div>`:""}
+   <div class="coach-step"><h3><span>${c.party==="solo"?4:3}</span> Baneos (máx. 5)</h3>
+    <div class="coach-bans">${c.bans.map(id=>`<button type="button" class="hx-voice-chip coach-ban-chip" onclick="coachUnban('${id}')" title="Quitar baneo"><img src="assets/heroes/${id}.png" alt="">🚫 ${esc(heroById(id).name)} ✕</button>`).join("")||`<span class="small mut">Sin baneos.</span>`}</div>
+    ${c.bans.length<5?`<label class="hx-search coach-ban-search">🔎<input type="search" placeholder="Buscar héroe para banear…" value="${esc(c.banQ)}"
+      oninput="coachState().banQ=this.value;VIEWS.heroes();const e=document.querySelector('.coach-ban-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
+     ${c.banQ?`<div class="coach-ban-list">${banList.slice(0,8).map(h=>`<button type="button" onclick="coachBan('${h.id}');coachState().banQ='';VIEWS.heroes()"><img src="assets/heroes/${h.id}.png" alt="">${esc(h.name)}</button>`).join("")||`<span class="small mut">Ningún héroe con ese nombre.</span>`}</div>`:""}`:""}
+   </div>
+   <div class="coach-step coach-teams"><h3><span>${c.party==="solo"?5:4}</span> Equipos</h3>
+    <div class="coach-ocr"><b>📸 Captura (beta)</b>
+     <span class="small mut">Sube o pega (Ctrl+V) una captura de la selección de héroes o del Tab y relleno los huecos. La imagen se lee en tu navegador, no se sube a ningún servidor.</span>
+     <div class="row"><div class="hx-seg coach-seg">${[["enemy","Equipo rival"],["ally","Mi equipo"]].map(([v,l])=>`<button class="${c.ocrTarget===v?"on":""}" onclick="coachSet('ocrTarget','${v}')">${l}</button>`).join("")}</div>
+     <label class="btn ghost coach-ocr-btn">${c.ocrBusy?"Leyendo…":"Subir captura"}<input type="file" accept="image/*" hidden ${c.ocrBusy?"disabled":""} onchange="coachOcrFile(this.files[0])"></label></div>
+     ${c.ocrMsg?`<p class="small coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}</div>
+    <div class="hx-comp coach-comp">
+     <div class="hx-comp-col"><h3>🟦 Tu equipo${c.party==="solo"?" (sin ti)":""}</h3>${coachSlotHtml("ally",soloAllyRoles,c.ally)}</div>
+     <div class="hx-vs-big">VS</div>
+     <div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${coachSlotHtml("enemy",roles,c.enemy)}</div>
+    </div>
+   </div>
+  </div>
+  ${panel}
+  <p class="small mut">Counters: Counterwatch, partidas reales 5v5 todos los rangos, leído el 29 dic 2026 (rating 0 empate, de 8 counter duro). Perks de cada héroe en su ficha y en Perks. ${COACH_MAP_NOTE}</p>
+  <p class="small mut">${COACH_RANK_NOTE} ${COACH_SYN_NOTE}</p>
+ </section>`;
+}
 VIEWS.heroes=function(){
  if(!heroesAccess()){
   if(!AUTH.checked){
@@ -5453,7 +5812,7 @@ VIEWS.heroes=function(){
   return;
  }
  const modes=[["fichas","📇 Fichas"],["counters","🎯 Counters"],
-  ["equipos","🛡️ Equipos 5v5"],["recomendacion","🧭 Recomendación"],["perks","⭐ Perks"]];
+  ["equipos","🛡️ Equipos 5v5"],["recomendacion","🧭 Recomendación"],["perks","⭐ Perks"],["coach","🎧 Coach"]];
  $("#main").innerHTML=`<div class="hx-wrap">
   <div class="hx-banner"><div><div class="hx-eyebrow">🦸 META · COUNTERS Y PERKS</div>
    <h1>HÉROES <span>Y COUNTERS</span></h1>
@@ -5462,7 +5821,7 @@ VIEWS.heroes=function(){
   <div class="hx-tabs">${modes.map(([id,label])=>`<button class="${heroUI.mode===id?"on":""}"
    onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
   ${heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
-    heroUI.mode==="equipos"?heroComp():heroUI.mode==="recomendacion"?heroRec():heroPerks()}
+    heroUI.mode==="equipos"?heroComp():heroUI.mode==="recomendacion"?heroRec():heroUI.mode==="coach"?heroCoach():heroPerks()}
   <p class="small mut hx-src">Fuentes: counters Counterwatch (29-dic-2026, partidas reales 5v5 todos los rangos; los que más le ganan con su rating, 0 = empate y de 8 en adelante counter duro) · perks en español wiki.counterpick.app/es-es (nombres y descripciones desde Blizzard) · % 🦊 OW Kitsune (28-dic-2026, ver nota en cada ficha).
   Ojo: Counterwatch mide duelos y teamfights por muertes, así que un counter que bloquea sin matar (matriz de D.Va, paraguas de Hudson) puede salir más bajo de lo que se juega.</p></div>`;
 };

@@ -1,5 +1,19 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230q): nueva pestaña 🎧 Coach en
+> Héroes, al lado de Perks y dentro del candado de subs de Twitch.
+> Recomendador de pick en vivo por mapa (31 competitivos), rango
+> Bronce-Campeón, formato 5v5/6v6, modo Solo o En equipo
+> (dúo/trío/completo), baneos hasta 5, equipos por huecos de rol,
+> recomendaciones con estrellas y motivos, resumen de partida y
+> captura OCR beta en el navegador. Recomendación se queda como
+> está mientras Maykzzz prueba Coach. Fuentes: counters
+> Counterwatch 29-dic-2026; bonus de mapa solo para el héroe que
+> más gana por rol según win rates de Blizzard leídos el
+> 22-dic-2026 (tierlist.gg); rango y sinergias, ajuste editorial
+> orientativo etiquetado. Corrección: el canal en textos de
+> suscripción es Maykzzzplay, no Maykzzz.
+
 > 30 dic 2026 (caché v=20261230p): Héroes pasa a ser solo para
 > suscriptores de Twitch (ventajas de sub verificadas, incluida la
 > semana de gracia; Maykzzz como administrador entra siempre).

@@ -518,7 +518,7 @@ function normalizePersonalState(src){
  }
  const streak=personalNum(g.streak,10000);
  return{v:1,
-  game:{points:personalNum(g.points,1000000),streak,
+  game:{points:personalNum(g.points,1000000),lbEpoch:personalNum(g.lbEpoch,9007199254740991),streak,
    bestStreak:Math.max(streak,personalNum(g.bestStreak,10000)),
    lastDay:personalDayOk(g.lastDay)?g.lastDay:"",results,resetDays},
   packs:personalNum(s.packs,1000000),collection,
@@ -571,8 +571,12 @@ function mergePersonalStates(a,b){
  const later=x.game.lastDay===y.game.lastDay?null:
   (x.game.lastDay>y.game.lastDay?x:y);
  const streak=later?later.game.streak:Math.max(x.game.streak,y.game.streak);
+ const lbEpoch=Math.max(x.game.lbEpoch||0,y.game.lbEpoch||0);
+ const lbPoints=(x.game.lbEpoch||0)===(y.game.lbEpoch||0)
+  ?Math.max(x.game.points,y.game.points)
+  :((x.game.lbEpoch||0)>(y.game.lbEpoch||0)?x.game.points:y.game.points);
  return normalizePersonalState({v:1,
-  game:{points:Math.max(x.game.points,y.game.points),streak,
+  game:{points:lbPoints,lbEpoch,streak,
    bestStreak:Math.max(x.game.bestStreak,y.game.bestStreak,streak),
    lastDay:later?later.game.lastDay:x.game.lastDay,results,resetDays},
   packs:Math.max(x.packs,y.packs),collection,
@@ -1077,7 +1081,7 @@ function publicProfilePayload(){
   battletag:S.duo.battletag||p.battletag||"",
   winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
-  gamePoints:S.game.points||0,gameStreak:S.game.streak||0,
+  gamePoints:S.game.points||0,lbEpoch:S.game.lbEpoch||0,gameStreak:S.game.streak||0,
   bestStreak:S.game.bestStreak||0,cardsOwned:Object.keys(S.collection).length,
   packsOpened:S.opened||0,platform:p.platform||S.duo.platform||"",hours:S.duo.hours||{},duoRoles:S.duo.roles||[],duoModes:S.duo.modes||[],
   presentation:S.duo.presentation||"",
@@ -2966,6 +2970,48 @@ VIEWS.juego=function(){
  </div><div id="gamebody"></div>`;
  ({reto:renderDaily,coleccion:renderCollection,retos:renderChallenges})[sub.juego]();
 };
+
+/* Registro semanal de la clasificación (30 dic 2026): al reiniciar
+   la semana, los 10 primeros se guardan con 10, 9, 8… 1 puntos
+   de registro, que se van sumando semana a semana. Esa puntuación
+   servirá para sorteos futuros. Solo Maykzzz reinicia, cuando él
+   diga. */
+async function openLbRegistry(){
+ let weeks=[];
+ try{const r=await fetch("/api/leaderboard/registry",{cache:"no-store"});
+  const d=await r.json().catch(()=>null);if(d?.ok)weeks=d.weeks||[]}catch(e){}
+ const totals={};
+ for(const w of weeks)for(const t of w.top||[])totals[t.name]=(totals[t.name]||0)+(t.award||0);
+ const totalList=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+ modal(`<h2>📒 Registro de la clasificación</h2>
+  <p class="mut">Cada semana, los 10 primeros de la clasificación ganan puntos de registro: 10 el primero, 9 el segundo, 8 el tercero… hasta 1 el décimo. Se van sumando semana a semana.</p>
+  ${totalList.length?`<h3>Puntuación acumulada</h3>
+   <div class="duo-seen-list">${totalList.map(([name,pts],i)=>`<div class="duo-seen-row">
+    <span class="lb-pos p${i+1}">${i+1}</span>
+    <div style="flex:1;min-width:0"><b>${esc(name)}</b></div>
+    <b>${pts} pts</b></div>`).join("")}</div>`:'<p class="mut">Todavía no hay ninguna semana cerrada.</p>'}
+  ${weeks.map(w=>`<h3>Semana ${w.n}</h3>
+   <div class="duo-seen-list">${(w.top||[]).map((t,i)=>`<div class="duo-seen-row">
+    <span class="lb-pos p${i+1}">${i+1}</span>
+    <div style="flex:1;min-width:0"><b>${esc(t.name)}</b>
+     <div class="small mut">${t.points} pts en la clasificación</div></div>
+    <b>+${t.award}</b></div>`).join("")}</div>`).join("")}
+  <p class="small mut" style="margin-top:12px">Esta puntuación servirá para realizar sorteos futuros.</p>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" onclick="closeModal()">Cerrar</button></div>`);
+}
+async function resetLbWeek(){
+ if(!confirm("¿Reiniciar la clasificación? Los 10 primeros quedan guardados en el registro con 10, 9, 8… 1 puntos, y todo el mundo vuelve a 0."))return;
+ try{
+  const r=await fetch("/api/leaderboard/reset",{method:"POST",credentials:"same-origin",
+   headers:{"content-type":"application/json"},body:"{}"});
+  const d=await r.json().catch(()=>null);
+  if(d?.ok){
+   S.game.points=0;S.game.lbEpoch=d.epoch;save();
+   notify("↺ Semana reiniciada","La semana "+d.week+" quedó en el registro y la clasificación vuelve a 0.");
+   if(tab==="juego")VIEWS.juego();
+  }else notify("↺ Reiniciar semana","No se ha podido reiniciar. ¿Estás conectado como administrador?");
+ }catch(e){notify("↺ Reiniciar semana","No se ha podido reiniciar.")}
+}
 function leaderboardHtml(){
  const tot=gameTotals(),p=S.profile;
  const row=p?`<div class="lb-row me"><span class="lb-pos p1">1</span>
@@ -2978,6 +3024,10 @@ function leaderboardHtml(){
  return `<aside class="card leaderboard"><h3><span class="ic">🏆</span> Clasificación</h3>
   <p class="small" style="margin:4px 0 10px">Por puntos totales del juego diario, toda la comunidad.</p>
   <div id="lb-community">${row}</div>
+  <div class="row" style="margin-top:10px">
+   <button type="button" class="btn ghost small-btn" onclick="openLbRegistry()">📒 Ver registro</button>
+   ${isAdmin()?`<button type="button" class="btn small-btn" onclick="resetLbWeek()">↺ Reiniciar semana</button>`:""}
+  </div>
   <p class="small">Nuevo reto en <b data-cd="day">${countdown(nextMidnightMadrid())}</b> (00:00 hora española)</p>
  </aside>`;
 }
@@ -4304,7 +4354,7 @@ function localMember(){
   team:myTeam()?.name||"",heroes:p.heroes||[],instagram:p.instagram||"",twitch:p.twitch||"",
   discord:p.discord||"",battletag:p.battletag||"",winsSolo:S.wins.solo||0,winsTeam:S.wins.team||0,
   badges:badges().filter(b=>b.got).map(b=>({name:b.name,icon:b.icon,level:b.level})),
-  gamePoints:S.game.points||0,gameStreak:S.game.streak||0,bestStreak:S.game.bestStreak||0,
+  gamePoints:S.game.points||0,lbEpoch:S.game.lbEpoch||0,gameStreak:S.game.streak||0,bestStreak:S.game.bestStreak||0,
   cardsOwned:Object.keys(S.collection).length,packsOpened:S.opened||0,
   platform:p.platform||S.duo.platform||"",presentation:S.duo.presentation||"",hours:S.duo.hours||{},duoRoles:S.duo.roles||[],duoModes:S.duo.modes||[],
   flashUntil:S.duo.flashUntil>Date.now()?S.duo.flashUntil:0};

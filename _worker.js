@@ -903,7 +903,8 @@ async function syncProfile(env, request) {
       JSON.stringify(cleanBadges(body?.badges)),
       flashUntil > now ? flashUntil : 0,
       now, now,
-      cleanCount(body?.gamePoints),
+      (await lbEpochNow(db)) > Math.floor(Number(body?.lbEpoch) || 0)
+        ? 0 : cleanCount(body?.gamePoints),
       Math.min(10000, cleanCount(body?.gameStreak)),
       Math.min(10000, cleanCount(body?.bestStreak)),
       Math.min(55, cleanCount(body?.cardsOwned)),
@@ -1170,7 +1171,8 @@ function cleanPersonalState(src) {
   }
   const streak = personalNum(g.streak, 10000);
   return { v: 1,
-    game: { points: personalNum(g.points, 1000000), streak,
+    game: { points: personalNum(g.points, 1000000),
+      lbEpoch: personalNum(g.lbEpoch, 9007199254740991), streak,
       bestStreak: Math.max(streak, personalNum(g.bestStreak, 10000)),
       lastDay: personalDayOk(g.lastDay) ? g.lastDay : "", results, resetDays },
     packs: personalNum(s.packs, 1000000), collection,
@@ -1230,8 +1232,12 @@ function mergePersonalStates(a, b) {
     (x.game.lastDay > y.game.lastDay ? x : y);
   const streak = later ? later.game.streak :
     Math.max(x.game.streak, y.game.streak);
+  const lbEpoch = Math.max(x.game.lbEpoch || 0, y.game.lbEpoch || 0);
+  const lbPoints = (x.game.lbEpoch || 0) === (y.game.lbEpoch || 0)
+    ? Math.max(x.game.points, y.game.points)
+    : ((x.game.lbEpoch || 0) > (y.game.lbEpoch || 0) ? x.game.points : y.game.points);
   return cleanPersonalState({ v: 1,
-    game: { points: Math.max(x.game.points, y.game.points), streak,
+    game: { points: lbPoints, lbEpoch, streak,
       bestStreak: Math.max(x.game.bestStreak, y.game.bestStreak, streak),
       lastDay: later ? later.game.lastDay : x.game.lastDay, results, resetDays },
     packs: Math.max(x.packs, y.packs), collection,
@@ -2530,6 +2536,66 @@ async function battlenetUser(env, code, redirectUri) {
   };
 }
 
+
+/* Registro semanal de la clasificación (30 dic 2026): Maykzzz
+   reinicia la semana cuando él diga; los 10 primeros quedan en
+   el registro con 10..1 puntos que se suman entre semanas, y la
+   clasificación vuelve a 0 para todos. La época (lbEpoch) impide
+   que un cliente viejo resucite los puntos anteriores. */
+async function lbRegistry(db) {
+  try {
+    const row = await db.prepare(
+      "SELECT data FROM shared_collections WHERE name='lb_registry'").first();
+    const d = row ? JSON.parse(row.data) : null;
+    if (d && Array.isArray(d.weeks)) return { epoch: Number(d.epoch) || 0, weeks: d.weeks };
+  } catch { /* sin registro aún */ }
+  return { epoch: 0, weeks: [] };
+}
+async function lbEpochNow(db) { return (await lbRegistry(db)).epoch; }
+async function lbRegistryGet(env) {
+  const db = await getDb(env);
+  if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  const reg = await lbRegistry(db);
+  return json({ ok: true, epoch: reg.epoch, weeks: reg.weeks });
+}
+async function lbReset(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  if (!isAdmin(env, auth.user)) return json({ ok: false, error: "no_admin" }, 403);
+  const db = auth.db, now = Date.now();
+  const reg = await lbRegistry(db);
+  const { results } = await db.prepare(
+    `SELECT profile_name, game_points FROM users
+     WHERE game_points > 0 ORDER BY game_points DESC LIMIT 10`).all();
+  const top = (results || []).map((r, i) => ({
+    name: cleanText(r.profile_name, 60) || "Jugador",
+    points: cleanCount(r.game_points), award: 10 - i }));
+  const week = { n: reg.weeks.length + 1, at: now, top };
+  const next = { epoch: now, weeks: [...reg.weeks, week] };
+  await db.prepare(
+    `INSERT INTO shared_collections(name,data,version,updated_at)
+     VALUES('lb_registry',?,1,?)
+     ON CONFLICT(name) DO UPDATE SET data=excluded.data,
+       version=shared_collections.version+1, updated_at=excluded.updated_at`)
+    .bind(JSON.stringify(next), now).run();
+  await db.prepare("UPDATE users SET game_points = 0").run();
+  const { results: states } = await db.prepare(
+    "SELECT provider, provider_id, data FROM personal_states").all();
+  for (const row of states || []) {
+    try {
+      const st = JSON.parse(row.data);
+      if (st && st.game) {
+        st.game.points = 0; st.game.lbEpoch = now;
+        await db.prepare(
+          `UPDATE personal_states SET data = ?, revision = revision + 1,
+             updated_at = ? WHERE provider = ? AND provider_id = ?`)
+          .bind(JSON.stringify(st), now, row.provider, row.provider_id).run();
+      }
+    } catch { /* estado ilegible: se deja como está */ }
+  }
+  return json({ ok: true, epoch: now, week: week.n, top });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2596,6 +2662,8 @@ export default {
     if (path === "/api/tier" && request.method === "GET") return getTier(env, request);
     if (path === "/api/tier" && request.method === "POST") return putTier(env, request);
     if (path === "/api/tier/community" && request.method === "GET") return getTierCommunity(env);
+    if (path === "/api/leaderboard/registry" && request.method === "GET") return lbRegistryGet(env);
+    if (path === "/api/leaderboard/reset" && request.method === "POST") return lbReset(env, request);
     if (path === "/api/admin/panel") return adminPanel(env, request);
     if (path === "/api/sub/pack" && (request.method === "GET" || request.method === "POST")) return subPack(env, request);
     if (path === "/api/perks/votes" && request.method === "GET") return perkVotes(env, request);

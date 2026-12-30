@@ -1724,7 +1724,7 @@ function drawTeamImgEditor(){
   </div></div>
   <p class="small">Así quedará dentro del hexágono. Ajusta zoom y posición a tu gusto.</p>`;
 }
-function saveTeam(id){
+async function saveTeam(id){
  if(id&&!captainOnly(S.teams.find(t=>t.id===id)))return;
  const name=$("#tm-name").value.trim();if(!name){alert("Pon un nombre al equipo");return}
  const data={name,tag:$("#tm-tag").value.trim().toUpperCase(),desc:$("#tm-desc").value.trim(),
@@ -1734,9 +1734,20 @@ function saveTeam(id){
  if(id){Object.assign(S.teams.find(t=>t.id===id),data)}
  else{const members=[null,null,null,null,null,null,null];
   members[+$("#tm-slot").value]={name:S.profile.name,rank:S.profile.rank};
-  S.teams.unshift({id:uid(),...data,captain:S.profile.name,members,wins:0,losses:0,requests:[]});
-  notify("Equipo creado","Tu equipo «"+name+"» ya está en la lista. Comparte la página para llenar los huecos.");}
+  var newTeam={id:uid(),...data,captain:S.profile.name,members,wins:0,losses:0,requests:[]};
+  S.teams.unshift(newTeam);}
  save();closeModal();go(id?"miequipo":"equipos");
+ if(!id){
+  let res=await pushShared("teams");
+  if(!res.ok&&res.status===409){
+   // Alguien guardó a la vez: se recarga lo bueno y se reintenta
+   // una vez con el equipo nuevo encima, sin pisar nada.
+   if(!S.teams.some(t=>t.id===newTeam.id))S.teams.unshift(newTeam);
+   sharedHashes.teams="";res=await pushShared("teams");
+  }
+  if(res.ok)notify("Equipo creado","Tu equipo «"+name+"» ya está en la lista. Comparte la página para llenar los huecos.");
+  else notify("Equipo no creado","No se ha podido guardar tu equipo en el servidor ("+(res.error||"sin conexión")+"). Recarga la página e inténtalo otra vez; si sigue igual, avisa a Maykzzzplay.");
+ }
 }
 function leaveTeam(id){
  const t=S.teams.find(x=>x.id===id);
@@ -6673,27 +6684,28 @@ function applyShared(name,data){
  S[name]=data;
 }
 async function pushShared(name){
- if(!AUTH.user||sharedApplying)return;
- if(["giveaways","challenges","notices"].includes(name)&&!isAdmin())return;
+ if(!AUTH.user||sharedApplying)return{ok:false};
+ if(["giveaways","challenges","notices"].includes(name)&&!isAdmin())return{ok:false};
  // Nunca empujar antes de la primera descarga: una copia local
  // vacía/vieja no debe pisar lo de la comunidad.
- if(!sharedReady){setTimeout(()=>pushShared(name),1000);return}
+ if(!sharedReady){await new Promise(r=>setTimeout(r,1000));return pushShared(name)}
  const data=sharedData(name),hash=JSON.stringify(data);
- if(hash===sharedHashes[name])return;
+ if(hash===sharedHashes[name])return{ok:true};
  sharedHashes[name]=hash;
  try{const r=await fetch("/api/shared",{method:"POST",credentials:"same-origin",
   headers:{"content-type":"application/json"},
   body:JSON.stringify({name,data,baseVersion:sharedVersions[name]||0})});
   const d=await r.json().catch(()=>null);
-  if(d?.ok)sharedVersions[name]=d.version;
+  if(d?.ok){sharedVersions[name]=d.version;return{ok:true}}
   else{sharedHashes[name]="";
    // Versión vieja o sin permiso: el servidor no ha tocado nada;
    // se recarga lo bueno y ese cambio concreto hay que repetirlo.
    await pullShared();
    if((r.status===409||r.status===403)&&Date.now()-(window._sharedWarnAt||0)>8000){
     window._sharedWarnAt=Date.now();
-    notify("↻ Datos actualizados","Había cambios más nuevos en la comunidad y no se ha guardado ese último cambio. Revísalo y repítelo si hace falta.");}}
- }catch(e){sharedHashes[name]=""}
+    notify("↻ Datos actualizados","Había cambios más nuevos en la comunidad y no se ha guardado ese último cambio. Revísalo y repítelo si hace falta.");}
+   return{ok:false,error:d?.error||"",status:r.status}}
+ }catch(e){sharedHashes[name]="";return{ok:false,error:"red"}}
 }
 function scheduleSharedSync(){
  if(!AUTH.user)return;

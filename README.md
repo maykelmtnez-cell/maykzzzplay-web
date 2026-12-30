@@ -1,5 +1,20 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230f): el reto semanal se verifica de
+> verdad en el servidor (POST /api/challenge/check). Antes el botón
+> «Comprobar ahora» sumaba +1 por clic sin consultar Battle.net.
+> Ahora hace falta el Battle.net oficial vinculado por OAuth (el
+> BattleTag escrito a mano solo sale en la tarjeta) y el perfil de
+> carrera en público; el servidor lee las victorias totales vía
+> OverFast API (no oficial, cachea ~1 h). La primera comprobación
+> fija el punto de partida (baseline) y el progreso empieza en 0,
+> reseteando lo inflado a clics; después cuentan las victorias
+> nuevas. Sobres una sola vez en servidor (awarded), cooldown de
+> 60 s entre comprobaciones, y la sincronización personal ya no
+> puede inflar progreso/completado de retos: manda lo guardado en
+> servidor. Retos ya completados y sobres ya ganados antes del
+> arreglo se respetan y no se quitan.
+
 > 28 dic 2026 (caché v=20261228w): Counters deja el diseño de pares
 > ganador > flecha > perdedor con cruz (eso se queda solo en los
 > cruces de Equipos 5v5) y se ve igual que Fichas: arte principal

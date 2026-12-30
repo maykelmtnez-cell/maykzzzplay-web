@@ -1021,18 +1021,57 @@ function pickPersonalBlock(x,y,emptyFn){
  if(emptyFn(x))return y;if(emptyFn(y))return x;
  return (y.at||0)>(x.at||0)?y:x;
 }
+/* Retos semanales verificados de verdad (30 dic 2026): antes el
+   botón «Comprobar ahora» sumaba +1 por clic sin consultar nada.
+   Ahora solo el servidor (POST /api/challenge/check) crea la marca
+   de verificación: baseline = victorias totales del perfil público
+   en la primera comprobación real, lastWins/checkedAt = última
+   lectura y awarded = sobres ya dados por el servidor. Una entrada
+   verificada manda sobre cualquier copia antigua o inflada a clics:
+   su progreso NO se fusiona con max() contra copias sin verificar. */
+function isVerifiedChallenge(e){
+ return !!e&&e.baseline!==undefined&&e.baseline!==null&&e.baseline!==""&&
+  Number.isFinite(Number(e.baseline));
+}
 function cleanChallengeProgress(v){
  const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
  for(const id of Object.keys(raw).slice(0,100)){
   const c=raw[id];if(!c||typeof c!=="object")continue;
-  out[personalText(id,60)]={progress:personalNum(c.progress,100000),done:c.done===true};
+  const e={progress:personalNum(c.progress,100000),done:c.done===true};
+  if(isVerifiedChallenge(c)){
+   e.baseline=personalNum(c.baseline,1000000);
+   e.lastWins=personalNum(c.lastWins,1000000);
+   e.checkedAt=personalAt(c.checkedAt);
+   e.awarded=c.awarded===true;
+  }
+  out[personalText(id,60)]=e;
  }return out;
 }
 function mergeChallengeProgress(a,b){
  const out={};
- for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])])
-  out[id]={progress:Math.max(a?.[id]?.progress||0,b?.[id]?.progress||0),
-   done:!!(a?.[id]?.done||b?.[id]?.done)};
+ for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])]){
+  const x=a?.[id],y=b?.[id];
+  const vx=isVerifiedChallenge(x),vy=isVerifiedChallenge(y);
+  if(vx&&vy){
+   /* Dos lecturas reales (p. ej. cuentas vinculadas después): manda
+      la más reciente, pero un reto ya completado y sus sobres ya
+      dados no se pierden. */
+   const win=(y.checkedAt||0)>(x.checkedAt||0)?y:
+    (x.checkedAt||0)>(y.checkedAt||0)?x:
+    ((y.progress||0)>(x.progress||0)?y:x);
+   out[id]={...win,progress:personalNum(win.progress,100000),
+    done:!!(x.done||y.done),awarded:!!(x.awarded||y.awarded)};
+  }else if(vx||vy){
+   const win=vx?x:y;
+   out[id]={...win,progress:personalNum(win.progress,100000),
+    done:win.done===true};
+  }else if(x||y){
+   /* Sin verificar en ningún lado: fusión antigua sin borrar, para
+      no perder progreso anterior al arreglo que aún no subiera. */
+   out[id]={progress:Math.max(x?.progress||0,y?.progress||0),
+    done:!!(x?.done||y?.done)};
+  }
+ }
  return out;
 }
 function cleanPersonalNotices(v){
@@ -1234,8 +1273,18 @@ async function putPersonalState(env, request) {
   state.profile = pickPersonalBlock(existing?.profile, state.profile, profileBlockEmpty);
   state.duo = pickPersonalBlock(existing?.duo, state.duo, duoBlockEmpty);
   state.comp = pickPersonalBlock(existing?.comp, state.comp, compBlockEmpty);
-  state.challengeProgress = mergeChallengeProgress(
-    existing?.challengeProgress, state.challengeProgress);
+  /* Retos semanales: el servidor manda. Las entradas ya guardadas
+     (verificadas o antiguas) no se tocan desde el cliente, así una
+     copia inflada a clics o con marcas de verificación inventadas
+     no pisa lo verificado ni crea progreso. Solo se aceptan entradas
+     nuevas sin marcas, para no perder progreso anterior al arreglo
+     del 30 dic 2026 que aún no hubiera subido. Las marcas
+     baseline/awarded solo las crea /api/challenge/check. */
+  const keptChallenges = { ...(existing?.challengeProgress || {}) };
+  for (const [id, entry] of Object.entries(state.challengeProgress || {}))
+    if (!(id in keptChallenges))
+      keptChallenges[id] = { progress: entry.progress, done: entry.done };
+  state.challengeProgress = keptChallenges;
   state.notices = mergePersonalNotices(existing?.notices, state.notices);
   state.seenFlags = { ...(existing?.seenFlags || {}), ...state.seenFlags };
   const cleaned = cleanPersonalState(state);
@@ -1260,6 +1309,165 @@ async function putPersonalState(env, request) {
   }
   return json({ ok: true, revision: nextRevision, updatedAt: now });
 }
+/* ---------- Reto semanal verificado de verdad (30 dic 2026) ----------
+   Antes el botón «Comprobar ahora» sumaba +1 por clic en el cliente
+   sin consultar Battle.net: se podía llegar a 800/1000 clicando.
+   Ahora la comprobación es del servidor:
+   - Sesión obligatoria y BattleTag SOLO el de la cuenta Battle.net
+     vinculada por OAuth (linked.battlenet); el escrito a mano en el
+     perfil no vale (podría ser el de otra persona).
+   - El reto (goal/reward) se lee del estado compartido en D1, nunca
+     de lo que mande el cliente.
+   - Victorias totales del perfil público vía OverFast API (no
+     oficial, cachea ~1 h): general.games_won.
+   - Primera comprobación válida fija baseline = victorias totales
+     de ese momento y progreso 0 (resetea lo inflado a clics); las
+     siguientes: progreso = total - baseline, acotado al goal.
+   - Al llegar al goal, sobres una sola vez (awarded) en servidor.
+   - Un reto ya marcado done antes del arreglo se respeta y no da
+     sobres otra vez; los sobres ya ganados no se quitan.
+   - Cooldown de 60 s por usuario/reto devolviendo el último
+     resultado, para no martillear OverFast. */
+async function fetchOverfastWins(battletag) {
+  const fail = (code) => { const e = new Error(code); e.code = code; return e; };
+  const id = encodeURIComponent(battletag.replace("#", "-"));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  let res;
+  try {
+    res = await fetch(
+      `https://overfast-api.tekrop.fr/players/${id}/stats/summary`,
+      { headers: { accept: "application/json" }, signal: ctrl.signal });
+  } catch { throw fail("api_no_disponible"); }
+  finally { clearTimeout(timer); }
+  if (res.status === 404 || res.status === 403) throw fail("perfil_privado");
+  if (!res.ok) throw fail("api_no_disponible");
+  let data;
+  try { data = await res.json(); } catch { throw fail("api_no_disponible"); }
+  const raw = data?.general?.games_won ?? data?.general?.gamesWon ??
+    data?.games_won ?? data?.gamesWon;
+  if ((typeof raw !== "number" && typeof raw !== "string") ||
+      raw === "" || !Number.isFinite(Number(raw)) || Number(raw) < 0)
+    throw fail("api_no_disponible");
+  return Math.floor(Number(raw));
+}
+async function checkChallenge(env, request) {
+  const auth = await requireAccount(env, request);
+  if (auth.error) return auth.error;
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: "json_invalido",
+    message: "No se ha podido leer la petición. Recarga la página y vuelve a intentarlo." }, 400); }
+  const challengeId = cleanText(body?.challengeId, 60);
+  if (!challengeId)
+    return json({ ok: false, error: "reto_no_valido",
+      message: "No se ha indicado qué reto comprobar." }, 400);
+  const battletag = cleanBattletag(auth.user?.linked?.battlenet?.battletag);
+  if (!battletag)
+    return json({ ok: false, error: "sin_battlenet_oficial",
+      message: "Para verificar el reto necesitas tu Battle.net oficial vinculado: vincúlalo desde Mi perfil o inicia sesión con Battle.net. El BattleTag escrito a mano en tu perfil solo sale en tu tarjeta y no vale para los retos." }, 400);
+  const shared = await auth.db.prepare(
+    "SELECT data FROM shared_collections WHERE name='challenges'").first();
+  const challenge = parseJsonArray(shared?.data)
+    .find((c) => c && String(c.id) === challengeId);
+  if (!challenge)
+    return json({ ok: false, error: "reto_no_existe",
+      message: "Ese reto ya no existe. Recarga la página para ver los retos de esta semana." }, 404);
+  const goal = Math.min(100000,
+    Math.max(1, Math.floor(Number(challenge.goal) || 0) || 1));
+  const reward = Math.min(100,
+    Math.max(0, Math.floor(Number(challenge.reward) || 0)));
+  const title = cleanText(challenge.title, 160) || "Reto semanal";
+  const resultOf = (entry, extra) => json({ ok: true, challengeId, title,
+    goal, reward, progress: entry.progress, done: entry.done,
+    baseline: entry.baseline, totalWins: entry.lastWins,
+    lastWins: entry.lastWins, checkedAt: entry.checkedAt, ...extra });
+  // Ya completado verificado o comprobado hace nada: sin llamar a
+  // OverFast otra vez (cooldown de 60 s por usuario/reto).
+  const row0 = await personalStateRow(auth.db, auth.account);
+  const entry0 = parsePersonalRow(row0)?.challengeProgress?.[challengeId];
+  if (isVerifiedChallenge(entry0) && entry0.done)
+    return resultOf(entry0, { cached: true,
+      message: "Este reto ya está completado y verificado. Los sobres ya se dieron una vez." });
+  if (isVerifiedChallenge(entry0) && entry0.checkedAt &&
+      Date.now() - entry0.checkedAt < 60000)
+    return resultOf(entry0, { cached: true,
+      message: `Acabas de comprobarlo hace nada. Tu progreso verificado es ${entry0.progress}/${goal}; espera un minuto entre comprobaciones (las partidas recientes pueden tardar hasta ~1 h en reflejarse).` });
+  let wins;
+  try { wins = await fetchOverfastWins(battletag); }
+  catch (e) {
+    if (e?.code === "perfil_privado")
+      return json({ ok: false, error: "perfil_privado_o_no_encontrado",
+        message: "No se ha podido leer tu perfil de carrera: puede estar en privado o no encontrarse. Ponlo en público en Overwatch (Opciones > Social > Perfil de carrera > Público) y vuelve a comprobar. Tu progreso no ha cambiado." }, 422);
+    return json({ ok: false, error: "api_no_disponible",
+      message: "No se pudo comprobar ahora, inténtalo en unos minutos. Tu progreso no ha cambiado." }, 502);
+  }
+  // Guardado condicionado a la revisión vista, con reintentos: si
+  // otro dispositivo guardó a la vez, se recalcula sobre lo nuevo y
+  // los sobres siguen dándose una sola vez (awarded).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await personalStateRow(auth.db, auth.account);
+    const revision = row?.revision || 0;
+    const state = parsePersonalRow(row) || cleanPersonalState(null);
+    const entry = state.challengeProgress[challengeId] ||
+      { progress: 0, done: false };
+    const now = Date.now();
+    let firstCheck = false, awardedNow = false;
+    let baseline, progress, done, awarded;
+    if (!isVerifiedChallenge(entry)) {
+      // Primera comprobación real: punto de partida y progreso a 0.
+      // Un done anterior al arreglo se respeta sin dar sobres otra vez.
+      firstCheck = true; baseline = wins; progress = 0;
+      done = entry.done === true; awarded = done;
+    } else {
+      baseline = entry.baseline;
+      progress = Math.max(0, Math.min(goal, wins - baseline));
+      done = entry.done === true || progress >= goal;
+      awarded = entry.awarded === true;
+      if (progress >= goal && !awarded) {
+        awarded = true; awardedNow = true;
+        state.packs = personalNum(state.packs + reward, 1000000);
+        if (entry.done !== true)
+          state.stats.challengesDone =
+            personalNum(state.stats.challengesDone + 1, 1000000);
+      }
+    }
+    state.challengeProgress[challengeId] =
+      { progress, done, baseline, lastWins: wins, checkedAt: now, awarded };
+    const cleaned = cleanPersonalState(state);
+    const data = JSON.stringify(cleaned);
+    const nextRevision = revision + 1;
+    const write = row
+      ? await auth.db.prepare(
+          `UPDATE personal_states SET data=?, revision=?, updated_at=?
+           WHERE provider=? AND provider_id=? AND revision=?`)
+          .bind(data, nextRevision, now, auth.account.provider,
+            String(auth.account.id), revision).run()
+      : await auth.db.prepare(
+          `INSERT OR IGNORE INTO personal_states
+             (provider, provider_id, data, revision, updated_at)
+           VALUES (?, ?, ?, ?, ?)`)
+          .bind(auth.account.provider, String(auth.account.id),
+            data, nextRevision, now).run();
+    if (write?.meta?.changes > 0) {
+      const saved = cleaned.challengeProgress[challengeId];
+      const message = firstCheck
+        ? `Punto de partida fijado: tienes ${wins} victorias totales y desde ahora cuentan las nuevas para «${title}». Tu progreso empieza en 0/${goal}; vuelve a comprobar tras jugar (las partidas recientes pueden tardar hasta ~1 h en reflejarse).`
+        : awardedNow
+        ? `¡Reto completado de verdad! ${progress}/${goal} victorias desde tu punto de partida. Has ganado ${reward} sobre(s), dados una sola vez.`
+        : done
+        ? `Reto completado: ${progress}/${goal}. Victorias totales leídas: ${wins}.`
+        : `Progreso verificado: ${progress}/${goal}. Victorias totales leídas: ${wins} (punto de partida: ${baseline}). Las partidas recientes pueden tardar hasta ~1 h en reflejarse.`;
+      return resultOf(saved, { firstCheck, awardedNow,
+        packs: cleaned.packs,
+        challengesDone: cleaned.stats.challengesDone,
+        revision: nextRevision, message });
+    }
+  }
+  return json({ ok: false, error: "version_conflicto",
+    message: "Se estaba guardando tu cuenta a la vez. Vuelve a comprobar en unos segundos; tu progreso no se ha perdido." }, 409);
+}
+
 function parseJsonArray(v) {
   try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; }
   catch { return []; }
@@ -2326,6 +2534,7 @@ export default {
     if (path === "/api/profile" && request.method === "POST") return syncProfile(env, request);
     if (path === "/api/personal-state" && request.method === "GET") return getPersonalState(env, request);
     if (path === "/api/personal-state" && request.method === "POST") return putPersonalState(env, request);
+    if (path === "/api/challenge/check" && request.method === "POST") return checkChallenge(env, request);
     if (path === "/api/members" && request.method === "GET") return members(env, request);
     if (path === "/api/messages" && request.method === "GET") return listConversations(env, request);
     if (path === "/api/messages" && request.method === "POST") return sendPrivateMessage(env, request);

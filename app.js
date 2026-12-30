@@ -320,18 +320,57 @@ function pickPersonalBlock(x,y,emptyFn){
  if(emptyFn(x))return y;if(emptyFn(y))return x;
  return (y.at||0)>(x.at||0)?y:x;
 }
+/* Retos semanales verificados de verdad (30 dic 2026): antes el
+   botón «Comprobar ahora» sumaba +1 por clic sin consultar nada.
+   Ahora solo el servidor (POST /api/challenge/check) crea la marca
+   de verificación: baseline = victorias totales del perfil público
+   en la primera comprobación real, lastWins/checkedAt = última
+   lectura y awarded = sobres ya dados por el servidor. Una entrada
+   verificada manda sobre cualquier copia antigua o inflada a clics:
+   su progreso NO se fusiona con max() contra copias sin verificar. */
+function isVerifiedChallenge(e){
+ return !!e&&e.baseline!==undefined&&e.baseline!==null&&e.baseline!==""&&
+  Number.isFinite(Number(e.baseline));
+}
 function cleanChallengeProgress(v){
  const out={};const raw=(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
  for(const id of Object.keys(raw).slice(0,100)){
   const c=raw[id];if(!c||typeof c!=="object")continue;
-  out[personalText(id,60)]={progress:personalNum(c.progress,100000),done:c.done===true};
+  const e={progress:personalNum(c.progress,100000),done:c.done===true};
+  if(isVerifiedChallenge(c)){
+   e.baseline=personalNum(c.baseline,1000000);
+   e.lastWins=personalNum(c.lastWins,1000000);
+   e.checkedAt=personalAt(c.checkedAt);
+   e.awarded=c.awarded===true;
+  }
+  out[personalText(id,60)]=e;
  }return out;
 }
 function mergeChallengeProgress(a,b){
  const out={};
- for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])])
-  out[id]={progress:Math.max(a?.[id]?.progress||0,b?.[id]?.progress||0),
-   done:!!(a?.[id]?.done||b?.[id]?.done)};
+ for(const id of[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])]){
+  const x=a?.[id],y=b?.[id];
+  const vx=isVerifiedChallenge(x),vy=isVerifiedChallenge(y);
+  if(vx&&vy){
+   /* Dos lecturas reales (p. ej. cuentas vinculadas después): manda
+      la más reciente, pero un reto ya completado y sus sobres ya
+      dados no se pierden. */
+   const win=(y.checkedAt||0)>(x.checkedAt||0)?y:
+    (x.checkedAt||0)>(y.checkedAt||0)?x:
+    ((y.progress||0)>(x.progress||0)?y:x);
+   out[id]={...win,progress:personalNum(win.progress,100000),
+    done:!!(x.done||y.done),awarded:!!(x.awarded||y.awarded)};
+  }else if(vx||vy){
+   const win=vx?x:y;
+   out[id]={...win,progress:personalNum(win.progress,100000),
+    done:win.done===true};
+  }else if(x||y){
+   /* Sin verificar en ningún lado: fusión antigua sin borrar, para
+      no perder progreso anterior al arreglo que aún no subiera. */
+   out[id]={progress:Math.max(x?.progress||0,y?.progress||0),
+    done:!!(x?.done||y?.done)};
+  }
+ }
  return out;
 }
 function cleanPersonalNotices(v){
@@ -513,10 +552,14 @@ function resetBlockHash(){blockHash={};stampPersonalBlocks()}
 function personalStateFromS(){
  stampPersonalBlocks();
  const challengeProgress={...(S.challengeProgress||{})};
- for(const c of S.challenges||[])
-  challengeProgress[c.id]={progress:Math.max(c.progress||0,
-   challengeProgress[c.id]?.progress||0),
-   done:!!(c.done||challengeProgress[c.id]?.done)};
+ for(const c of S.challenges||[]){
+  const e=challengeProgress[c.id];
+  /* Verificado en servidor: se manda tal cual; el progreso local
+     (p. ej. inflado a clics antes del arreglo) no lo toca. */
+  if(isVerifiedChallenge(e))challengeProgress[c.id]={...e};
+  else challengeProgress[c.id]={progress:Math.max(c.progress||0,
+   e?.progress||0),done:!!(c.done||e?.done)};
+ }
  return normalizePersonalState({game:S.game,packs:S.packs,
   collection:S.collection,credits:S.credits,opened:S.opened,
   wins:S.wins,stats:S.stats,seenBadges:S.seenBadges,
@@ -557,7 +600,9 @@ function applyPersonalState(state){
  S.challengeProgress=p.challengeProgress;
  for(const c of S.challenges||[]){
   const cp=p.challengeProgress[c.id];
-  if(cp){c.progress=Math.max(c.progress||0,cp.progress);c.done=!!(c.done||cp.done)}
+  if(!cp)continue;
+  if(isVerifiedChallenge(cp)){c.progress=cp.progress;c.done=cp.done}
+  else{c.progress=Math.max(c.progress||0,cp.progress);c.done=!!(c.done||cp.done)}
  }
  const readIds=new Set(p.notices.readIds);
  const personalById=new Map(p.notices.personal.map(n=>[n.id,n]));
@@ -1155,6 +1200,8 @@ VIEWS.inicio=function(){
  const cards=Object.keys(S.collection).length;
  const got=badges().filter(b=>b.got).length;
  const challenge=S.challenges.find(c=>!c.done)||S.challenges[0];
+ const challengeCp=challenge?S.challengeProgress?.[challenge.id]:null;
+ const challengeProgress=isVerifiedChallenge(challengeCp)?challengeCp.progress:(challenge?.progress||0);
  $("#main").innerHTML=`
  <div class="quick">
   ${my?`<button class="btn" onclick="go('miequipo')">🛡️ VER MI EQUIPO</button>`
@@ -1230,7 +1277,7 @@ VIEWS.inicio=function(){
    <div class="card" style="margin-bottom:14px">
     <div class="row"><span style="font-size:30px;color:var(--pur)">◎</span>
      <div><div class="cond" style="font-size:22px">RETO SEMANAL</div>
-     <div class="small">${challenge?esc(challenge.title)+" · "+challenge.progress+"/"+challenge.goal:"Sin reto activo"}</div>
+     <div class="small">${challenge?esc(challenge.title)+" · "+challengeProgress+"/"+challenge.goal:"Sin reto activo"}</div>
      <div class="small">Recompensa: +1 sobre</div></div></div>
     <button class="btn pur" style="margin-top:10px" onclick="sub.juego='retos';go('juego')">VER RETOS SEMANALES</button>
    </div>
@@ -3117,30 +3164,55 @@ function craftCard(id){
  checkBadges();save();closeModal();renderCollection();
   notify("🃏 Carta creada","Has creado la carta de "+h.name+" ("+meta[1]+").");
 }
+let checkingChallenge="",challengeMsg=null;
+function officialBattletag(){
+ return AUTH.user?.linked?.battlenet?.battletag||
+  (AUTH.user?.provider==="battlenet"?(AUTH.user.battletag||""):"");
+}
 function renderChallenges(){
- const linked=S.profile?.battletag;
+ const official=officialBattletag();
+ const manual=S.profile?.battletag||"";
  $("#gamebody").innerHTML=`
  <div class="card" style="border-color:var(--org)">
-  <p style="margin-top:0">⚠️ <b>Necesitas vincular tu cuenta de Battle.net y poner tu perfil en público para que se pueda verificar el reto.</b><br>
-  <span class="small">Opciones &gt; Social &gt; Perfil de carrera &gt; Público. Nunca te pediremos tu contraseña;
-  el inicio de sesión oficial de Blizzard llegará con las cuentas.</span></p>
-  ${linked?`<p><span class="tag grn">✅ Battle.net vinculado</span> <b>${esc(linked)}</b>
-    <a href="https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(linked.replace("#","-"))}/" target="_blank" rel="noopener">Ver perfil de carrera</a></p>
-    <div class="row"><button class="btn ghost" onclick="unlinkBattlenet()">Desvincular</button></div>`
-   :`<div class="row"><input id="bt-link" style="max-width:270px" placeholder="Tu BattleTag#1234">
-     <button class="btn blue" onclick="linkBattlenet()">Conectar con Battle.net</button></div>`}
+  <p style="margin-top:0">⚠️ <b>El reto se verifica de verdad en el servidor</b> con tu cuenta de
+  Battle.net oficial vinculada y tu perfil de carrera en público
+  (Opciones &gt; Social &gt; Perfil de carrera &gt; Público). Nunca te pediremos tu contraseña.</p>
+  <p class="small">Las victorias cuentan <b>desde tu primera comprobación</b>: ese día se fija tu
+  punto de partida y el progreso empieza en 0. Después, cada comprobación lee tus victorias
+  totales y suma solo las nuevas. Las partidas recientes pueden tardar hasta ~1 h en reflejarse,
+  y solo se puede comprobar una vez por minuto.</p>
+  ${official?`<p><span class="tag grn">✅ Battle.net oficial vinculado</span> <b>${esc(official)}</b>
+    <a href="https://overwatch.blizzard.com/es-es/career/${encodeURIComponent(official.replace("#","-"))}/" target="_blank" rel="noopener">Ver perfil de carrera</a></p>`
+   :AUTH.user?`<p><span class="tag">🔵 Battle.net oficial sin vincular</span></p>
+    <div class="row"><a class="btn blue" href="/auth/link/battlenet">Vincular Battle.net oficial</a></div>
+    ${manual?`<p class="small">Tu BattleTag escrito a mano (<b>${esc(manual)}</b>) solo sale en tu tarjeta:
+     <b>no vale para verificar retos</b>, porque podría ser el de otra persona.</p>`
+     :`<p class="small">El BattleTag escrito a mano en tu perfil solo sale en tu tarjeta y no vale para los retos.</p>`}`
+   :`<p><span class="tag">Sin sesión</span></p>
+    <div class="row"><a class="btn blue" href="/auth/battlenet">Iniciar sesión con Battle.net</a>
+    <button class="btn ghost" onclick="openLogin()">Otras opciones</button></div>`}
  </div>
  <div class="spread"><h2>◎ Retos semanales</h2>
  ${isCreator()?'<button class="btn pur" onclick="editChallenge()">Crear reto · solo administrador</button>':""}</div>
- <div class="grid">${S.challenges.length?S.challenges.map(c=>`<div class="card hoverable">
+ ${challengeMsg?`<div class="card" style="border-color:${challengeMsg.error?"#ff4655":"var(--grn,#2fd6a3)"}"><p style="margin:0">${challengeMsg.error?"⚠️":"✅"} ${esc(challengeMsg.text)}</p></div>`:""}
+ <div class="grid">${S.challenges.length?S.challenges.map(c=>{
+   const cp=S.challengeProgress?.[c.id];
+   const verified=isVerifiedChallenge(cp);
+   const progress=verified?cp.progress:(c.progress||0);
+   const done=verified?cp.done:!!c.done;
+   const checking=checkingChallenge===c.id;
+   return `<div class="card hoverable">
    <h3>${esc(c.title)}</h3>
-   <p class="mut">Progreso: <b>${c.progress}/${c.goal}</b> · Recompensa: +${c.reward} sobre(s)</p>
-   <div class="bar"><div style="width:${Math.min(100,c.progress/c.goal*100)}%"></div></div>
+   <p class="mut">Progreso: <b>${progress}/${c.goal}</b> · Recompensa: +${c.reward} sobre(s)</p>
+   <div class="bar"><div style="width:${Math.min(100,c.goal?progress/c.goal*100:0)}%"></div></div>
+   ${verified?`<p class="small">Victorias totales leídas: <b>${cp.lastWins}</b> · punto de partida: ${cp.baseline}
+     ${cp.checkedAt?`· última comprobación: ${new Date(cp.checkedAt).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:""}</p>`
+    :`<p class="small">Aún sin comprobar de verdad: la primera comprobación fija tu punto de partida y el progreso empieza en 0.</p>`}
    <div class="row" style="margin-top:12px">
-   ${c.done?'<span class="tag grn">Completado 🎉</span>'
-     :`<button class="btn pur" onclick="bumpChallenge('${c.id}')">Comprobar ahora</button>`}
+   ${done?'<span class="tag grn">Completado 🎉</span>'
+     :`<button class="btn pur" ${checking?"disabled":""} onclick="checkChallenge('${c.id}')">${checking?"Comprobando…":"Comprobar ahora"}</button>`}
    ${isCreator()?`<button class="btn ghost" onclick="deleteChallenge('${c.id}')">Borrar</button>`:""}
-   </div></div>`).join("")
+   </div></div>`}).join("")
   :'<div class="card"><p class="mut">Sin retos esta semana.</p></div>'}</div>
  <h2>🏅 Insignias (${badges().filter(b=>b.got).length}/${badges().length})</h2>
  <div class="ach">${badges().map(b=>`<div class="${b.got?"got":""}" title="${esc(b.desc)}">
@@ -3148,23 +3220,45 @@ function renderChallenges(){
    <b>${esc(b.name)}</b><div class="small">${esc(b.desc)}</div>
    <div class="small">${Math.min(b.value,b.goal)}/${b.goal}</div></div>`).join("")}</div>`;
 }
-function linkBattlenet(){
- if(!needProfile())return;
- const bt=$("#bt-link").value.trim();
- if(!bt.includes("#")){alert("Escribe tu BattleTag completo, con # y número.");return}
- S.profile.battletag=bt;
- notify("Battle.net vinculado","Cuenta "+bt+" vinculada. Pon tu perfil de carrera en público para verificar los retos.");
- save();renderChallenges();
-}
-function unlinkBattlenet(){if(confirm("¿Desvincular tu Battle.net? Los retos de partidas quedarán bloqueados.")){
- S.profile.battletag="";save();renderChallenges()}}
-function bumpChallenge(id){
- const c=S.challenges.find(x=>x.id===id);
- if(!S.profile?.battletag){alert("Primero vincula tu Battle.net y pon tu perfil en público.");return}
- c.progress=Math.min(c.goal,c.progress+1);
- if(c.progress>=c.goal&&!c.done){c.done=true;S.packs+=c.reward;S.stats.challengesDone++;
-  notify("Reto completado: "+c.title,"Has ganado "+c.reward+" sobre(s) extra. 🎴");}
- checkBadges();save();renderChallenges();
+/* Comprobación real del reto (30 dic 2026): el servidor lee las
+   victorias totales del perfil público de tu Battle.net oficial y
+   calcula el progreso desde tu punto de partida. Aquí ya no se suma
+   nada por clicar. */
+async function checkChallenge(id){
+ if(checkingChallenge)return;
+ if(!AUTH.user){openLogin();return}
+ checkingChallenge=id;challengeMsg=null;
+ if($("#gamebody"))renderChallenges();
+ try{
+  const r=await fetch("/api/challenge/check",{method:"POST",
+   credentials:"same-origin",headers:{"content-type":"application/json"},
+   body:JSON.stringify({challengeId:id})});
+  const d=await r.json().catch(()=>null);
+  if(r.ok&&d?.ok){
+   S.challengeProgress=S.challengeProgress||{};
+   S.challengeProgress[id]={progress:d.progress,done:!!d.done,
+    baseline:d.baseline,lastWins:d.lastWins,checkedAt:d.checkedAt,
+    awarded:!!(d.awardedNow||S.challengeProgress[id]?.awarded||d.done)};
+   const c=S.challenges.find(x=>x.id===id);
+   if(c){c.progress=d.progress;c.done=!!d.done}
+   if(Number.isFinite(d.packs))S.packs=Math.max(S.packs||0,d.packs);
+   if(Number.isFinite(d.challengesDone))
+    S.stats.challengesDone=Math.max(S.stats.challengesDone||0,d.challengesDone);
+   if(Number.isFinite(d.revision))personalRevision=d.revision;
+   challengeMsg={error:false,text:d.message||"Comprobación hecha."};
+   checkBadges();save();
+   if(d.awardedNow)notify("Reto completado: "+(d.title||c?.title||""),
+    "Has ganado "+(d.reward||0)+" sobre(s) extra. 🎴");
+  }else{
+   challengeMsg={error:true,text:d?.message||
+    "No se pudo comprobar ahora, inténtalo en unos minutos. Tu progreso no ha cambiado."};
+  }
+ }catch(e){
+  challengeMsg={error:true,
+   text:"No se pudo comprobar ahora, inténtalo en unos minutos. Tu progreso no ha cambiado."};
+ }
+ checkingChallenge="";
+ if($("#gamebody"))renderChallenges();
 }
 function editChallenge(){
  if(!adminOnly())return;
@@ -3172,7 +3266,7 @@ function editChallenge(){
  <label>Reto</label><input id="ch-title" placeholder="Ej.: Gana 5 partidas esta semana">
  <div class="grid2"><div><label>Objetivo</label><input type="number" id="ch-goal" value="5" min="1"></div>
  <div><label>Sobres de recompensa</label><input type="number" id="ch-reward" value="1" min="1"></div></div>
- <p class="small">Se verifica con el perfil público de Battle.net (victorias totales; Blizzard no publica rachas ni historial).</p>
+ <p class="small">Se verifica en el servidor con el Battle.net oficial vinculado y el perfil de carrera en público: la primera comprobación de cada persona fija su punto de partida y cuentan las victorias nuevas desde ahí (pueden tardar ~1 h en reflejarse).</p>
  <div class="row"><button class="btn pur" onclick="saveChallenge()">Crear reto</button>
  <button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
 }
@@ -4105,7 +4199,7 @@ VIEWS.info=function(){
  <h2>Dudas frecuentes</h2><div class="card">
   <p><b>¿El sorteo es solo para subs?</b><br><span class="mut">Se ve para todo el mundo, pero participan automáticamente los suscriptores de Twitch, sin meter nombre.</span></p>
   <p><b>¿A qué hora se reinicia el juego diario?</b><br><span class="mut">A las 00:00 hora española, para todo el mundo. Sobres según racha: 1, 2 o 3.</span></p>
-  <p><b>¿Cómo se verifican los retos de partidas?</b><br><span class="mut">Con tu perfil de carrera de Battle.net en público. Nunca te pediremos tu contraseña.</span></p>
+  <p><b>¿Cómo se verifican los retos de partidas?</b><br><span class="mut">Con tu Battle.net oficial vinculado y tu perfil de carrera en público: la primera comprobación fija tu punto de partida y cuentan las victorias nuevas desde ahí. Nunca te pediremos tu contraseña.</span></p>
   <p><b>¿Qué servidores hay?</b><br><span class="mut">Europa, América y Asia.</span></p>
   <p><b>¿Los mensajes llegan de verdad?</b><br><span class="mut">Sí: los privados y el chat general se guardan en el servidor y la otra persona los recibe. Para escribir tienes que iniciar sesión con Twitch o Battle.net.</span></p>
  </div>
@@ -5180,7 +5274,12 @@ function applyShared(name,data){
  }
  if(name==="challenges"){
   const mine=new Map(S.challenges.map(c=>[c.id,c]));
-  S.challenges=data.map(c=>({...c,progress:Math.max(mine.get(c.id)?.progress||0,S.challengeProgress?.[c.id]?.progress||0),done:!!(mine.get(c.id)?.done||S.challengeProgress?.[c.id]?.done)}));
+  S.challenges=data.map(c=>{
+   const cp=S.challengeProgress?.[c.id];
+   if(isVerifiedChallenge(cp))return{...c,progress:cp.progress,done:cp.done};
+   return{...c,progress:Math.max(mine.get(c.id)?.progress||0,cp?.progress||0),
+    done:!!(mine.get(c.id)?.done||cp?.done)};
+  });
   return;
  }
  S[name]=data;

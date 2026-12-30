@@ -1,5 +1,16 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230j): los desplegables del menú se
+> abren al pulsar el botón del grupo (ya no al pasar el ratón, que
+> se cerraban en el hueco entre botón y menú) y se quedan abiertos
+> hasta elegir apartado, pulsar fuera, Escape o pulsar el mismo
+> botón. El botón pulsado se pone naranja y el resaltado del
+> apartado activo anterior vuelve al cerrar sin elegir. Orden nuevo:
+> Inicio · Competir ▾ · Meta ▾ · Juegos · Sorteos · Avisos ·
+> Comunidad ▾ · Info (Meta delante de Juegos) y flecha de
+> despliegue más grande y en naranja. Acumulativo sobre
+> v=20261230i.
+>
 > 30 dic 2026 (caché v=20261230i): los desplegables del menú salen
 > pegados a su botón. La causa de que salieran descolgados era el
 > backdrop-filter de #nav, que crea un containing block para los

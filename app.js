@@ -694,9 +694,7 @@ function applyPersonalState(state){
  S.notices.sort((a,b)=>(b.at||0)-(a.at||0));
  S.seenFlags={...S.seenFlags,...p.seenFlags};
  try{
-  if(S.seenFlags.welcome)localStorage.setItem("maykzzzplay-bienvenida-vista-v1","1");
-  if(S.seenFlags.xmas)localStorage.setItem("maykzzzplay-navidad-2026-vista","1");
-  if(S.seenFlags.news)localStorage.setItem("maykzzzplay-novedades-20261227-vista","1");
+  if(S.seenFlags["news-heroes-sorteo"])localStorage.setItem("maykzzzplay-novedades-heroes-sorteo-20261230-vista","1");
  }catch(e){}
  resetBlockHash();
  return p;
@@ -5591,110 +5589,90 @@ async function friendAction(key,action){
  }catch(e){}
 }
 
-/* ---------------- BIENVENIDA (solo primera vez en este navegador) ---------------- */
-const WELCOME_KEY="maykzzzplay-bienvenida-vista-v1";
-function closeWelcome(){
- try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}
- S.seenFlags.welcome=1;save();
- document.querySelector("#welcomeOverlay")?.remove();
- showChristmasIfDue();
- showNewsIfDue();
-}
-function showWelcomeIfFirst(){
- if(S.seenFlags.welcome)return;
- try{if(localStorage.getItem(WELCOME_KEY)){S.seenFlags.welcome=1;return}}catch(e){return}
- if(document.querySelector("#welcomeOverlay"))return;
- const ov=document.createElement("div");
- ov.id="welcomeOverlay";ov.className="welcome-overlay";
- ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
- ov.setAttribute("aria-label","Bienvenido a MaykzzzPlay");
- ov.innerHTML=`<div class="welcome-card">
-  <button class="welcome-x" onclick="closeWelcome()" aria-label="Cerrar bienvenida">✕</button>
-  <img class="welcome-logo" src="assets/logo.png" alt="MaykzzzPlay">
-  <div class="welcome-kicker">La comunidad de Overwatch de Maykzzz</div>
-  <h2 class="welcome-title">Bienvenido a<br><span class="welcome-brand">MAYKZZZ<span>PLAY</span></span></h2>
-  <p class="welcome-text">Aquí puedes buscar dúo, crear tu equipo, unirte a torneos,
-   votar la tier list, jugar cada día y abrir sobres para completar tu colección.</p>
-  <div class="welcome-feats">
-   <span>💞 Buscar dúo</span><span>🛡️ Equipos</span><span>🏆 Torneos</span>
-   <span>🎮 Juego diario</span><span>🃏 Cartas</span><span>📋 Tier list</span>
-  </div>
-  <p class="welcome-text small">Inicia sesión con Twitch o Battle.net, completa tu perfil y a jugar.</p>
-  <button class="btn welcome-btn" onclick="closeWelcome()">¡A jugar! 🎮</button>
- </div>`;
- ov.addEventListener("click",e=>{if(e.target===ov)closeWelcome()});
- document.body.appendChild(ov);
- ov.querySelector(".welcome-btn")?.focus();
-}
-
-/* Tarjeta de Navidad 2026: una sola vez por navegador, hasta el
-   27 de diciembre (ese día ya no se muestra a nadie). La de
-   bienvenida no se toca: si sale, esta espera a que se cierre. */
-const XMAS_KEY="maykzzzplay-navidad-2026-vista";
-function closeChristmas(){
- try{localStorage.setItem(XMAS_KEY,"1")}catch(e){}
- S.seenFlags.xmas=1;save();
- document.querySelector("#christmasOverlay")?.remove();
- showNewsIfDue();
-}
-function showChristmasIfDue(){
- if(madridDay()>="2026-12-27")return;
- if(S.seenFlags.xmas)return;
- try{if(localStorage.getItem(XMAS_KEY)){S.seenFlags.xmas=1;return}}catch(e){return}
- if(document.querySelector("#christmasOverlay"))return;
- if(document.querySelector("#welcomeOverlay"))return;
- const ov=document.createElement("div");
- ov.id="christmasOverlay";ov.className="welcome-overlay xmas-overlay";
- ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
- ov.setAttribute("aria-label","Feliz Navidad");
- ov.innerHTML=`<div class="welcome-card xmas-card">
-  <button class="welcome-x" onclick="closeChristmas()" aria-label="Cerrar">✕</button>
-  <img class="welcome-logo xmas-logo" src="${logoSrc()}" alt="MaykzzzPlay">
-  <div class="welcome-kicker">🎄 MaykzzzPlay 🎄</div>
-  <h2 class="welcome-title">¡FELIZ NAVIDAD,<br><span class="welcome-brand">FAMILIA!</span></h2>
-  <p class="welcome-text">Quería daros las gracias de corazón por todo el apoyo que está
-   recibiendo la página y ver cómo crece cada día gracias a vosotros. 🧡</p>
-  <p class="welcome-text" style="margin-top:12px">Esto no lo hago yo solo: <b>la página es vuestra también</b>.
-   En Discord podéis proponer todas las ideas que se os ocurran, y entre todos haremos que esta sea
-   <b>la mejor página de Overwatch</b>. 🛡️🎮</p>
-  <p class="welcome-text" style="margin-top:12px">Os quiero, familia. ¡Nos vemos en directo! 🎅🎁</p>
-  <div class="xmas-btns">
-   <a class="btn xmas-discord" href="https://discord.gg/5c9yYcn3Sb" target="_blank" rel="noopener"
-    onclick="closeChristmas()">${SOC_DC} Entrar al Discord</a>
-   <button class="btn welcome-btn" onclick="closeChristmas()">¡A jugar! 🎮</button>
-  </div>
- </div>`;
- ov.addEventListener("click",e=>{if(e.target===ov)closeChristmas()});
- document.body.appendChild(ov);
- ov.querySelector(".xmas-discord")?.focus();
-}
-
-
-/* Novedades 27 dic 2026: una sola vez por navegador. */
-const NEWS_KEY="maykzzzplay-novedades-20261227-vista";
+/* Novedades 30 dic 2026: nuevo apartado Héroes en Meta y, si hay
+   sorteo activo, bloque de sorteo en la misma tarjeta. Una sola
+   vez por persona (marca nueva news-heroes-sorteo: también le sale
+   a quien ya vio la tarjeta solo-Héroes de la v=20261230m). Es el
+   único mensaje de entrada: la bienvenida se quitó el 30 dic 2026. */
+const NEWS_KEY="maykzzzplay-novedades-heroes-sorteo-20261230-vista";
 function closeNews(){
  try{localStorage.setItem(NEWS_KEY,"1")}catch(e){}
- S.seenFlags.news=1;save();
+ S.seenFlags["news-heroes-sorteo"]=1;S.seenFlags["news-heroes"]=1;save();
  document.querySelector("#newsOverlay")?.remove();
 }
-function showNewsIfDue(){
- if(S.seenFlags.news)return;
- try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags.news=1;return}}catch(e){return}
+function openHeroesFromNews(){closeNews();go("heroes")}
+function openGiveawayFromNews(){closeNews();go("sorteos")}
+/* Sorteo en marcha de verdad para la tarjeta: sin ganador Y con
+   fecha de fin todavía en el futuro (precisión de Maykzzz: desde
+   el día siguiente a que acabe, el bloque se quita solo aunque aún
+   no lo haya cerrado; el bloque de Héroes sigue igual). Esto es
+   distinto del brillo del botón Sorteos, que sigue brillando hasta
+   que lo cierre. Si hay varios en marcha, el que antes acabe. */
+function activeGiveawayForNews(){
+ const now=Date.now();
+ const act=(S.giveaways||[]).filter(g=>{
+  if(g.winner)return false;
+  const d=new Date(g.ends);
+  return !isNaN(d)&&d.getTime()>now;
+ });
+ if(!act.length)return null;
+ return act.sort((a,b)=>new Date(a.ends)-new Date(b.ends))[0];
+}
+function giveawayEndLabel(g){
+ const d=new Date(g?.ends);
+ if(isNaN(d))return "";
+ return d.toLocaleDateString("es-ES",{day:"numeric",month:"long"});
+}
+let newsShowing=false,newsTries=0;
+async function showNewsIfDue(){
+ if(newsShowing||document.querySelector("#newsOverlay"))return;
+ const seen=()=>!!S.seenFlags["news-heroes-sorteo"];
+ if(seen())return;
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo"]=1;return}}catch(e){return}
+ newsShowing=true;
+ /* Los sorteos vienen de los datos compartidos y la marca de visto
+    puede venir del estado personal de la cuenta: se espera a ambos
+    con un timeout corto para no enseñar la tarjeta sin bloque de
+    sorteo habiendo uno, ni a quien ya la vio en otro dispositivo.
+    Si la red falla, se enseña solo con Héroes. */
+ try{
+  await Promise.race([
+   Promise.allSettled([loadAuth(),pullShared()]),
+   new Promise(r=>setTimeout(r,3000))]);
+ }catch(e){}
+ newsShowing=false;
+ if(seen())return;
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo"]=1;return}}catch(e){return}
  if(document.querySelector("#newsOverlay"))return;
- if(document.querySelector("#welcomeOverlay"))return;
- if(document.querySelector("#christmasOverlay"))return;
+ /* Si hay otra ventana abierta (p. ej. completar perfil tras
+    iniciar sesión), se espera un poco en vez de taparla. */
+ if(document.querySelector("#modal.on")&&newsTries<4){
+  newsTries++;setTimeout(showNewsIfDue,1500);return;
+ }
+ const g=activeGiveawayForNews();
+ const endLabel=g?giveawayEndLabel(g):"";
+ const heroesBlock=`<div class="news-block">
+   <h2 class="news-block-title">🦸 ¡Nuevo apartado:<br><span class="welcome-brand">HÉROES!</span></h2>
+   <p class="news-block-text">Dentro del botón <b>Meta</b> tienes el nuevo apartado de <b>Héroes</b>: aprende qué personajes le hacen counter a cada héroe y a cuáles les haces counter tú, y mira las perks más seleccionadas de cada uno.</p>
+  </div>`;
+ const giveawayBlock=g?`<div class="news-block news-block-giveaway">
+   <h2 class="news-block-title">🎁 ¡SORTEO<br>EN MARCHA!</h2>
+   <p class="news-block-text">En el apartado <b>Sorteos</b> hay un sorteo en marcha${endLabel?` que acaba el <b>${esc(endLabel)}</b>`:""}. ¡Todavía estás a tiempo!</p>
+  </div>`:"";
  const ov=document.createElement("div");
  ov.id="newsOverlay";ov.className="welcome-overlay";
  ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
- ov.setAttribute("aria-label","Novedades de MaykzzzPlay");
- ov.innerHTML=`<div class="welcome-card">
+ ov.setAttribute("aria-label",g?"Novedades: Héroes y sorteo en marcha":"Nuevo apartado: Héroes");
+ ov.innerHTML=`<div class="welcome-card${g?" news-card-wide":""}">
   <button class="welcome-x" onclick="closeNews()" aria-label="Cerrar novedades">✕</button>
   <img class="welcome-logo" src="${logoSrc()}" alt="MaykzzzPlay">
   <div class="welcome-kicker">✨ Novedades ✨</div>
-  <h2 class="welcome-title">¡NOVEDADES EN<br><span class="welcome-brand">MAYKZZZ<span>PLAY</span></span>!</h2>
-  <p class="welcome-text">🎮 Ahora hay <b>cinco juegos diarios</b> con retos nuevos. Complétalos para ganar sobres y seguir completando tu colección de cartas. 🃏</p>
-  <p class="welcome-text" style="margin-top:12px">🏆 Y recuerda: <b>torneo todos los domingos</b> en directo. Crea tu equipo y apuntaos en la sección Torneos.</p>
-  <button class="btn welcome-btn" onclick="closeNews()">¡A jugar! 🎮</button>
+  <div class="news-blocks${g?" two":""}">${heroesBlock}${giveawayBlock}</div>
+  <div class="xmas-btns news-btns">
+   <button class="btn welcome-btn" onclick="openHeroesFromNews()">Ver Héroes 🦸</button>
+   ${g?`<button class="btn welcome-btn news-btn-giveaway" onclick="openGiveawayFromNews()">Ver sorteo 🎁</button>`:""}
+   <button class="btn ghost welcome-btn" onclick="closeNews()">¡A jugar! 🎮</button>
+  </div>
  </div>`;
  ov.addEventListener("click",e=>{if(e.target===ov)closeNews()});
  document.body.appendChild(ov);
@@ -5741,8 +5719,6 @@ function initChristmasTheme(){
 
 /* ---------------- ARRANQUE ---------------- */
 renderChrome();
-showWelcomeIfFirst();
-showChristmasIfDue();
 showNewsIfDue();
 initChristmasTheme();
 VIEWS.inicio();

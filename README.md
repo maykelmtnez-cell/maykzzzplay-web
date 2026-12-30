@@ -1,5 +1,26 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230n): la tarjeta de novedades lleva
+> dos bloques en la misma tarjeta: Héroes y, solo mientras haya un
+> sorteo en marcha de verdad (sin ganador y con fecha de fin en el
+> futuro; desde el día siguiente a que acabe se quita solo aunque
+> no esté cerrado), «🎁 ¡SORTEO EN MARCHA!» con la fecha de fin real
+> de ese sorteo y botón «Ver sorteo». Sin sorteo en marcha, solo
+> Héroes. Espera a los datos compartidos (timeout 3 s) antes de
+> enseñarla. Marca nueva news-heroes-sorteo: sale una vez por
+> persona aunque se hubiera visto la v=m. El brillo del botón
+> Sorteos no cambia (brilla hasta cerrar el sorteo). Acumulativo
+> sobre v=20261230m.
+>
+> 30 dic 2026 (caché v=20261230m): al entrar ya no sale la ventana
+> de bienvenida (quitada, junto con la tarjeta de Navidad ya
+> caducada). El único mensaje de entrada es el aviso de novedades
+> nuevo: «🦸 ¡Nuevo apartado: Héroes!» dentro del botón Meta, con
+> botón «Ver Héroes» que lleva directo al apartado. Una sola vez
+> por persona con marca nueva (news-heroes), así que también le
+> sale a quien ya vio el aviso anterior de torneos/juegos.
+> Acumulativo sobre v=20261230l.
+>
 > 30 dic 2026 (caché v=20261230l): cada botón de la barra lleva un
 > borde tintado con el color de su apartado (tenue en reposo, más
 > marcado al pasar el ratón; activo y grupo pulsado en naranja como

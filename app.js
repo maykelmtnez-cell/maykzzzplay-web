@@ -608,7 +608,9 @@ if(S.collection&&typeof S.collection==="object"&&!Array.isArray(S.collection)){
 }
 let blockHash={};
 function compFromUI(){
- try{if(typeof heroUI!=="undefined"&&heroUI?.compA)
+ try{if(typeof heroesTrialActive==="function"&&heroesTrialActive())
+  return S.comp||{a:[...COMP_DEF_A],b:[...COMP_DEF_B],recShowMine:false};
+  if(typeof heroUI!=="undefined"&&heroUI?.compA)
   return{a:[...heroUI.compA],b:[...heroUI.compB],recShowMine:!!heroUI.recShowMine}}catch(e){}
  return S.comp||{a:[...COMP_DEF_A],b:[...COMP_DEF_B],recShowMine:false};
 }
@@ -673,7 +675,7 @@ function applyPersonalState(state){
  if(!compBlockEmpty(p.comp)){
   S.comp={a:p.comp.a,b:p.comp.b,recShowMine:p.comp.recShowMine};
   S.blockAt.comp=p.comp.at;
-  try{if(typeof heroUI!=="undefined"){
+  try{if(typeof heroUI!=="undefined"&&!(typeof heroesTrialActive==="function"&&heroesTrialActive())){
    heroUI.compA=[...p.comp.a];heroUI.compB=[...p.comp.b];
    heroUI.recRival=[...p.comp.b];heroUI.recShowMine=p.comp.recShowMine;
   }}catch(e){}
@@ -695,7 +697,7 @@ function applyPersonalState(state){
  S.notices.sort((a,b)=>(b.at||0)-(a.at||0));
  S.seenFlags={...S.seenFlags,...p.seenFlags};
  try{
-  if(S.seenFlags["news-heroes-sorteo-v3"])localStorage.setItem("maykzzzplay-novedades-heroes-sorteo-v3-20261230-vista","1");
+  if(S.seenFlags["news-heroes-sorteo-v4"])localStorage.setItem("maykzzzplay-novedades-heroes-sorteo-v4-20261230-vista","1");
  }catch(e){}
  resetBlockHash();
  return p;
@@ -825,21 +827,36 @@ const SUB_COLORS=["#ff7a1a","#ffd23f","#2fd6a3","#3fa9f5","#b98cff","#ff5c8a","#
 function subState(){return AUTH.sub||AUTH.user?.sub||{active:false,months:0,privileges:isAdmin()}}
 function isSubPriv(){return isAdmin()||subState().privileges===true}
 const PRIME_LINE="¿Tienes Twitch Prime? Suscríbete gratis cada mes con tu Prime.";
-/* Héroes solo para subs de Twitch (30 dic 2026): entra quien tenga
-   ventajas de sub verificadas (incluida la semana de gracia) y
-   Maykzzz como administrador. Tier List sigue pública. */
+/* Héroes para subs de Twitch, con prueba limitada (30 dic 2026):
+   entra completo quien tenga ventajas de sub verificadas
+   (incluida la semana de gracia) y Maykzzz como administrador.
+   Quien no sea sub puede pulsar «Probar» y entra en modo prueba
+   sin cuenta: 6 héroes por rol, aviso permanente y sin ventajas
+   de sub ni guardado como cuenta. Tier List sigue pública. */
+const TRIAL_HEROES={
+ Tanque:["reinhardt","d-va","winston","sigma","orisa","roadhog"],
+ DPS:["ashe","cassidy","genji","reaper","soldado-76","tracer"],
+ Support:["ana","kiriko","lucio","mercy","moira","zenyatta"]};
+const TRIAL_HERO_SET=new Set(Object.values(TRIAL_HEROES).flat());
+let heroesTrial=false,heroesTrialSnapshot=null;
 function heroesAccess(){return isSubPriv()}
+function heroesTrialActive(){return heroesTrial&&!heroesAccess()}
+function heroesCanEnter(){return heroesAccess()||heroesTrial}
+function heroTrialLocked(id){return heroesTrialActive()&&!!id&&!TRIAL_HERO_SET.has(id)}
+function heroAllowedInTrial(id){return !heroTrialLocked(id)}
 function heroesLockCase(){
  if(!AUTH.user)return "sin_cuenta";
  if(!AUTH.user.linked?.twitch)return "sin_twitch";
  return "no_sub";
 }
-function heroesLockHtml(){
+function heroesLockHtml(opts={}){
  const caso=heroesLockCase();
+ const inTrial=opts.fromTrial||heroesTrialActive();
+ const lockedHero=opts.heroId?heroById(opts.heroId):null;
  const intro=caso==="sin_cuenta"
-  ?"Para entrar necesitas estar suscrito a <b>Maykzzzplay</b> en Twitch y conectar tu cuenta de Twitch aquí, para que podamos comprobar tu suscripción."
+  ?"Para entrar completo necesitas estar suscrito a <b>Maykzzzplay</b> en Twitch y conectar tu cuenta de Twitch aquí, para que podamos comprobar tu suscripción."
   :caso==="sin_twitch"
-  ?"Tienes la cuenta conectada, pero aún no has vinculado tu <b>Twitch</b>. Vincúlalo y, si estás suscrito a <b>Maykzzzplay</b>, podrás entrar."
+  ?"Tienes la cuenta conectada, pero aún no has vinculado tu <b>Twitch</b>. Vincúlalo y, si estás suscrito a <b>Maykzzzplay</b>, podrás entrar completo."
   :"Tu Twitch está vinculado, pero no consta tu suscripción a <b>Maykzzzplay</b>. Suscríbete y luego pulsa «Comprobar mi suscripción».";
  const action=caso==="sin_cuenta"
   ?`<a class="btn pur" href="/auth/twitch">Iniciar sesión con Twitch</a>`
@@ -848,7 +865,7 @@ function heroesLockHtml(){
   :`<a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a>`;
  return `<div class="heroes-lock">
   <div class="heroes-lock-ic" aria-hidden="true">🔒</div>
-  <h2>Héroes solo para subs de Twitch</h2>
+  <h2>${lockedHero?esc(lockedHero.name)+" es solo para subs":"Héroes solo para subs de Twitch"}</h2>
   <p class="mut">Necesitas estar suscrito a <b>Maykzzzplay</b> en Twitch para disfrutar de estas ventajas: counters de cada personaje, a cuáles les haces counter tú, recomendación de equipos y perks más seleccionadas.</p>
   <p class="mut">${intro}</p>
   <p class="prime-line">🟣 ${PRIME_LINE}</p>
@@ -856,9 +873,88 @@ function heroesLockHtml(){
    <a class="btn" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscribirme en Twitch</a>
    ${action}
    <button class="btn ghost" onclick="closeModal()">Ahora no</button>
+  </div>
+  ${inTrial?"":`<div class="heroes-try-wrap">
+   <button type="button" class="btn heroes-try-btn" onclick="startHeroesTrial()">▶ Probar</button>
+   <span>Prueba gratuita limitada: 6 héroes por rol, sin cuenta.</span>
+  </div>`}
+ </div>`;
+}
+function openHeroesLock(opts={}){modal(heroesLockHtml(opts),"heroes-lock-modal")}
+function openTrialLockedHero(id){openHeroesLock({fromTrial:true,heroId:id})}
+function heroesTrialTeam(team,fallback){
+ const used=new Set();
+ return COMP_ROLES.map((role,i)=>{
+  let id=team?.[i]||"";
+  if(heroTrialLocked(id)||used.has(id)||heroById(id)?.role!==role)id=fallback[i];
+  if(used.has(id))id=TRIAL_HEROES[role].find(x=>!used.has(x))||id;
+  used.add(id);return id;
+ });
+}
+function sanitizeHeroesTrial(){
+ if(!heroesTrialActive()||typeof heroUI==="undefined")return;
+ if(heroTrialLocked(heroUI.sel))heroUI.sel="ana";
+ if(heroTrialLocked(heroUI.perkHero))heroUI.perkHero="ana";
+ heroUI.compA=heroesTrialTeam(heroUI.compA,
+  ["reinhardt","cassidy","ashe","ana","mercy"]);
+ heroUI.compB=heroesTrialTeam(heroUI.compB,
+  ["winston","tracer","genji","lucio","kiriko"]);
+ heroUI.recRival=[...heroUI.compB];
+ const c=heroUI.coach;
+ if(c){
+  c.bans=(c.bans||[]).filter(id=>!heroTrialLocked(id));
+  for(const team of ["ally","enemy"])
+   c[team]=(c[team]||[]).map(id=>heroTrialLocked(id)?"":id);
+  if(heroTrialLocked(c.fixed))c.fixed="";
+  c.playerFixed=(c.playerFixed||[]).map(id=>heroTrialLocked(id)?"":id);
+  c.ocrPending=(c.ocrPending||[]).filter(id=>!heroTrialLocked(id));
+ }
+}
+function startHeroesTrial(){
+ if(heroesAccess()){closeModal();go("heroes");return}
+ if(!heroesTrial&&typeof heroUI!=="undefined"){
+  heroesTrialSnapshot={
+   sel:heroUI.sel,perkHero:heroUI.perkHero,mode:heroUI.mode,
+   compA:[...heroUI.compA],compB:[...heroUI.compB],
+   recRival:[...heroUI.recRival],recShowMine:heroUI.recShowMine,
+   coach:heroUI.coach?structuredClone(heroUI.coach):undefined};
+ }
+ heroesTrial=true;
+ sanitizeHeroesTrial();
+ closeModal();go("heroes");
+}
+function restoreHeroesTrialSnapshot(){
+ const snap=heroesTrialSnapshot;
+ if(snap&&typeof heroUI!=="undefined"){
+  heroUI.sel=snap.sel;heroUI.perkHero=snap.perkHero;heroUI.mode=snap.mode;
+  heroUI.compA=[...snap.compA];heroUI.compB=[...snap.compB];
+  heroUI.recRival=[...snap.recRival];heroUI.recShowMine=snap.recShowMine;
+  if(snap.coach===undefined)delete heroUI.coach;
+  else heroUI.coach=structuredClone(snap.coach);
+ }
+ heroesTrialSnapshot=null;
+}
+function exitHeroesTrial(){
+ restoreHeroesTrialSnapshot();
+ heroesTrial=false;
+ closeModal();renderChrome();
+ if(tab==="heroes")VIEWS.heroes();
+}
+function heroesSyncTrialAccess(){
+ if(heroesTrial&&heroesAccess()){
+  restoreHeroesTrialSnapshot();
+  heroesTrial=false;
+ }
+}
+function heroesTrialBannerHtml(){
+ if(!heroesTrialActive())return "";
+ return `<div class="heroes-trial-banner" role="status">
+  <div><b>🧪 Modo prueba</b><span>6 héroes por rol. Suscríbete a Maykzzzplay en Twitch para desbloquearlos todos.</span></div>
+  <div class="heroes-trial-actions">
+   <a class="btn small-btn" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscribirme</a>
+   <button type="button" class="btn ghost small-btn" onclick="exitHeroesTrial()">Salir de la prueba</button>
   </div></div>`;
 }
-function openHeroesLock(){modal(heroesLockHtml(),"heroes-lock-modal")}
 const FIRMA_SVG={
 "firma-1":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#081426'/><stop offset='.55' stop-color='#07222e'/><stop offset='1' stop-color='#06424a'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke='#2fd6a3'><circle cx='645' cy='120' r='82' stroke-width='11' stroke-dasharray='430 86' transform='rotate(38 645 120)' opacity='.95'/><circle cx='645' cy='120' r='60' stroke-width='2' opacity='.45'/></g><polygon points='598,158 645,74 692,158 645,130' fill='#2fd6a3'/><g fill='#7ff0d4'><circle cx='520' cy='52' r='4'/><circle cx='745' cy='196' r='5'/><circle cx='765' cy='60' r='3'/><rect x='500' y='176' width='9' height='9' transform='rotate(45 504 180)'/></g><path d='M430 240 L560 0 M470 240 L600 0' stroke='#2fd6a3' stroke-width='2' opacity='.18'/></svg>`,
 "firma-2":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#140e06'/><stop offset='.55' stop-color='#2a1807'/><stop offset='1' stop-color='#4a2405'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke-linecap='square'><path d='M565 168 L645 96 L725 168' stroke='#ff7a1a' stroke-width='22'/><path d='M565 128 L645 56 L725 128' stroke='#ffa53d' stroke-width='22' opacity='.85'/><path d='M565 208 L645 136 L725 208' stroke='#c65300' stroke-width='22' opacity='.7'/></g><path d='M430 240 L560 0 M462 240 L592 0 M494 240 L624 0' stroke='#ff7a1a' stroke-width='3' opacity='.16'/><g fill='#ffd23f'><rect x='752' y='44' width='10' height='10' transform='rotate(45 757 49)'/><circle cx='520' cy='196' r='4'/></g></svg>`,
@@ -998,7 +1094,7 @@ function scheduleProfileSync(){
 function needProfile(){if(S.profile)return true;openLogin();return false}
 function isConnected(){return !!(AUTH.user||S.profile?.provider)}
 function needConnected(what="hacer esto"){if(isConnected()&&S.profile)return true;
- modal(`<h2>🔒 Conecta tu cuenta</h2><p class="mut">Para ${what} tienes que tener tu cuenta de <b>Twitch</b> o de <b>Battle.net</b> conectada. Ver Inicio, Equipos, Torneos, Tabla y Tier List no necesita cuenta. Héroes es solo para subs de Twitch.</p>
+ modal(`<h2>🔒 Conecta tu cuenta</h2><p class="mut">Para ${what} tienes que tener tu cuenta de <b>Twitch</b> o de <b>Battle.net</b> conectada. Ver Inicio, Equipos, Torneos, Tabla y Tier List no necesita cuenta. Héroes completo es solo para subs de Twitch, con prueba gratuita limitada.</p>
  <div class="authbtns"><a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
  <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a></div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`);return false}
@@ -1272,8 +1368,9 @@ function renderChrome(){
     <button class="nav-group-btn${active?" on":""}" style="--navc:${it.color}" aria-haspopup="true" aria-expanded="${open}"
      onclick="toggleNavMenu('${it.group}',event)"><span class="ic" style="color:${it.color}">${it.ic}</span><span class="nav-label">${it.label}</span><span class="nav-chev" aria-hidden="true">▾</span>${badgeHtml(total?{n:total}:null)}</button>
     <div class="nav-menu" role="menu">${it.items.map(x=>{
-     const locked=x.id==="heroes"&&AUTH.checked&&!heroesAccess();
-     return `<button class="nav-menu-item${tab===x.id?" on":""}${locked?" locked":""}" role="menuitem"${locked?' title="Solo para suscriptores de Twitch" aria-label="Héroes, solo para suscriptores de Twitch"':""} onclick="go('${x.id}')"><span class="ic" style="color:${x.color}">${x.ic}</span>${x.label}${locked?'<span class="nav-lock" aria-hidden="true">🔒</span>':""}${badgeHtml(badgeOf(x.id))}</button>`}).join("")}</div>
+     const locked=x.id==="heroes"&&AUTH.checked&&!heroesCanEnter();
+     const trial=x.id==="heroes"&&heroesTrialActive();
+     return `<button class="nav-menu-item${tab===x.id?" on":""}${locked?" locked":""}" role="menuitem"${locked?' title="Solo para suscriptores de Twitch, con prueba gratuita limitada" aria-label="Héroes, solo para suscriptores de Twitch, con prueba gratuita limitada"':trial?' title="Héroes en modo prueba" aria-label="Héroes en modo prueba"':""} onclick="go('${x.id}')"><span class="ic" style="color:${x.color}">${x.ic}</span>${x.label}${locked?'<span class="nav-lock" aria-hidden="true">🔒</span>':trial?'<span class="nav-lock" aria-hidden="true">🧪</span>':""}${badgeHtml(badgeOf(x.id))}</button>`}).join("")}</div>
    </div>`}).join("")+"</div>";
  $("#nav").classList.toggle("menu-open",!!navOpenId);
  if(navOpenId)positionNavMenu(document.querySelector(`[data-nav-group="${navOpenId}"]`));
@@ -1307,10 +1404,13 @@ function openBell(){
 }
 const VIEWS={};
 function go(t){
- if(t==="heroes"&&!heroesAccess()){
-  navOpenId=null;renderChrome();
-  if(!AUTH.checked){loadAuth().then(()=>{renderChrome();if(heroesAccess())go("heroes");else openHeroesLock()});return}
-  openHeroesLock();return;
+ if(t==="heroes"){
+  heroesSyncTrialAccess();
+  if(!heroesCanEnter()){
+   navOpenId=null;renderChrome();
+   if(!AUTH.checked){loadAuth().then(()=>{renderChrome();if(heroesCanEnter())go("heroes");else openHeroesLock()});return}
+   openHeroesLock();return;
+  }
  }
  const y=window.scrollY;tab=t;navOpenId=null;renderChrome();(VIEWS[t]||VIEWS.inicio)();
  const restore=()=>{const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
@@ -4633,11 +4733,13 @@ function heroCard(id,kind,target,counter){
  const h=heroById(id);if(!h)return"";
  const rev=target&&heroEdgeReview(target,counter||id);
  const rating=HERO_COUNTER_RATINGS[target]?.[counter||id];
- return `<button type="button" class="hx-card ${kind||""}" onclick="heroEdgeInfo('${target||heroUI.sel}','${counter||id}','${kind||""}')">
+ const locked=heroTrialLocked(id);
+ return `<button type="button" class="hx-card ${kind||""}${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${id}')`:`heroEdgeInfo('${target||heroUI.sel}','${counter||id}','${kind||""}')`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
   <img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">
   <span class="hx-card-name">${esc(h.name)}</span>
   <span class="hx-card-role">${esc(h.role)}${rating?` · +${String(rating).replace(".",",")}`:""}</span>
   ${kind==="bad"?'<span class="hx-chip bad">TE GANA</span>':kind==="good"?'<span class="hx-chip good">COUNTER</span>':""}
+  ${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}
   ${rev?'<span class="hx-chip review">REVISAR</span>':""}</button>`;
 }
 function hxMiniHero(id,cls){const h=heroById(id);if(!h)return"";
@@ -4648,6 +4750,7 @@ const hxArrow=`<svg class="hx-edge-arrow" viewBox="0 0 36 24" aria-hidden="true"
 const hxCross=`<span class="hx-edge-cross" aria-hidden="true"></span>`;
 function heroEdgeInfo(target,counter,kind){
  const t=heroById(target),c=heroById(counter);if(!t||!c)return;
+ if(heroTrialLocked(counter)){openTrialLockedHero(counter);return}
  const reason=heroReason(target,counter),rev=heroEdgeReview(target,counter);
  /* Misma tarjeta que en Fichas/Counters: en «bad» se enseña al que te
     gana (TE GANA) y en «good» al rival al que ganas (COUNTER). */
@@ -4675,12 +4778,14 @@ function heroPickerGrid(onclickPrefix){
    oninput="heroUI.q=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
   <div class="hx-seg">${["Todos","Tanque","DPS","Support"].map(r=>
    `<button class="${heroUI.role===r?"on":""}" onclick="heroUI.role='${r}';VIEWS.heroes()">${r==="DPS"?"DAÑO":r.toUpperCase()}</button>`).join("")}</div></div>
-  <div class="hx-grid">${list.map(h=>`<button type="button" class="hx-tile ${heroUI.sel===h.id?"sel":""}"
-   onclick="${onclickPrefix}('${h.id}')">
+  <div class="hx-grid">${list.map(h=>{const locked=heroTrialLocked(h.id);
+   return `<button type="button" class="hx-tile ${heroUI.sel===h.id?"sel":""}${locked?" trial-locked":""}"
+   onclick="${locked?`openTrialLockedHero('${h.id}')`:`${onclickPrefix}('${h.id}')`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
    <img src="assets/heroes/${h.id}.png" alt="${esc(h.name)}" loading="lazy">
-   <span class="hx-tile-name">${esc(h.name)}</span></button>`).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
+   ${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}
+   <span class="hx-tile-name">${esc(h.name)}</span></button>`}).join("")||'<p class="mut">Ningún héroe con ese nombre.</p>'}</div>`;
 }
-function heroSelect(id){heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
+function heroSelect(id){if(heroTrialLocked(id)){openTrialLockedHero(id);return}heroUI.sel=id;VIEWS.heroes();setTimeout(()=>document.querySelector(".hx-detail")?.scrollIntoView({behavior:"smooth",block:"start"}),30)}
 function hxFichaView(){
  const h=heroById(heroUI.sel),bad=heroCounters(h.id),good=heroStrong(h.id);
  const perks=HERO_DATA[h.id]?.p||[[],[]];
@@ -4727,7 +4832,7 @@ function heroCountersView(){
    </div></div>
  </section>`;
 }
-function heroOptions(role,sel){return HEROES.filter(h=>!role||h.role===role)
+function heroOptions(role,sel){return HEROES.filter(h=>(!role||h.role===role)&&heroAllowedInTrial(h.id))
  .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("")}
 const COMP_ROLES=["Tanque","DPS","DPS","Support","Support"];
 function heroCompScore(A,B){
@@ -4748,7 +4853,7 @@ function heroComp(){
  const col=(team,key,title)=>`<div class="hx-comp-col"><h3>${title}</h3>${team.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}schedulePersonalSync();VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.${key}[${i}]=this.value;${key==="compB"?`heroUI.recRival[${i}]=this.value;`:""}if(!heroesTrialActive())schedulePersonalSync();VIEWS.heroes()">${heroOptions(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const edgeHero=(id,win)=>{const h=heroById(id);return `<span class="hx-edge-hero ${win?"win":"lose"}" title="${esc(h.name)}">
     <span class="hx-edge-pic"><img src="assets/heroes/${id}.png" alt="${esc(h.name)}" loading="lazy">${win?"":hxCross}</span><span class="hx-edge-name">${esc(h.name)}</span></span>`};
  const edgeList=(edges,cls,empty)=>edges.length
@@ -4781,7 +4886,7 @@ function heroComp(){
    las combinaciones 1/2/2 y gana la de más puntos. Los héroes rivales no
    pueden salir recomendados (nada de espejo): se busca counter, no copia. */
 function heroRecommend(rival){
- const cand=role=>HEROES.filter(h=>h.role===role&&!rival.includes(h.id)).map(h=>{
+ const cand=role=>HEROES.filter(h=>h.role===role&&heroAllowedInTrial(h.id)&&!rival.includes(h.id)).map(h=>{
   const beats=rival.filter(y=>heroCounters(y).includes(h.id));
   const weak=rival.filter(y=>heroCounters(h.id).includes(y));
   return{id:h.id,role,beats,weak,pts:beats.length*2-weak.length}});
@@ -4983,6 +5088,7 @@ function parseVoiceTeams(text,defaultTeam){
 function placeVoiceTeam(current,heroIds,teamLabel,warnings){
  const seen=new Set(),mentioned=[];
  for(const id of heroIds){
+  if(heroTrialLocked(id)){warnings.push(heroById(id).name+" está bloqueado en la prueba: solo para suscriptores.");continue}
   if(seen.has(id)){warnings.push(heroById(id).name+" ya estaba en la frase para "+
    teamLabel+", lo dejo una vez.");continue}
   seen.add(id);mentioned.push(id);
@@ -4999,9 +5105,9 @@ function placeVoiceTeam(current,heroIds,teamLabel,warnings){
     slots.length+" de "+(role==="DPS"?"daño":role.toLowerCase())+" en la frase.");
   ok.forEach(id=>accepted.add(id));
   const fillers=slots.map(idx=>current[idx])
-   .filter(id=>id&&heroById(id)?.role===role&&!accepted.has(id));
+   .filter(id=>id&&heroById(id)?.role===role&&heroAllowedInTrial(id)&&!accepted.has(id));
   for(const h of HEROES)
-   if(fillers.length<slots.length-ok.length&&h.role===role&&!accepted.has(h.id)&&!fillers.includes(h.id))
+   if(fillers.length<slots.length-ok.length&&h.role===role&&heroAllowedInTrial(h.id)&&!accepted.has(h.id)&&!fillers.includes(h.id))
     fillers.push(h.id);
   slots.forEach((idx,k)=>{result[idx]=k<ok.length?ok[k]:fillers[k-ok.length]});
  }
@@ -5321,7 +5427,7 @@ function sendVoiceTeams(ctx){
  heroUI.compB=[...res.rival];heroUI.recRival=[...res.rival];
  heroUI.compA=res.mine;
  if(res.placed.mine.length)heroUI.recShowMine=true;
-  schedulePersonalSync();
+  if(!heroesTrialActive())schedulePersonalSync();
  const names=ids=>ids.map(id=>heroById(id).name).join(", ");
  const parts=[];
  if(res.placed.mine.length)parts.push("🟦 Tu equipo: "+names(res.placed.mine)+".");
@@ -5343,12 +5449,12 @@ function sendRecVoice(){sendVoiceTeams("rec")}
 function heroRec(){
  const rival=heroUI.recRival,r=heroRecommend(rival);
  const used=new Set(rival);
- const opts=(role,sel)=>HEROES.filter(h=>h.role===role&&(!used.has(h.id)||h.id===sel))
+ const opts=(role,sel)=>HEROES.filter(h=>h.role===role&&heroAllowedInTrial(h.id)&&(!used.has(h.id)||h.id===sel))
   .map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} · ${esc(h.role)}</option>`).join("");
  const rivalCol=`<div class="hx-comp-col"><h3>🟧 Equipo rival</h3>${rival.map((id,i)=>`
    <label class="hx-slot"><img src="assets/heroes/${id}.png" alt="">
     <span><span class="hx-slot-role">${COMP_ROLES[i]==="DPS"?"DAÑO":COMP_ROLES[i].toUpperCase()}</span>
-    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;schedulePersonalSync();VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
+    <select onchange="heroUI.recRival[${i}]=this.value;heroUI.compB[${i}]=this.value;if(!heroesTrialActive())schedulePersonalSync();VIEWS.heroes()">${opts(COMP_ROLES[i],id)}</select></span></label>`).join("")}</div>`;
  const pick=c=>{const h=heroById(c.id);
   const rev=c.beats.some(y=>heroEdgeReview(y,c.id));
   return `<div class="hx-rec-pick">
@@ -5386,6 +5492,7 @@ async function loadPerkVotes(){
  if(tab==="heroes"&&heroUI.mode==="coach"&&coachFichaId)coachOpenFicha(coachFichaId);
 }
 async function votePerk(hero,level,choice){
+ if(!heroesAccess()){openHeroesLock({fromTrial:heroesTrialActive()});return}
  if(!needConnected("votar las perks"))return;
  try{const r=await fetch("/api/perks/vote",{method:"POST",credentials:"same-origin",
    headers:{"content-type":"application/json"},body:JSON.stringify({hero,level,choice})});
@@ -5410,11 +5517,12 @@ function heroPerks(){
    <p class="small mut">${KITSUNE_NOTE}</p>
    <div class="hx-allperks">${HEROES.map(h=>{const p=HERO_DATA[h.id].p;
     const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
-    return `<button type="button" class="hx-allperk" onclick="heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()">
-     <img src="assets/heroes/${h.id}.png" alt=""><b>${esc(h.name)}</b>
-     <span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(perkEs(h.id,0,w0)[0])}</span>
+    const locked=heroTrialLocked(h.id);
+    return `<button type="button" class="hx-allperk${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${h.id}')`:`heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
+     <span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span><b>${esc(h.name)}</b>
+     ${locked?'<span>🔒 Perks solo para suscriptores</span>':`<span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(perkEs(h.id,0,w0)[0])}</span>
      <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(perkEs(h.id,1,w1)[0])}</span>
-     <span class="hx-kitsune">🦊 ${esc(perkEs(h.id,0,kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,0,0),kitsunePct(h.id,0,1))}% · ${esc(perkEs(h.id,1,kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,1,0),kitsunePct(h.id,1,1))}%</span></button>`}).join("")}</div></section>`;
+     <span class="hx-kitsune">🦊 ${esc(perkEs(h.id,0,kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,0,0),kitsunePct(h.id,0,1))}% · ${esc(perkEs(h.id,1,kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,1,0),kitsunePct(h.id,1,1))}%</span>`}</button>`}).join("")}</div></section>`;
  }
  const h=heroById(heroUI.perkHero),perks=HERO_DATA[h.id].p;
  const pair=(level,idx,title)=>{const c=perkVotes.counts[h.id+"|"+level]||[0,0];
@@ -5433,9 +5541,10 @@ function heroPerks(){
  return `<section class="hx-detail">
   <div class="hx-tools"><label class="hx-search">🔎<input type="search" placeholder="Buscar por el principio del nombre…" value="${esc(heroUI.perkQ)}"
    oninput="heroUI.perkQ=this.value;VIEWS.heroes();const e=document.querySelector('.hx-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label></div>
-  <div class="hx-perk-strip">${plist.map(x=>`<button type="button" title="${esc(x.name)}"
-   class="${x.id===h.id?"sel":""}" onclick="heroUI.perkHero='${x.id}';VIEWS.heroes()">
-   <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}"></button>`).join("")||'<p class="mut">Ningún héroe empieza por esas letras.</p>'}</div>
+  <div class="hx-perk-strip">${plist.map(x=>{const locked=heroTrialLocked(x.id);
+   return `<button type="button" title="${esc(x.name)}${locked?" · Solo para suscriptores":""}"
+   class="${x.id===h.id?"sel":""}${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${x.id}')`:`heroUI.perkHero='${x.id}';VIEWS.heroes()`}"${locked?` aria-label="${esc(x.name)}, bloqueado en la prueba. Solo para suscriptores"`:""}>
+   <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</button>`}).join("")||'<p class="mut">Ningún héroe empieza por esas letras.</p>'}</div>
   <div class="hx-perk-head"><img src="assets/renders/${h.id}.png" alt="" onerror="this.src='assets/heroes/${h.id}.png'">
    <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
    <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>
@@ -5603,10 +5712,13 @@ function coachDefault(){return{party:"solo",partySize:2,format:"5v5",map:"",side
  bans:[],banQ:"",ally:["","","","","",""],enemy:["","","","","",""],
  playerRoles:["DPS","Support","Tanque","DPS","Support","Tanque"],playerFixed:["","","","","",""],
  filter:"total",seed:0,summary:false,ocrTarget:"both",ocrMsg:"",ocrBusy:false,ocrOpen:false,ocrPending:[],
- mapOpen:false,mapQ:"",strongOpen:"",pickTarget:null,pickQ:"",pickAll:false}}
+ mapOpen:false,mapQ:"",strongOpen:"",pickTarget:null,pickQ:"",pickAll:false,
+ fold:{map:false,role:false,teams:false}}}
+function coachToggleFold(key){const c=coachState();c.fold[key]=!c.fold[key];VIEWS.heroes()}
 function coachState(){if(!heroUI.coach)heroUI.coach=coachDefault();
  const c=heroUI.coach;const d=coachDefault();
  for(const k of Object.keys(d))if(c[k]===undefined)c[k]=d[k];
+ for(const k of Object.keys(d.fold))if(c.fold[k]===undefined)c.fold[k]=false;
  return c}
 /* Fotos de mapa de OverFast API (capturas públicas); clave por mapa.
    Si una foto falla, queda el degradado con el nombre detrás. */
@@ -5690,7 +5802,7 @@ function coachScore(id,c,allies,enemies){
 }
 function coachCandidates(c,role,allies,enemies,exclude){
  const banned=new Set([...c.bans,...allies.filter(Boolean),...enemies.filter(Boolean),...(exclude||[])]);
- let list=HEROES.filter(h=>h.role===role&&!banned.has(h.id))
+ let list=HEROES.filter(h=>h.role===role&&heroAllowedInTrial(h.id)&&!banned.has(h.id))
   .map(h=>coachScore(h.id,c,allies,enemies));
  const key=c.filter==="counter"?"counter":c.filter==="synergy"?"synergy":c.filter==="map"?"map":"total";
  return list.sort((a,b)=>(b[key]-a[key])||(b.total-a.total)||(b.base-a.base)||heroById(a.id).name.localeCompare(heroById(b.id).name,"es"));
@@ -5727,13 +5839,15 @@ function coachQuality(stars){
 let coachFichaId="";
 function coachFichaMini(id,kind,rating){
  const h=heroById(id);if(!h)return"";
- return `<button type="button" class="coach-ficha-mini ${kind}" onclick="coachOpenFicha('${id}')"
-  title="Ver ficha de ${esc(h.name)}"><img src="assets/heroes/${id}.png" alt="" loading="lazy">
+ const locked=heroTrialLocked(id);
+ return `<button type="button" class="coach-ficha-mini ${kind}${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${id}')`:`coachOpenFicha('${id}')`}"
+  title="${locked?esc(h.name)+" · Solo para suscriptores":"Ver ficha de "+esc(h.name)}"><span class="trial-img-wrap"><img src="assets/heroes/${id}.png" alt="" loading="lazy">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span>
   <span><b>${esc(h.name)}</b><small>${esc(h.role)}${rating?` · +${String(rating).replace(".",",")}`:""}</small></span>
   <em>${kind==="bad"?"TE GANA":"COUNTER"}</em></button>`;
 }
 function coachOpenFicha(id){
  const h=heroById(id);if(!h)return;
+ if(heroTrialLocked(id)){openTrialLockedHero(id);return}
  coachFichaId=id;
  if(!perkVotes.loaded)loadPerkVotes();
  const bad=heroCounters(id),good=heroStrong(id),perks=HERO_DATA[id]?.p||[[],[]];
@@ -5792,7 +5906,7 @@ function coachAltPill(s){
   <button type="button" class="coach-ban-btn" aria-label="Descartar a ${esc(h.name)}: pasa a baneos y recalcula" title="Descartar: pasa a baneos y recalcula" onclick="coachBan('${s.id}')">⊘</button>
  </div>`;
 }
-function coachBan(id){const c=coachState();
+function coachBan(id){if(heroTrialLocked(id)){openTrialLockedHero(id);return}const c=coachState();
  if(!c.bans.includes(id)&&c.bans.length<5)c.bans.push(id);
  VIEWS.heroes()}
 function coachUnban(id){const c=coachState();c.bans=c.bans.filter(x=>x!==id);VIEWS.heroes()}
@@ -5801,7 +5915,7 @@ function coachSlot(team,i,value,el){
  const c=coachState();c[team][i]=value;
  /* El rival de Coach es el mismo equipo rival de Recomendación/5v5
     en 5v5, para que las pestañas no se pisen. */
- if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...c.enemy.slice(0,5)];heroUI.compB=[...c.enemy.slice(0,5)];schedulePersonalSync()}
+ if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...c.enemy.slice(0,5)];heroUI.compB=[...c.enemy.slice(0,5)];if(!heroesTrialActive())schedulePersonalSync()}
  VIEWS.heroes();
  const next=document.querySelector(`[data-coach-slot="${team}-${i+1}"]`);
  if(next&&value)next.focus();
@@ -5855,11 +5969,12 @@ function coachPickerHtml(){
   if(!list.length)return"";
   return `<div class="coach-pick-group"><h4>${role==="DPS"?"Daño":role}</h4>
    <div class="coach-hero-grid">${list.map(h=>{
-    const why=coachPickerDisabled(c,h);
-    return `<button type="button" class="coach-hero-tile ${h.id===cur?"on":""} ${why?"disabled":""}"
-     ${why?`disabled aria-disabled="true"`:""} title="${esc(h.name)}${why?" · "+why:""}"
-     aria-label="${esc(h.name)}${why?", "+why:""}" onclick="coachPickHero('${h.id}')">
-     <img src="assets/heroes/${h.id}.png" alt="" loading="lazy">
+    const locked=heroTrialLocked(h.id);
+    const why=locked?"🔒 Solo subs":coachPickerDisabled(c,h);
+    return `<button type="button" class="coach-hero-tile ${h.id===cur?"on":""} ${why&&!locked?"disabled":""}${locked?" trial-locked":""}"
+     ${why&&!locked?`disabled aria-disabled="true"`:""} title="${esc(h.name)}${why?" · "+why:""}"
+     aria-label="${esc(h.name)}${why?", "+why:""}" onclick="${locked?`openTrialLockedHero('${h.id}')`:`coachPickHero('${h.id}')`}">
+     <span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="" loading="lazy">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span>
      <span>${esc(h.name)}</span>${why?`<small>${why}</small>`:""}</button>`}).join("")}</div></div>`;
  }).join("");
  const clearable=(t.kind==="slot"&&cur)||(t.kind==="fixed"&&cur)||(t.kind==="playerFixed"&&cur);
@@ -5893,6 +6008,7 @@ function coachOpenPicker(kind,team,i,role){
 }
 function coachClosePicker(){const c=coachState();c.pickTarget=null;c.pickQ="";closeModal()}
 function coachPickHero(id){
+ if(id&&heroTrialLocked(id)){openTrialLockedHero(id);return}
  const c=coachState(),t=c.pickTarget;if(!t)return;
  c.pickTarget=null;c.pickQ="";closeModal();
  if(t.kind==="slot"){coachSlot(t.team,t.i,id);return}
@@ -5973,7 +6089,7 @@ function coachOcrNames(text){
  }
  for(const [alias,id] of Object.entries(COACH_OCR_ALIASES))
   if(norm.includes(" "+alias+" ")&&!found.includes(id))found.push(id);
- return found;
+ return found.filter(id=>heroAllowedInTrial(id));
 }
 /* Héroes con posición según las palabras del OCR, para intentar
    repartir una captura Tab entre mi equipo (arriba) y el rival
@@ -5998,7 +6114,7 @@ function coachOcrLocated(data){
    if(i+n>words.length)continue;
    const key=words.slice(i,i+n).map(w=>w.t).join("");
    const id=lookup[key];
-   if(id){
+   if(id&&heroAllowedInTrial(id)){
     if(!seen.has(id)){seen.add(id);
      found.push({id,x:words[i].x/maxX,y:words[i].y/maxY})}
     i+=n-1;break;
@@ -6017,7 +6133,7 @@ function coachOcrPlace(ids,team){
   if(i>=0){slots[i]=id;placed++}
  }
  c[team]=slots;
- if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...slots.slice(0,5)];heroUI.compB=[...slots.slice(0,5)];schedulePersonalSync()}
+ if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...slots.slice(0,5)];heroUI.compB=[...slots.slice(0,5)];if(!heroesTrialActive())schedulePersonalSync()}
  return placed;
 }
 function coachOcrPlacePending(target){
@@ -6192,6 +6308,14 @@ function heroCoach(){
    ${c.summary&&comp?coachSummaryHtml(c,allies,enemies,comp.picked.map(s=>s.id)):""}</div>`;
  }
  const size=c.partySize==="full"?roles.length:c.partySize;
+ const foldBtn=(key)=>`<button type="button" class="coach-fold-btn" aria-expanded="${!c.fold[key]}"
+   onclick="coachToggleFold('${key}')">${c.fold[key]?"▸ Desplegar":"▾ Minimizar"}</button>`;
+ const mapSummary=m?`<b>${esc(m.name)}</b> · ${esc(m.mode)}${m.sides?" · "+esc(c.side):""} · rango <b>${c.rank?esc(rankLabel[c.rank]||c.rank):"sin elegir"}</b>`
+  :`Sin mapa · rango <b>${c.rank?esc(rankLabel[c.rank]||c.rank):"sin elegir"}</b>`;
+ const roleSummary=c.party==="team"
+  ?`<b>${c.partySize==="full"?"Equipo completo":c.partySize===3?"Trío":"Dúo"}</b> · ${c.bans.length} baneo(s)`
+  :`${c.fixed?`Héroe fijado: <b>${esc(heroById(c.fixed).name)}</b>`:c.role?`Rol: <b>${c.role==="DPS"?"Daño":esc(c.role)}</b>`:"Sin rol"} · ${c.bans.length} baneo(s)`;
+ const teamsSummary=`Aliados <b>${allies.filter(Boolean).length}/${soloAllyRoles.length}</b> · Rival <b>${enemies.filter(Boolean).length}/${roles.length}</b>`;
  const banCircles=Array.from({length:5},(_,i)=>c.bans[i]
   ?`<button type="button" class="coach-ban-circle filled" onclick="coachUnban('${c.bans[i]}')" title="Quitar baneo de ${esc(heroById(c.bans[i]).name)}" aria-label="Quitar baneo de ${esc(heroById(c.bans[i]).name)}"><img src="assets/heroes/${c.bans[i]}.png" alt=""><span aria-hidden="true">⊘</span></button>`
   :`<span class="coach-ban-circle" aria-hidden="true"></span>`).join("");
@@ -6199,36 +6323,39 @@ function heroCoach(){
   <div class="coach-intro">
    <div><div class="hx-eyebrow">🎧 COACH DE PARTIDA · EN PRUEBAS</div>
    <h2>Qué jugar <span>en esta partida</span></h2>
-   <p>Completa los tres pasos y la recomendación se actualiza en vivo, sin botón de enviar. Convive con Recomendación mientras lo pruebas.</p></div>
+   <p>Completa los tres pasos y la recomendación se actualiza en vivo, sin botón de enviar. Convive con Recomendación mientras lo pruebas.${heroesTrialActive()?" <b>En la prueba solo entran 6 héroes por rol; la versión completa tiene los 55.</b>":""}</p></div>
    <div class="coach-intro-controls">
     ${seg("party",[["solo","Solo"],["team","En equipo"]],"coach-mode")}
     ${seg("format",[["5v5","5v5"],["6v6","6v6"]],"coach-format")}
     <button type="button" class="coach-reset-btn" onclick="coachResetAsk()">↺ Reiniciar</button>
    </div>
   </div>
+  <div class="coach-layout">
+  <div class="coach-controls">
   <div class="coach-steps">
-   <section class="coach-step">
+   <section class="coach-step coach-step--map${c.fold.map?" folded":""}">
     <div class="coach-step-head"><span class="coach-step-num">1</span><div>
-     <h3>Mapa y rango</h3><p>Dónde juegas y a qué nivel.</p></div></div>
-    ${coachMapPickerHtml(c,m)}
+     <h3>Mapa y rango</h3><p>Dónde juegas y a qué nivel.</p></div>${foldBtn("map")}</div>
+    ${c.fold.map?`<p class="coach-fold-summary">${mapSummary}</p>`:`${coachMapPickerHtml(c,m)}
     ${m?`<div class="coach-strong" aria-label="Héroes que destacan en ${esc(m.name)} según la fuente">${strong.map(([r,[id,wr]])=>{
       const tip=`${esc(heroById(id).name)} · ${String(wr).replace(".",",")} % de victorias`;
-      return `<button type="button" class="coach-strong-hero ${c.strongOpen===id?"on":""}"
-       aria-label="${tip}" aria-expanded="${c.strongOpen===id}" title="${tip}"
-       onclick="coachState().strongOpen=coachState().strongOpen==='${id}'?'':'${id}';VIEWS.heroes()">
+      const locked=heroTrialLocked(id);
+      return `<button type="button" class="coach-strong-hero ${c.strongOpen===id?"on":""}${locked?" trial-locked":""}"
+       aria-label="${locked?esc(heroById(id).name)+", bloqueado en la prueba. Solo para suscriptores":tip}" aria-expanded="${c.strongOpen===id}" title="${locked?esc(heroById(id).name)+" · Solo para suscriptores":tip}"
+       onclick="${locked?`openTrialLockedHero('${id}')`:`coachState().strongOpen=coachState().strongOpen==='${id}'?'':'${id}';VIEWS.heroes()`}">
        <img src="assets/heroes/${id}.png" alt="">
-       <span class="coach-strong-tip" role="tooltip">${tip}</span></button>`}).join("")}</div>`:""}
+       ${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':`<span class="coach-strong-tip" role="tooltip">${tip}</span>`}</button>`}).join("")}</div>`:""}
     ${m&&m.sides?seg("side",[["Ataque","Ataque"],["Defensa","Defensa"]],"coach-side"):""}
     <h4 class="coach-label">Tu rango</h4>
     <div class="coach-ranks" role="group" aria-label="Tu rango">${COACH_RANKS.map(r=>`<button type="button" aria-pressed="${c.rank===r}" class="coach-rank ${c.rank===r?"on":""}" onclick="coachSet('rank','${r}')" title="${esc(rankLabel[r]||r)}">
      <img src="assets/rangos/${rankIcon[r]}.png" alt=""><span>${esc(rankLabel[r]||r)}</span></button>`).join("")}</div>
-    ${c.format==="6v6"?`<p class="coach-note">Los counters son datos 5v5; en 6v6 la recomendación es orientativa.</p>`:""}
+    ${c.format==="6v6"?`<p class="coach-note">Los counters son datos 5v5; en 6v6 la recomendación es orientativa.</p>`:""}`}
    </section>
-   <section class="coach-step">
+   <section class="coach-step coach-step--role${c.fold.role?" folded":""}">
     <div class="coach-step-head"><span class="coach-step-num">2</span><div>
      <h3>${c.party==="team"?"Tu grupo y baneos":"Tu rol y baneos"}</h3>
-     <p>${c.party==="team"?"Quiénes sois y qué está fuera.":"Qué juegas tú y qué está fuera."}</p></div></div>
-    ${c.party==="team"?`
+     <p>${c.party==="team"?"Quiénes sois y qué está fuera.":"Qué juegas tú y qué está fuera."}</p></div>${foldBtn("role")}</div>
+    ${c.fold.role?`<p class="coach-fold-summary">${roleSummary}</p>`:`${c.party==="team"?`
     <div class="coach-seg coach-party-size" role="group">${[[2,"Dúo"],[3,"Trío"],["full","Equipo completo"]].map(([v,l])=>`<button type="button" aria-pressed="${String(c.partySize)===String(v)}" class="${String(c.partySize)===String(v)?"on":""}" onclick="coachState().partySize=${typeof v==="string"?`'${v}'`:v};coachState().seed=0;VIEWS.heroes()">${l}</button>`).join("")}</div>
     ${Array.from({length:size},(_,i)=>`<div class="coach-player-row"><b>Jugador ${i+1}</b>
      <select aria-label="Rol del jugador ${i+1}" onchange="coachState().playerRoles[${i}]=this.value;coachState().playerFixed[${i}]='';VIEWS.heroes()">${["Tanque","DPS","Support"].map(r=>`<option ${c.playerRoles[i]===r?"selected":""} value="${r}">${r==="DPS"?"Daño":r}</option>`).join("")}</select>
@@ -6244,12 +6371,12 @@ function heroCoach(){
      <div class="coach-ban-circles">${banCircles}</div></div>
     ${c.bans.length<5?`<button type="button" class="coach-fixed-btn coach-fixed-btn--wide"
       onclick="coachOpenPicker('ban','',-1,'')"><span>⊘ Añadir baneo…</span></button>`
-     :`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}
+     :`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}`}
    </section>
-   <section class="coach-step coach-step--teams">
+   <section class="coach-step coach-step--teams${c.fold.teams?" folded":""}">
     <div class="coach-step-head"><span class="coach-step-num">3</span><div>
-     <h3>Equipos</h3><p>Cuantos más héroes pongas, más afino.</p></div></div>
-    <div class="coach-teams-grid">
+     <h3>Equipos</h3><p>Cuantos más héroes pongas, más afino.</p></div>${foldBtn("teams")}</div>
+    ${c.fold.teams?`<p class="coach-fold-summary">${teamsSummary}</p>`:`<div class="coach-teams-grid">
      <div class="coach-team-col coach-team-ally">
       <h4 class="coach-label">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h4>
       ${coachSlotHtml("ally",soloAllyRoles,c.ally)}
@@ -6261,16 +6388,19 @@ function heroCoach(){
     </div>
     <button type="button" class="coach-ocr-line" onclick="coachOpenOcr()">
      📸 Manda tu captura y rellenamos los equipos <span>(beta)</span></button>
-    ${c.ocrMsg&&!c.ocrOpen?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}
+    ${c.ocrMsg&&!c.ocrOpen?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}`}
    </section>
   </div>
+  </div>
   <div class="coach-results">${panel}</div>
+  </div>
   <p class="coach-sources">Counters: Counterwatch, partidas reales 5v5 todos los rangos, leído el 29 dic 2026 (rating 0 empate, de 8 counter duro). Perks de cada héroe en su ficha y en Perks. Fotos de mapas: OverFast API. ${COACH_MAP_NOTE}</p>
   <p class="coach-sources">${COACH_RANK_NOTE} ${COACH_SYN_NOTE}</p>
  </section>`;
 }
 VIEWS.heroes=function(){
- if(!heroesAccess()){
+ heroesSyncTrialAccess();
+ if(!heroesCanEnter()){
   if(!AUTH.checked){
    $("#main").innerHTML=`<div class="card"><p class="mut">Comprobando tu suscripción de Twitch…</p></div>`;
    loadAuth().then(()=>{renderChrome();if(tab==="heroes")VIEWS.heroes()});
@@ -6286,9 +6416,10 @@ VIEWS.heroes=function(){
    <h1>HÉROES <span>Y COUNTERS</span></h1>
    <p>55 héroes · counters · comparador de equipos · recomendación counter · perks en español con votación.</p></div>
    <img src="assets/logo.png" alt=""></div>
+  ${heroesTrialBannerHtml()}
   <div class="hx-tabs">${modes.map(([id,label])=>`<button class="${heroUI.mode===id?"on":""}"
    onclick="heroUI.mode='${id}';VIEWS.heroes()">${label}</button>`).join("")}</div>
-  ${heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
+  ${sanitizeHeroesTrial(),heroUI.mode==="fichas"?hxFichaView():heroUI.mode==="counters"?heroCountersView():
     heroUI.mode==="equipos"?heroComp():heroUI.mode==="recomendacion"?heroRec():heroUI.mode==="coach"?heroCoach():heroPerks()}
   <p class="small mut hx-src">Fuentes: counters Counterwatch (29-dic-2026, partidas reales 5v5 todos los rangos; los que más le ganan con su rating, 0 = empate y de 8 en adelante counter duro) · perks en español wiki.counterpick.app/es-es (nombres y descripciones desde Blizzard) · % 🦊 OW Kitsune (28-dic-2026, ver nota en cada ficha).
   Ojo: Counterwatch mide duelos y teamfights por muertes, así que un counter que bloquea sin matar (matriz de D.Va, paraguas de Hudson) puede salir más bajo de lo que se juega.</p></div>`;
@@ -6474,16 +6605,16 @@ async function friendAction(key,action){
 }
 
 /* Novedades 30 dic 2026: nuevo apartado Héroes en Meta (solo
-   subs de Twitch, con asterisco y línea de Prime desde la
-   v=20261230p) y, si hay sorteo activo, bloque de sorteo en la
+   subs de Twitch, con prueba gratuita limitada, asterisco y
+   línea de Prime desde la v=20261230p) y, si hay sorteo activo, bloque de sorteo en la
    misma tarjeta. Una sola vez por persona (marca
-   news-heroes-sorteo-v3: le sale una vez también a quien vio la
+   news-heroes-sorteo-v4: le sale una vez también a quien vio la
    tarjeta anterior). Es el único mensaje de entrada: la
    bienvenida se quitó el 30 dic 2026. */
-const NEWS_KEY="maykzzzplay-novedades-heroes-sorteo-v3-20261230-vista";
+const NEWS_KEY="maykzzzplay-novedades-heroes-sorteo-v4-20261230-vista";
 function closeNews(){
  try{localStorage.setItem(NEWS_KEY,"1")}catch(e){}
- S.seenFlags["news-heroes-sorteo-v3"]=1;S.seenFlags["news-heroes-sorteo-v2"]=1;S.seenFlags["news-heroes"]=1;save();
+ S.seenFlags["news-heroes-sorteo-v4"]=1;S.seenFlags["news-heroes-sorteo-v3"]=1;S.seenFlags["news-heroes-sorteo-v2"]=1;S.seenFlags["news-heroes"]=1;save();
  document.querySelector("#newsOverlay")?.remove();
 }
 function openHeroesFromNews(){closeNews();go("heroes")}
@@ -6525,9 +6656,9 @@ function giveawayDaysLeft(g){
 let newsShowing=false,newsTries=0;
 async function showNewsIfDue(){
  if(newsShowing||document.querySelector("#newsOverlay"))return;
- const seen=()=>!!S.seenFlags["news-heroes-sorteo-v3"];
+ const seen=()=>!!S.seenFlags["news-heroes-sorteo-v4"];
  if(seen())return;
- try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v3"]=1;return}}catch(e){return}
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v4"]=1;return}}catch(e){return}
  newsShowing=true;
  /* Los sorteos vienen de los datos compartidos y la marca de visto
     puede venir del estado personal de la cuenta: se espera a ambos
@@ -6541,7 +6672,7 @@ async function showNewsIfDue(){
  }catch(e){}
  newsShowing=false;
  if(seen())return;
- try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v3"]=1;return}}catch(e){return}
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v4"]=1;return}}catch(e){return}
  if(document.querySelector("#newsOverlay"))return;
  /* Si hay otra ventana abierta (p. ej. completar perfil tras
     iniciar sesión), se espera un poco en vez de taparla. */
@@ -6556,7 +6687,7 @@ async function showNewsIfDue(){
    <div class="news-eyebrow">⚔️ ¡Nuevo apartado!</div>
    <h2 class="news-block-title news-title-heroes">HÉROES</h2>
    <p class="news-block-text">Dentro del botón <b>Meta</b>: aprende qué personajes le hacen counter a cada héroe, a cuáles les haces counter tú y las perks más seleccionadas.*</p>
-   <p class="news-footnote">*Solo para suscriptores de Twitch.<br>🟣 Con Twitch Prime, la suscripción te sale gratis.</p>
+   <p class="news-footnote">*Para suscriptores de Twitch, con prueba gratuita limitada.<br>🟣 Con Twitch Prime, la suscripción te sale gratis.</p>
    <div class="news-chips"><span>Counters</span><span>Perks</span><span>Recomendación</span></div>
   </div>`;
  const giveawayBlock=g?`<div class="news-block news-block-giveaway">

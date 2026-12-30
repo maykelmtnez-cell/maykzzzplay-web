@@ -1,3 +1,19 @@
+> 30 dic 2026 (caché v=20261230w): modo de prueba de Héroes para
+> no suscriptores. La ventana de candado (tarjeta de novedades,
+> Meta ▸ Héroes o cualquier vía) añade debajo un botón «Probar»
+> con borde naranja brillante. Dentro, aviso permanente de modo
+> prueba con suscribirse/salir y solo 6 héroes por rol en todas
+> las pestañas (Fichas, Counters, Equipos 5v5, Recomendación,
+> Perks sin voto y Coach): Tanque Reinhardt, D.Va, Winston,
+> Sigma, Orisa y Roadhog; DPS Ashe, Cassidy, Genji, Reaper,
+> Soldado: 76 y Tracer; Support Ana, Kiriko, Lúcio, Mercy,
+> Moira y Zenyatta. El resto sale atenuado con 🔒 y al tocarlo
+> abre la ventana de suscripción. La prueba no da ventajas de
+> sub ni guarda equipos como cuenta; sub verificado y admin
+> entran completos como antes. Tarjeta de novedades con texto
+> «prueba gratuita limitada» y marca news-heroes-sorteo-v4.
+> Acumulativo sobre v=20261230v.
+>
 > 30 dic 2026 (caché v=20261230v): maqueta de Coach en dos
 > tarjetas mitad/mitad (Mapa y rango | Tu rol y baneos) y
 > Equipos a todo el ancho con aliado a la izquierda y rival a
@@ -923,3 +939,19 @@ el rival de Recomendación/Equipos 5v5 no se borra. Selector de
 héroes con fotos en rejilla (huecos de equipo, baneos, «ya sé mi
 héroe» y héroe fijado del grupo) con filtro por rol, ver todos y
 buscador por principio del nombre.
+
+## Ancho general y Coach a la derecha (30 dic 2026, caché v=20261230x)
+
+La página pasa de 1024px a `min(92vw, 1640px)` en contenedor
+principal, cabecera, barra de navegación y pie; Héroes usa todo
+ese ancho. Las rejillas existentes (equipos, miembros, álbum,
+perks) ganan columnas solas; álbum 6 columnas desde 1400px.
+En Coach (escritorio >1100px): controles a la izquierda (Mapa y
+rango, Tu rol y baneos, Equipos con captura bajo el rival) y
+recomendación a la derecha fija (sticky, con scroll propio si no
+cabe). En móvil, controles arriba y recomendación después.
+Rangos más pequeños (icono 30px, nombre 10,5px) para que
+Esmeralda/Diamante no se solapen. Las tres tarjetas de pasos se
+pueden plegar con «Minimizar» (desplegadas por defecto); plegadas
+muestran un resumen de lo elegido y no borran datos. Mapa y rango
+y Tu rol y baneos comparten altura mínima en escritorio.

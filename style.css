@@ -6,6 +6,7 @@
  --org:#f99e1a;--gold:#ffd23f;--red:#ff4655;--pink:#ff5c8a;--green:#2fd6a3;
  --blue:#3fa9f5;--pur:#b98cff;--input:#fff;
  --card:var(--surface);--mut:var(--dim);--brd:var(--border);--tabbg:var(--surface2);
+ --page-w:min(92vw,1640px);
 }
 @media(prefers-color-scheme:dark){:root{
  --bg:#0b1220;--surface:#141e30;--surface2:#1b2942;--text:#e8eef7;--dim:#8fa3bf;
@@ -18,8 +19,8 @@ button{font-family:inherit;cursor:pointer}
 h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
 h1{font-size:36px;margin:8px 0 14px}h2{font-size:34px;margin:26px 0 12px}h3{font-size:25px;margin:6px 0 8px}
 .mut{color:var(--dim)}.small{font-size:13px;color:var(--dim)}
-.wrap{max-width:1024px;margin:0 auto;padding:0 16px}
-main{max-width:1024px;margin:0 auto;padding:16px 16px 64px;min-height:55vh}
+.wrap{width:var(--page-w);margin:0 auto}
+main{width:var(--page-w);margin:0 auto;padding:16px 0 64px;min-height:55vh}
 .clip,.clip-btn{clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 .clip-hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .panel,.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
@@ -73,7 +74,7 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
 #hero{color:#fff;position:relative;overflow:hidden;
  background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(249,158,26,.14) 46px 50px),
  linear-gradient(160deg,#16263f,#0b1220 65%)}
-.hero-in{position:relative;max-width:1024px;margin:0 auto;padding:26px 16px 20px}
+.hero-in{position:relative;width:var(--page-w);margin:0 auto;padding:26px 0 20px}
 .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
 .brandrow{display:flex;align-items:center;gap:18px;min-width:0}
 .hero-logo{width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid #f99e1a;
@@ -124,7 +125,7 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
  font-size:48px;line-height:.95;margin:6px 0;color:#fff}
 @media(min-width:640px){.headline{font-size:60px}}
 .headline .org{color:#f99e1a}
-.hero-p{color:#b9c8dc;font-size:15px;max-width:576px;line-height:1.5}
+.hero-p{color:#b9c8dc;font-size:15px;max-width:680px;line-height:1.5}
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .hero-cta .btn{font-size:20px;padding:12px 26px;background:#f99e1a;color:#1a1206}
 .btn.glass{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 0 0 2px #f99e1a}
@@ -143,7 +144,7 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
    de la barra, descolgado de su botón. Fondo casi opaco en su lugar. */
 #nav{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--border);
  background:color-mix(in srgb,var(--bg) 97%,transparent)}
-.nav-in{max-width:1280px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;
+.nav-in{width:var(--page-w);margin:0 auto;display:flex;gap:4px;overflow-x:auto;
  padding:8px 8px;scrollbar-width:none}
 @media(min-width:640px){.nav-in{padding:8px 12px}}
 @media(min-width:1024px){.nav-in{justify-content:center}}
@@ -192,7 +193,7 @@ th{font-family:"Barlow Condensed";font-style:italic;text-transform:uppercase;fon
 .schip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:6px;
  padding:3px 10px 3px 4px;font-size:13px;font-weight:700}
 .schip img{width:32px;height:32px;object-fit:cover;border-radius:4px}
-.home-cols{display:grid;grid-template-columns:1fr 340px;gap:22px;margin-top:10px;align-items:start}
+.home-cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;margin-top:10px;align-items:start}
 .teammini{display:flex;gap:14px;align-items:center}
 .emblem{width:52px;height:52px;flex:none;display:grid;place-items:center;
  background:linear-gradient(150deg,#2a3c5c,#16263f);color:var(--gold);
@@ -593,6 +594,7 @@ details.team summary::-webkit-details-marker{display:none}
 @media(min-width:560px){.album{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:820px){.album{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:1024px){.album{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:1400px){.album{grid-template-columns:repeat(6,1fr)}}
 .album-item{min-width:0}
 .album-item .aname{font-family:"Barlow Condensed";font-style:italic;font-weight:800;
  text-transform:uppercase;font-size:18px;text-align:center;margin-top:8px;line-height:1.1}
@@ -773,7 +775,7 @@ details.team summary::-webkit-details-marker{display:none}
 footer{color:#b9c8dc;margin-top:40px;
  background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(249,158,26,.14) 46px 50px),
  linear-gradient(160deg,#16263f,#0b1220 65%)}
-.foot-in{max-width:1024px;margin:0 auto;padding:26px 16px 34px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.foot-in{width:var(--page-w);margin:0 auto;padding:26px 0 34px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .foot-in img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #f99e1a}
 .foot-name{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:26px;color:#fff;text-transform:uppercase}
 .foot-name span{color:#f99e1a}
@@ -1091,7 +1093,7 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
  .match-grid{grid-template-columns:1fr}}
 
 /* ---------- HÉROES PRIVADO (solo admin) ---------- */
-.hx-wrap{max-width:1180px;margin:0 auto}
+.hx-wrap{max-width:none;margin:0}
 .hx-banner{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px 24px;margin-bottom:14px;
  background:linear-gradient(115deg,#0d2a52 0%,#123a6e 55%,#7a3a08 130%);border:1px solid #2b5ea8;
  clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
@@ -1485,10 +1487,46 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .heroes-lock-btns{justify-content:center;flex-wrap:wrap;margin-top:18px}
 .heroes-lock-card{max-width:680px;margin:24px auto}
 
+/* Prueba limitada de Héroes: botón Probar brillante, aviso
+   permanente y héroes bloqueados atenuados con candado. */
+.heroes-try-wrap{display:grid;justify-items:center;gap:8px;margin-top:20px;
+ padding-top:18px;border-top:1px solid rgba(255,138,61,.35)}
+.heroes-try-wrap span{color:var(--dim);font-size:13.5px;font-weight:700}
+.btn.heroes-try-btn{min-width:190px;padding:13px 34px;font-size:18px;
+ color:#fff;background:linear-gradient(180deg,#3a1c05,#211004);
+ border:2px solid #ffb020;border-radius:999px;cursor:pointer;
+ box-shadow:0 0 0 2px rgba(255,176,32,.22),0 0 22px rgba(255,122,26,.75),
+  inset 0 0 14px rgba(255,176,32,.28);animation:heroes-try-glow 1.8s ease-in-out infinite}
+.btn.heroes-try-btn:hover{filter:brightness(1.14);transform:translateY(-1px)}
+.btn.heroes-try-btn:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+@keyframes heroes-try-glow{0%,100%{box-shadow:0 0 0 2px rgba(255,176,32,.18),0 0 16px rgba(255,122,26,.55),inset 0 0 12px rgba(255,176,32,.22)}
+ 50%{box-shadow:0 0 0 3px rgba(255,176,32,.32),0 0 30px rgba(255,122,26,.95),inset 0 0 18px rgba(255,176,32,.38)}}
+@media(prefers-reduced-motion:reduce){.btn.heroes-try-btn{animation:none}}
+.heroes-trial-banner{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+ margin:0 0 14px;padding:12px 14px;border:1px solid rgba(255,176,32,.75);border-radius:8px;
+ background:linear-gradient(90deg,rgba(255,122,26,.20),rgba(185,140,255,.14));
+ box-shadow:0 0 18px rgba(255,122,26,.22)}
+.heroes-trial-banner b{font-size:17px;margin-right:10px}
+.heroes-trial-banner span{color:var(--dim);font-weight:700}
+.heroes-trial-actions{display:flex;gap:8px;flex-wrap:wrap}
+.trial-locked{position:relative}
+.trial-locked img{filter:grayscale(.85) brightness(.62)}
+.trial-lock-badge{position:absolute;top:5px;right:5px;z-index:2;display:grid;place-items:center;
+ width:25px;height:25px;border-radius:50%;background:rgba(8,12,24,.88);
+ border:1px solid rgba(255,176,32,.85);font-size:13px;line-height:1;
+ box-shadow:0 0 10px rgba(255,122,26,.55);pointer-events:none}
+.trial-img-wrap{position:relative;display:inline-grid}
+.hx-tile.trial-locked,.hx-card.trial-locked,.hx-allperk.trial-locked{opacity:.82}
+.hx-perk-strip button.trial-locked{position:relative;opacity:.82}
+.coach-hero-tile.trial-locked{opacity:.86;cursor:pointer}
+.coach-hero-tile.trial-locked:hover{border-color:#ffb020;transform:translateY(-2px)}
+.coach-strong-hero.trial-locked{position:relative;opacity:.86}
+.coach-ficha-mini.trial-locked{opacity:.86}
+
 /* Coach de partida (30 dic 2026): integrado en Héroes, con el
    fondo, tarjetas y bordes de la página y el naranja del canal.
-   Pasos numerados arriba y recomendación debajo, composición
-   propia de MaykzzzPlay. */
+   Controles a la izquierda y recomendación fija a la derecha en
+   escritorio; pasos plegables. */
 .coach{--coach-org:#f99e1a;--coach-org2:#ff7a1a;--coach-amber:#ffb020;
  color:var(--text);margin-bottom:14px}
 .coach .coach-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -1499,8 +1537,18 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .coach-intro h2 span{color:var(--coach-org2)}
 .coach-intro p{margin:0;color:var(--dim);max-width:620px;line-height:1.45}
 .coach-intro-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.coach-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-.coach-step--teams{grid-column:1/-1}
+.coach-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(460px,.92fr);gap:16px;align-items:start}
+.coach-controls{display:grid;gap:14px;min-width:0}
+.coach-steps{display:grid;gap:14px;align-items:start}
+.coach-results{position:sticky;top:70px;max-height:calc(100vh - 86px);overflow:auto;scrollbar-width:thin;min-width:0}
+.coach-step--map,.coach-step--role{min-height:338px}
+.coach-step.folded{min-height:0}
+.coach-fold-btn{margin-left:auto;flex:none;border:1px solid var(--border);background:var(--surface2);
+ color:var(--dim);border-radius:999px;padding:5px 13px;cursor:pointer;
+ font:800 13px "Barlow Condensed",sans-serif;letter-spacing:.7px;text-transform:uppercase;transition:.15s}
+.coach-fold-btn:hover{border-color:var(--coach-org2);color:var(--coach-org2)}
+.coach-fold-summary{margin:0;color:var(--dim);font-weight:700;font-size:14px}
+.coach-fold-summary b{color:var(--text)}
 .coach-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .coach-team-col{min-width:0}
 .coach-team-col .coach-label{margin-top:2px}
@@ -1568,17 +1616,17 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
  opacity:0;pointer-events:none;transition:.15s;box-shadow:0 10px 24px rgba(0,0,0,.3)}
 .coach-strong-hero:hover .coach-strong-tip,.coach-strong-hero:focus-visible .coach-strong-tip,
 .coach-strong-hero.on .coach-strong-tip{opacity:1;transform:translateX(-50%) translateY(0)}
-.coach-ranks{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
-.coach-rank{border:0;background:none;color:var(--dim);cursor:pointer;padding:5px 2px 7px;
- display:grid;justify-items:center;gap:5px;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;transition:.15s}
-.coach-rank img{width:36px;height:36px;object-fit:contain;filter:grayscale(.55) brightness(.9);transition:.15s}
-.coach-rank span{font:700 12px "Barlow Condensed",sans-serif;letter-spacing:.3px;text-transform:uppercase;
- line-height:1.05;text-align:center}
+.coach-ranks{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+.coach-rank{border:0;background:none;color:var(--dim);cursor:pointer;padding:4px 0 6px;min-width:0;
+ display:grid;justify-items:center;gap:4px;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;transition:.15s}
+.coach-rank img{width:30px;height:30px;object-fit:contain;filter:grayscale(.55) brightness(.9);transition:.15s}
+.coach-rank span{font:700 10.5px "Barlow Condensed",sans-serif;letter-spacing:0;text-transform:uppercase;
+ line-height:1.05;text-align:center;white-space:nowrap}
 .coach-rank:hover{color:var(--text)}
 .coach-rank:hover img{filter:none}
 .coach-rank.on{color:var(--coach-org2);border-bottom-color:var(--coach-org2);
  background:linear-gradient(180deg,transparent,rgba(255,122,26,.14))}
-.coach-rank.on img{transform:scale(1.14);filter:drop-shadow(0 0 9px rgba(255,122,26,.65))}
+.coach-rank.on img{transform:scale(1.1);filter:drop-shadow(0 0 9px rgba(255,122,26,.65))}
 .coach-bans-row{display:flex;align-items:center;gap:16px;margin-top:20px;flex-wrap:wrap}
 .coach-bans-label{font:800 19px "Barlow Condensed",sans-serif;letter-spacing:.6px;text-transform:uppercase}
 .coach-ban-circles{display:flex;gap:10px}
@@ -1694,7 +1742,6 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
  .coach-hero-tile img{width:42px;height:42px}
  .coach-picker-scroll{max-height:58vh}
 }
-.coach-results{margin-top:14px}
 .coach-panel{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:18px;min-width:0}
 .coach-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .coach-h{margin:0 0 14px;font-size:32px;line-height:1}
@@ -1804,17 +1851,19 @@ button.coach-ban-circle span{position:absolute;inset:0;display:grid;place-items:
  .coach-ficha-art{height:210px}.coach-ficha-art img{height:400px}
 }
 .coach-sources{color:var(--dim);font-size:12.5px;line-height:1.55;margin:14px 0 0}
-@media(max-width:1020px){
- .coach-steps{grid-template-columns:minmax(0,1fr)}
- .coach-teams-grid{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1100px){
+ .coach-layout{grid-template-columns:minmax(0,1fr)}
+ .coach-results{position:static;max-height:none;overflow:visible}
+ .coach-step--map,.coach-step--role{min-height:0}
  .coach-top-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 }
+@media(max-width:760px){.coach-teams-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
  .coach-intro h2{font-size:34px}
  .coach-step,.coach-panel{padding:14px}
  .coach-h{font-size:28px}
- .coach-rank img{width:28px;height:28px}
- .coach-rank span{font-size:9px}
+ .coach-rank img{width:24px;height:24px}
+ .coach-rank span{font-size:8.5px}
  .coach-ban-circle{width:38px;height:38px}
  .coach-role button{font-size:14px;padding:7px 3px}
  .coach-map-thumb--btn{width:84px;height:50px}

@@ -1357,3 +1357,19 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
  background:color-mix(in srgb,var(--accent) 16%,transparent)}
 #nav .nav-menu-item.on{background:var(--accent);color:var(--on-accent)}
 #nav .nav-menu-item .badge{position:static;margin-left:auto}
+/* Brillo ligero en Sorteos cuando hay un sorteo activo (sin ganador):
+   resplandor morado suave pulsante en el borde, sin mover el layout.
+   drop-shadow sigue la forma recortada del botón; el inset marca el
+   borde. Convive con el naranja de pestaña activa y con el hover. */
+#nav button.nav-glow{animation:sorteos-glow 2.2s ease-in-out infinite}
+@keyframes sorteos-glow{
+ 0%,100%{filter:drop-shadow(0 0 3px rgba(185,140,255,.45));
+  box-shadow:inset 0 0 0 1px rgba(185,140,255,.55)}
+ 50%{filter:drop-shadow(0 0 9px rgba(185,140,255,.9));
+  box-shadow:inset 0 0 0 1px rgba(185,140,255,.95)}}
+#nav button.nav-glow:hover{filter:brightness(1.12)
+ drop-shadow(0 0 12px rgba(185,140,255,.95))}
+@media(prefers-reduced-motion:reduce){
+ #nav button.nav-glow{animation:none;
+  filter:drop-shadow(0 0 6px rgba(185,140,255,.7));
+  box-shadow:inset 0 0 0 1px rgba(185,140,255,.8)}}

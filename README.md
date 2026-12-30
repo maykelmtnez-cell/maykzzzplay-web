@@ -1,5 +1,14 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230k): el botón Sorteos de la barra
+> lleva un brillo morado ligero pulsante en el borde cuando hay un
+> sorteo activo (mismo criterio que la vista: sin ganador todavía,
+> aunque el plazo haya terminado). Sin sorteo activo, botón normal.
+> Respeta prefers-reduced-motion con brillo fijo. Se actualiza solo
+> al crear/editar/cerrar/eliminar y al cargar datos compartidos,
+> porque la barra se repinta en cada guardado y sincronización.
+> Acumulativo sobre v=20261230j.
+>
 > 30 dic 2026 (caché v=20261230j): los desplegables del menú se
 > abren al pulsar el botón del grupo (ya no al pasar el ratón, que
 > se cerraban en el hueco entre botón y menú) y se quedan abiertos

@@ -5518,11 +5518,13 @@ function heroPerks(){
    <div class="hx-allperks">${HEROES.map(h=>{const p=HERO_DATA[h.id].p;
     const w0=perkWinner(h.id,"minor"),w1=perkWinner(h.id,"major");
     const locked=heroTrialLocked(h.id);
+    const k0=kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1,k1=kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1;
     return `<button type="button" class="hx-allperk${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${h.id}')`:`heroUI.perkHero='${h.id}';heroUI.perkAll=false;VIEWS.heroes()`}"${locked?` aria-label="${esc(h.name)}, bloqueado en la prueba. Solo para suscriptores" title="${esc(h.name)} · Solo para suscriptores"`:""}>
-     <span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span><b>${esc(h.name)}</b>
-     ${locked?'<span>🔒 Perks solo para suscriptores</span>':`<span>${w0<0?"Sin votos nivel 1":"⭐ "+esc(perkEs(h.id,0,w0)[0])}</span>
-     <span>${w1<0?"Sin votos nivel 2":"⭐ "+esc(perkEs(h.id,1,w1)[0])}</span>
-     <span class="hx-kitsune">🦊 ${esc(perkEs(h.id,0,kitsunePct(h.id,0,0)>=kitsunePct(h.id,0,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,0,0),kitsunePct(h.id,0,1))}% · ${esc(perkEs(h.id,1,kitsunePct(h.id,1,0)>=kitsunePct(h.id,1,1)?0:1)[0])} ${Math.max(kitsunePct(h.id,1,0),kitsunePct(h.id,1,1))}%</span>`}</button>`}).join("")}</div></section>`;
+     <span class="hx-allperk-hero"><span class="trial-img-wrap"><img src="assets/heroes/${h.id}.png" alt="">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</span><b>${esc(h.name)}</b></span>
+     ${locked?'<span class="hx-allperk-row">🔒 Perks solo para suscriptores</span>':`<span class="hx-allperk-row">${w0<0?"⭐ Elige tu perk nivel 1":"⭐ Nivel 1: "+esc(perkEs(h.id,0,w0)[0])}</span>
+     <span class="hx-allperk-row">${w1<0?"⭐ Elige tu perk nivel 2":"⭐ Nivel 2: "+esc(perkEs(h.id,1,w1)[0])}</span>
+     <span class="hx-allperk-row hx-kitsune">🦊 Nivel 1: ${esc(perkEs(h.id,0,k0)[0])} · ${kitsunePct(h.id,0,k0)}%</span>
+     <span class="hx-allperk-row hx-kitsune">🦊 Nivel 2: ${esc(perkEs(h.id,1,k1)[0])} · ${kitsunePct(h.id,1,k1)}%</span>`}</button>`}).join("")}</div></section>`;
  }
  const h=heroById(heroUI.perkHero),perks=HERO_DATA[h.id].p;
  const pair=(level,idx,title)=>{const c=perkVotes.counts[h.id+"|"+level]||[0,0];
@@ -5546,7 +5548,7 @@ function heroPerks(){
    class="${x.id===h.id?"sel":""}${locked?" trial-locked":""}" onclick="${locked?`openTrialLockedHero('${x.id}')`:`heroUI.perkHero='${x.id}';VIEWS.heroes()`}"${locked?` aria-label="${esc(x.name)}, bloqueado en la prueba. Solo para suscriptores"`:""}>
    <img src="assets/heroes/${x.id}.png" alt="${esc(x.name)}">${locked?'<span class="trial-lock-badge" aria-hidden="true">🔒</span>':""}</button>`}).join("")||'<p class="mut">Ningún héroe empieza por esas letras.</p>'}</div>
   <div class="hx-perk-head"><img src="assets/renders/${h.id}.png" alt="" onerror="this.src='assets/heroes/${h.id}.png'">
-   <div><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
+   <div class="hx-perk-head-text"><div class="hx-eyebrow">ELIGE TUS PERKS</div><h2>${esc(h.name)}</h2>
    <button class="btn ghost small-btn" onclick="heroUI.perkAll=true;VIEWS.heroes()">Todas las perks</button></div></div>
   <div class="hx-perk-cols">${pair("minor",0,"NIVEL 1 · MENOR")}${pair("major",1,"NIVEL 2 · MAYOR")}</div>
   <p class="small mut">⭐ El % de arriba y la barra son votos de la comunidad de MaykzzzPlay, no pick rate del juego.</p>

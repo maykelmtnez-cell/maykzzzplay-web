@@ -982,3 +982,19 @@ demás bajan un poco, sin deformar ni cortar la cabeza.
 Tabla: panel de clasificación estrechado a 820px máximo y
 centrado, para que el nombre del equipo y victorias/derrotas
 queden cerca sin hueco vacío en medio. Solo ese apartado.
+
+## Perks centradas y sin cortes (30 dic 2026, caché v=20261230aa)
+
+Pestaña Perks: la cabecera del héroe elegido (render de cuerpo
+completo, «ELIGE TUS PERKS», nombre y botón «Todas las perks») va
+centrada como bloque en el medio de la tarjeta; en móvil se apila
+centrada. En «Todas las perks» cada tarjeta es más ancha y las
+perks van una encima de otra a todo el ancho útil: fila de nivel 1
+y fila de nivel 2 de la comunidad, y debajo fila de nivel 1 y fila
+de nivel 2 de OW Kitsune (🦊) con su %, texto completo sin
+cortarse (fuera el `nowrap` del zorrito, que recortaba la línea).
+Donde antes ponía «Sin votos nivel 1/2» ahora pone «Elige tu perk
+nivel 1» y «Elige tu perk nivel 2». Mismo arreglo de envoltura de
+texto en la vista de perks de un héroe y en el mini de la ficha.
+Datos, votos y Coach sin tocar; votar sigue siendo solo subs y en
+modo prueba no se vota.

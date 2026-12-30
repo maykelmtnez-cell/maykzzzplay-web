@@ -1149,7 +1149,8 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-chip.bad{background:#c62f42;color:#fff}.hx-chip.good{background:#15965c;color:#fff}
 .hx-chip.review{top:auto;bottom:40px;background:#ffd23f;color:#231a00}
 .hx-warn{background:rgba(255,210,63,.14);border:1px solid #ffd23f;color:#ffe29a;padding:9px 12px;border-radius:6px}
-.hx-perk-head{display:flex;gap:18px;align-items:center}
+.hx-perk-head{display:flex;gap:18px;align-items:center;justify-content:center;text-align:center;margin:6px auto 18px}
+.hx-perk-head-text{display:grid;justify-items:center;text-align:center}
 .hx-perk-head>img{height:150px;max-width:180px;object-fit:contain}
 .hx-perk-mini{margin-top:18px;border-top:1px solid #2b5ea8;padding-top:8px}
 .hx-perk-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -1208,15 +1209,18 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-perk:hover{border-color:#ff8a3d;transform:translateY(-2px)}
 .hx-perk.mine{outline:2px solid #ff8a3d;outline-offset:-2px}
 .hx-perk.winner{border-color:#2fd6a3}
-.hx-perk-top{display:flex;justify-content:space-between;gap:12px;font-size:18px}
+.hx-perk-top{display:flex;justify-content:space-between;gap:12px;font-size:18px;flex-wrap:wrap;overflow-wrap:anywhere}
 .hx-perk-top span{color:#7fd0ff;font-weight:800}
 .hx-bar{display:block;height:9px;background:#12294d;border-radius:999px;overflow:hidden;margin:10px 0 7px}
 .hx-bar>span{display:block;height:100%;background:linear-gradient(90deg,#3fa9f5,#2fd6a3);transition:width .3s}
-.hx-allperks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.hx-allperk{display:grid;gap:5px;text-align:left;background:#0c1e3c;border:1px solid #2b5ea8;color:#fff;padding:12px;cursor:pointer}
+.hx-allperks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px}
+.hx-allperk{display:grid;gap:7px;align-content:start;text-align:left;background:#0c1e3c;border:1px solid #2b5ea8;color:#fff;padding:14px;cursor:pointer;min-width:0}
+.hx-allperk-hero{display:flex;align-items:center;gap:12px;min-width:0}
+.hx-allperk-hero b{font-size:19px;overflow-wrap:anywhere}
+.hx-allperk-row{display:block;width:100%;box-sizing:border-box;background:rgba(8,24,49,.72);border:1px solid rgba(63,169,245,.35);padding:8px 10px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
 .hx-allperk:hover{border-color:#ff8a3d}
 .hx-allperk img{width:64px;height:64px;object-fit:cover}
-.hx-allperk span{color:#cfe2ff;font-size:14px}
+.hx-allperk span{color:#cfe2ff;font-size:14px;min-width:0}
 .hx-pop{text-align:center}
 .hx-pop-card{width:160px;margin:0 auto;cursor:default;text-align:left}
 .hx-pop-card:hover{transform:none}
@@ -1224,9 +1228,9 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .hx-pop-card .hx-card-role{padding:0 9px 9px;font-size:13px}
 .hx-pop-card .hx-chip.review{bottom:52px}
 .hx-src{margin-top:4px}
-.hx-perk-desc{display:block;color:#b9c8dc;font-weight:400;font-size:14px;line-height:1.45;margin-top:5px}
-.hx-kitsune{color:#ffb020!important;font-weight:800;white-space:nowrap}
-.hx-kitsune-line{display:block;color:#ffb020;font-weight:700;font-size:14px;margin-top:5px}
+.hx-perk-desc{display:block;color:#b9c8dc;font-weight:400;font-size:14px;line-height:1.45;margin-top:5px;overflow-wrap:anywhere}
+.hx-kitsune{color:#ffb020!important;font-weight:800;white-space:normal;overflow-wrap:anywhere}
+.hx-kitsune-line{display:block;color:#ffb020;font-weight:700;font-size:14px;margin-top:5px;overflow-wrap:anywhere}
 .hx-how{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .hx-how span{flex:1;min-width:210px;background:#0c1e3c;border:1px solid #2b5ea8;padding:10px 12px;font-size:14px;color:#cfe2ff}
 .hx-how b.good{color:#5eeaa0}.hx-how b.bad{color:#ff8a94}
@@ -1248,6 +1252,8 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 @media(max-width:760px){
  .hx-hero-head{grid-template-columns:1fr}.hx-art{min-height:220px}.hx-art img{max-height:260px}
  .hx-perk-cols{grid-template-columns:1fr}
+ .hx-perk-head{flex-direction:column;gap:8px}
+ .hx-perk-head>img{height:130px}
  .hx-comp{grid-template-columns:1fr}.hx-vs-big{margin:0 auto}
 .hx-banner img{display:none}
  .hx-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:7px}

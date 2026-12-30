@@ -1,5 +1,14 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230r): rediseño visual de Coach —
+> fondo negro, acento naranja del canal, dos columnas
+> (controles a la izquierda, recomendaciones a la derecha),
+> titulares condensados con línea naranja, controles en
+> píldora, rangos con icono, círculos de baneo, tarjetas
+> grandes de héroe con estrellas y motivos con puntos de
+> color y «Otras opciones» en pastillas. Solo presentación:
+> el motor y el comportamiento de Coach no cambian.
+>
 > 30 dic 2026 (caché v=20261230q): nueva pestaña 🎧 Coach en
 > Héroes, al lado de Perks y dentro del candado de subs de Twitch.
 > Recomendador de pick en vivo por mapa (31 competitivos), rango

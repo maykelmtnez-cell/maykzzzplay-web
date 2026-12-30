@@ -5600,9 +5600,12 @@ const coachRoles=fmt=>fmt==="6v6"?["Tanque","Tanque","DPS","DPS","Support","Supp
 function coachDefault(){return{party:"solo",partySize:2,format:"5v5",map:"",side:"Ataque",rank:"",role:"",fixed:"",
  bans:[],banQ:"",ally:["","","","","",""],enemy:["","","","","",""],
  playerRoles:["DPS","Support","Tanque","DPS","Support","Tanque"],playerFixed:["","","","","",""],
- filter:"total",seed:0,summary:false,ocrTarget:"enemy",ocrMsg:"",ocrBusy:false,mapOpen:false,mapQ:""}}
+ filter:"total",seed:0,summary:false,ocrTarget:"both",ocrMsg:"",ocrBusy:false,ocrOpen:false,ocrPending:[],
+ mapOpen:false,mapQ:"",strongOpen:"",pickTarget:null,pickQ:"",pickAll:false}}
 function coachState(){if(!heroUI.coach)heroUI.coach=coachDefault();
- const c=heroUI.coach;if(c.mapOpen===undefined)c.mapOpen=false;if(c.mapQ===undefined)c.mapQ="";return c}
+ const c=heroUI.coach;const d=coachDefault();
+ for(const k of Object.keys(d))if(c[k]===undefined)c[k]=d[k];
+ return c}
 /* Fotos de mapa de OverFast API (capturas públicas); clave por mapa.
    Si una foto falla, queda el degradado con el nombre detrás. */
 const COACH_MAP_PHOTO_KEY={shambali:"shambali-monastery",gibraltar:"watchpoint-gibraltar"};
@@ -5617,7 +5620,9 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{
  if(e.key!=="Escape"||tab!=="heroes"||heroUI.mode!=="coach")return;
- const c=coachState();if(c.mapOpen){c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
+ const c=coachState();
+ if(c.pickTarget||c.ocrOpen){c.pickTarget=null;c.ocrOpen=false;closeModal();return}
+ if(c.mapOpen){c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
 });
 function coachMapPickerHtml(c,m){
  const q=hxNorm(c.mapQ||"");
@@ -5744,22 +5749,103 @@ function coachSlot(team,i,value,el){
     en 5v5, para que las pestañas no se pisen. */
  if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...c.enemy.slice(0,5)];heroUI.compB=[...c.enemy.slice(0,5)];schedulePersonalSync()}
  VIEWS.heroes();
- const next=document.querySelector(`[data-coach-next="${team}-${i+1}"]`);
+ const next=document.querySelector(`[data-coach-slot="${team}-${i+1}"]`);
  if(next&&value)next.focus();
 }
 function coachSlotHtml(team,roles,values){
- const c=coachState();
  return `<div class="coach-slots">${roles.map((role,i)=>{
-  const used=new Set([...values.filter((v,j)=>v&&j!==i),...c.bans]);
-  const opts=HEROES.filter(h=>h.role===role&&!used.has(h.id))
-   .map(h=>`<option value="${h.id}" ${values[i]===h.id?"selected":""}>${esc(h.name)}</option>`).join("");
   const label=role==="DPS"?"DAÑO":role.toUpperCase();
-  return `<label class="coach-slot ${values[i]?"filled":"empty"}">
-   ${values[i]?`<img src="assets/heroes/${values[i]}.png" alt="${esc(heroById(values[i]).name)}">`:`<span class="coach-slot-empty" aria-hidden="true">?</span>`}
-   <span class="coach-slot-name">${values[i]?esc(heroById(values[i]).name):label}</span>
+  const h=values[i]?heroById(values[i]):null;
+  return `<button type="button" class="coach-slot ${h?"filled":"empty"}" data-coach-slot="${team}-${i}"
+   aria-label="${team==="ally"?"Equipo aliado":"Equipo rival"}, hueco ${i+1}, ${label}${h?": "+esc(h.name):""}. Elegir héroe"
+   onclick="coachOpenPicker('slot','${team}',${i},'${role}')">
+   ${h?`<img src="assets/heroes/${h.id}.png" alt="">`:`<span class="coach-slot-empty" aria-hidden="true">?</span>`}
+   <span class="coach-slot-name">${h?esc(h.name):label}</span>
    <span class="coach-slot-role">${label}</span>
-   <select aria-label="${team==="ally"?"Equipo aliado":"Equipo rival"}, hueco ${i+1}, ${label}" data-coach-next="${team}-${i}" onchange="coachSlot('${team}',${i},this.value,this)">
-    <option value="">— elegir —</option>${opts}</select></label>`}).join("")}</div>`;
+   <span class="coach-slot-change">${h?"Cambiar":"Elegir"}</span></button>`}).join("")}</div>`;
+}
+/* Selector de héroes con fotos en rejilla: huecos de equipo, baneos,
+   «ya sé mi héroe» y héroe fijado del grupo comparten ventana. */
+function coachPickerCurrent(c){
+ const t=c.pickTarget;if(!t)return"";
+ if(t.kind==="slot")return c[t.team][t.i]||"";
+ if(t.kind==="fixed")return c.fixed||"";
+ if(t.kind==="playerFixed")return c.playerFixed[t.i]||"";
+ return"";
+}
+function coachPickerDisabled(c,h){
+ const t=c.pickTarget,cur=coachPickerCurrent(c);
+ if(h.id===cur)return"";
+ if(t.kind==="slot"){
+  if(c.bans.includes(h.id))return"Baneado";
+  if(c[t.team].some((v,j)=>v===h.id&&j!==t.i))return"Ya está en el equipo";
+ }
+ if(t.kind==="ban"&&c.bans.includes(h.id))return"Ya baneado";
+ if((t.kind==="fixed"||t.kind==="playerFixed")&&c.bans.includes(h.id))return"Baneado";
+ return"";
+}
+function coachPickerTitle(c){
+ const t=c.pickTarget;
+ if(t.kind==="ban")return"Banear héroe";
+ if(t.kind==="fixed")return"Ya sé mi héroe";
+ if(t.kind==="playerFixed")return`Héroe fijado · Jugador ${t.i+1}`;
+ return`${t.team==="ally"?"Equipo aliado":"Equipo rival"} · ${t.role==="DPS"?"Daño":t.role}`;
+}
+function coachPickerHtml(){
+ const c=coachState(),t=c.pickTarget;if(!t)return"";
+ const q=hxNorm(c.pickQ||""),cur=coachPickerCurrent(c);
+ const roleFilter=t.role&&!c.pickAll?t.role:"";
+ const roles=roleFilter?[roleFilter]:["Tanque","DPS","Support"];
+ const groups=roles.map(role=>{
+  const list=HEROES.filter(h=>h.role===role&&hxPrefix(h.name,q));
+  if(!list.length)return"";
+  return `<div class="coach-pick-group"><h4>${role==="DPS"?"Daño":role}</h4>
+   <div class="coach-hero-grid">${list.map(h=>{
+    const why=coachPickerDisabled(c,h);
+    return `<button type="button" class="coach-hero-tile ${h.id===cur?"on":""} ${why?"disabled":""}"
+     ${why?`disabled aria-disabled="true"`:""} title="${esc(h.name)}${why?" · "+why:""}"
+     aria-label="${esc(h.name)}${why?", "+why:""}" onclick="coachPickHero('${h.id}')">
+     <img src="assets/heroes/${h.id}.png" alt="" loading="lazy">
+     <span>${esc(h.name)}</span>${why?`<small>${why}</small>`:""}</button>`}).join("")}</div></div>`;
+ }).join("");
+ const clearable=(t.kind==="slot"&&cur)||(t.kind==="fixed"&&cur)||(t.kind==="playerFixed"&&cur);
+ return `<div class="coach-modal coach-picker-modal">
+  <div class="coach-modal-head"><div><div class="hx-eyebrow">🎧 COACH</div><h3>${coachPickerTitle(c)}</h3></div>
+   <button type="button" class="coach-modal-x" aria-label="Cerrar" onclick="coachClosePicker()">×</button></div>
+  <label class="coach-search coach-picker-search"><span aria-hidden="true">⌕</span>
+   <input type="search" aria-label="Buscar héroe" placeholder="Buscar por el principio del nombre…" value="${esc(c.pickQ||"")}"
+   oninput="coachState().pickQ=this.value;coachRenderPicker(true)"></label>
+  ${t.role?`<div class="coach-picker-tools">
+   <button type="button" class="coach-chip ${!c.pickAll?"on":""}" aria-pressed="${!c.pickAll}"
+    onclick="coachState().pickAll=false;coachRenderPicker()">${t.role==="DPS"?"Daño":t.role}</button>
+   <button type="button" class="coach-chip ${c.pickAll?"on":""}" aria-pressed="${c.pickAll}"
+    onclick="coachState().pickAll=true;coachRenderPicker()">Ver todos</button>
+   ${clearable?`<button type="button" class="coach-chip danger" onclick="coachPickHero('')">Quitar héroe</button>`:""}
+  </div>`:""}
+  <div class="coach-picker-scroll">${groups||`<p class="coach-note">Ningún héroe con ese nombre.</p>`}</div>
+ </div>`;
+}
+function coachRenderPicker(keepFocus){
+ const c=coachState();if(!c.pickTarget)return;
+ modal(coachPickerHtml(),"coach-mbox");
+ if(keepFocus){const e=document.querySelector(".coach-picker-search input");
+  if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+}
+function coachOpenPicker(kind,team,i,role){
+ const c=coachState();
+ c.pickTarget={kind,team:team||"",i:i??-1,role:role||""};
+ c.pickQ="";c.pickAll=false;c.ocrOpen=false;
+ coachRenderPicker();
+}
+function coachClosePicker(){const c=coachState();c.pickTarget=null;c.pickQ="";closeModal()}
+function coachPickHero(id){
+ const c=coachState(),t=c.pickTarget;if(!t)return;
+ c.pickTarget=null;c.pickQ="";closeModal();
+ if(t.kind==="slot"){coachSlot(t.team,t.i,id);return}
+ if(t.kind==="ban"){if(id)coachBan(id);else VIEWS.heroes();return}
+ if(t.kind==="fixed"){c.fixed=id;if(id)c.role=heroById(id).role;VIEWS.heroes();return}
+ if(t.kind==="playerFixed"){c.playerFixed[t.i]=id;VIEWS.heroes();return}
+ VIEWS.heroes();
 }
 function coachTeamComp(c){
  const size=c.partySize==="full"?coachRoles(c.format).length:c.partySize;
@@ -5835,9 +5921,109 @@ function coachOcrNames(text){
   if(norm.includes(" "+alias+" ")&&!found.includes(id))found.push(id);
  return found;
 }
+/* Héroes con posición según las palabras del OCR, para intentar
+   repartir una captura Tab entre mi equipo (arriba) y el rival
+   (abajo). Si no hay coordenadas claras, no se inventa el reparto. */
+function coachOcrLocated(data){
+ const words=(data?.words||[]).map(w=>({
+  t:hxNorm(w.text||"").replace(/[^a-z0-9]+/g,""),
+  x:((w.bbox?.x0||0)+(w.bbox?.x1||0))/2,
+  y:((w.bbox?.y0||0)+(w.bbox?.y1||0))/2})).filter(w=>w.t);
+ if(words.length<2)return[];
+ const maxX=Math.max(...words.map(w=>w.x),1),maxY=Math.max(...words.map(w=>w.y),1);
+ const lookup={};
+ for(const h of HEROES){
+  lookup[hxNorm(h.name).replace(/[^a-z0-9]+/g,"")]=h.id;
+  lookup[h.id.replace(/-/g,"")]=h.id;
+ }
+ for(const [alias,id] of Object.entries(COACH_OCR_ALIASES))
+  lookup[alias.replace(/[^a-z0-9]+/g,"")]=id;
+ const found=[],seen=new Set();
+ for(let i=0;i<words.length;i++){
+  for(let n=3;n>=1;n--){
+   if(i+n>words.length)continue;
+   const key=words.slice(i,i+n).map(w=>w.t).join("");
+   const id=lookup[key];
+   if(id){
+    if(!seen.has(id)){seen.add(id);
+     found.push({id,x:words[i].x/maxX,y:words[i].y/maxY})}
+    i+=n-1;break;
+   }
+  }
+ }
+ return found;
+}
+function coachOcrPlace(ids,team){
+ const c=coachState(),roles=coachRoles(c.format);
+ const slots=[...c[team]];let placed=0;
+ for(const id of ids){
+  if(slots.includes(id))continue;
+  const role=heroById(id).role;
+  const i=roles.findIndex((r,j)=>r===role&&!slots[j]);
+  if(i>=0){slots[i]=id;placed++}
+ }
+ c[team]=slots;
+ if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...slots.slice(0,5)];heroUI.compB=[...slots.slice(0,5)];schedulePersonalSync()}
+ return placed;
+}
+function coachOcrPlacePending(target){
+ const c=coachState(),ids=[...(c.ocrPending||[])];
+ if(!ids.length)return;
+ let placed=0;
+ if(target==="both"){
+  const half=Math.ceil(ids.length/2);
+  placed=coachOcrPlace(ids.slice(0,half),"ally")+coachOcrPlace(ids.slice(half),"enemy");
+ }else placed=coachOcrPlace(ids,target);
+ c.ocrPending=[];
+ c.ocrMsg=placed?`✅ ${placed} héroe(s) colocados. Revisa los huecos, el OCR puede fallar.`
+  :"⚠️ No quedaban huecos libres de esos roles. Vacía algún hueco o rellena a mano.";
+ VIEWS.heroes();coachRenderOcrModal();
+}
+function coachOcrSetTarget(target){
+ const c=coachState();c.ocrTarget=target;coachRenderOcrModal();
+}
+function coachOcrModalHtml(){
+ const c=coachState();
+ const segBtn=(v,l)=>`<button type="button" aria-pressed="${c.ocrTarget===v}" class="${c.ocrTarget===v?"on":""}"
+  onclick="coachOcrSetTarget('${v}')">${l}</button>`;
+ const pending=(c.ocrPending||[]).length?`<div class="coach-ocr-pending">
+  <b>He reconocido: ${c.ocrPending.map(id=>esc(heroById(id).name)).join(", ")}</b>
+  <span>No he podido distinguir de qué equipo es cada uno. ¿Dónde los coloco?</span>
+  <div class="coach-ocr-pending-btns">
+   <button type="button" class="coach-chip" onclick="coachOcrPlacePending('ally')">Mi equipo</button>
+   <button type="button" class="coach-chip" onclick="coachOcrPlacePending('enemy')">Equipo rival</button>
+   <button type="button" class="coach-chip" onclick="coachOcrPlacePending('both')">Repartir entre los dos</button>
+  </div></div>`:"";
+ return `<div class="coach-modal coach-ocr-modal">
+  <div class="coach-modal-head"><div><div class="hx-eyebrow">🎧 COACH · BETA</div>
+   <h3>Manda tu captura y rellenamos los equipos</h3></div>
+   <button type="button" class="coach-modal-x" aria-label="Cerrar" onclick="coachCloseOcr()">×</button></div>
+  <p class="coach-note">Sube o pega (Ctrl+V) una captura de la selección de héroes o del Tab.
+   La imagen se lee en tu navegador, no se sube a ningún servidor.</p>
+  <h4 class="coach-label">¿De qué equipo es la captura?</h4>
+  <div class="coach-seg coach-ocr-seg" role="group" aria-label="Equipo de la captura">
+   ${segBtn("ally","Mi equipo")}${segBtn("enemy","Equipo rival")}${segBtn("both","Los dos (Tab)")}
+  </div>
+  <label class="coach-cta coach-ocr-upload">${c.ocrBusy?"Leyendo…":"📸 Subir captura"}
+   <input type="file" accept="image/*" hidden ${c.ocrBusy?"disabled":""} onchange="coachOcrFile(this.files[0])"></label>
+  <p class="coach-note">También puedes pegar la captura con Ctrl+V con esta ventana abierta.
+   Foto de la pantalla no suele funcionar; mejor captura del PC.</p>
+  ${pending}
+  ${c.ocrMsg?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}
+ </div>`;
+}
+function coachRenderOcrModal(){
+ const c=coachState();if(!c.ocrOpen)return;
+ modal(coachOcrModalHtml(),"coach-mbox");
+}
+function coachOpenOcr(){
+ const c=coachState();c.ocrOpen=true;c.pickTarget=null;coachRenderOcrModal();
+}
+function coachCloseOcr(){const c=coachState();c.ocrOpen=false;closeModal()}
 async function coachOcrFile(file){
  const c=coachState();if(!file)return;
- c.ocrBusy=true;c.ocrMsg="Leyendo la captura en tu navegador…";VIEWS.heroes();
+ c.ocrOpen=true;c.ocrBusy=true;c.ocrPending=[];
+ c.ocrMsg="Leyendo la captura en tu navegador…";VIEWS.heroes();coachRenderOcrModal();
  try{
   if(!window.Tesseract){
    await new Promise((res,rej)=>{const s=document.createElement("script");
@@ -5846,28 +6032,61 @@ async function coachOcrFile(file){
   }
   const {data}=await window.Tesseract.recognize(file,"eng");
   const found=coachOcrNames(data?.text||"");
-  const roles=coachRoles(c.format),team=c.ocrTarget;
-  const slots=[...c[team]];let placed=0;
-  for(const id of found){
-   if(slots.includes(id))continue;
-   const role=heroById(id).role;
-   const i=roles.findIndex((r,j)=>r===role&&!slots[j]);
-   if(i>=0){slots[i]=id;placed++}
+  if(!found.length){
+   c.ocrMsg="⚠️ No he reconocido héroes en esa captura. Prueba con la pantalla de selección o el Tab en PC o rellena a mano.";
+  }else if(c.ocrTarget==="both"){
+   const located=coachOcrLocated(data);
+   const top=located.filter(x=>x.y<0.5).map(x=>x.id);
+   const bottom=located.filter(x=>x.y>=0.5).map(x=>x.id);
+   if(top.length>=2&&bottom.length>=2){
+    const placed=coachOcrPlace(top,"ally")+coachOcrPlace(bottom,"enemy");
+    c.ocrMsg=placed?`✅ Captura Tab leída: ${placed} héroe(s) repartidos entre tu equipo (arriba) y el rival (abajo). Revisa los huecos, el OCR puede fallar.`
+     :"⚠️ He reconocido héroes pero no quedaban huecos libres de esos roles.";
+   }else{
+    c.ocrPending=found;
+    c.ocrMsg="He reconocido héroes, pero no distingo qué equipo es cada uno en la imagen.";
+   }
+  }else{
+   const placed=coachOcrPlace(found,c.ocrTarget);
+   c.ocrMsg=placed?`✅ Captura leída: ${placed} héroe(s) colocados en ${c.ocrTarget==="enemy"?"el equipo rival":"tu equipo"}. Revisa los huecos, el OCR puede fallar.`
+    :"⚠️ He reconocido héroes pero no quedaban huecos libres de esos roles. Vacía algún hueco o rellena a mano.";
   }
-  c[team]=slots;
-  if(team==="enemy"&&c.format==="5v5"){heroUI.recRival=[...slots.slice(0,5)];heroUI.compB=[...slots.slice(0,5)];schedulePersonalSync()}
-  c.ocrMsg=placed?`✅ Captura leída: ${placed} héroe(s) colocados en ${team==="enemy"?"el equipo rival":"tu equipo"}. Revisa los huecos, el OCR puede fallar.`
-   :"⚠️ No he reconocido héroes en esa captura. Prueba con la pantalla de selección o el Tab en PC (foto de la pantalla no suele funcionar) o rellena a mano.";
  }catch(e){
   c.ocrMsg="⚠️ No se ha podido leer la captura (sin conexión con el lector OCR o imagen no válida). Rellena los equipos a mano.";
  }
- c.ocrBusy=false;VIEWS.heroes();
+ c.ocrBusy=false;VIEWS.heroes();coachRenderOcrModal();
 }
 document.addEventListener("paste",e=>{
  if(tab!=="heroes"||heroUI.mode!=="coach")return;
  const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/"));
  if(item)coachOcrFile(item.getAsFile());
 });
+/* Reiniciar Coach entre partida y partida. Opción menos destructiva:
+   se limpia solo el estado de Coach; el rival guardado en
+   Recomendación/Equipos 5v5 no se toca (Coach empieza con el rival
+   vacío y solo vuelve a sincronizar si editas su equipo rival). */
+function coachIsDirty(c){
+ return !!(c.map||c.rank||c.role||c.fixed||c.bans.length||c.ally.some(Boolean)||c.enemy.some(Boolean)
+  ||c.playerFixed.some(Boolean)||c.party!=="solo"||c.format!=="5v5"||c.summary);
+}
+function coachReset(){
+ heroUI.coach=coachDefault();
+ closeModal();VIEWS.heroes();
+}
+function coachResetAsk(){
+ const c=coachState();
+ if(!coachIsDirty(c)){coachReset();return}
+ modal(`<div class="coach-modal">
+  <div class="coach-modal-head"><div><div class="hx-eyebrow">🎧 COACH</div>
+   <h3>¿Reiniciar Coach?</h3></div>
+   <button type="button" class="coach-modal-x" aria-label="Cerrar" onclick="closeModal()">×</button></div>
+  <p class="coach-note">Se limpian mapa, rango, rol, baneos y equipos de Coach para empezar la siguiente partida.
+   El equipo rival que tengas en Recomendación y Equipos 5v5 <b>no se borra</b>: solo se limpia el de esta pestaña.</p>
+  <div class="coach-actions">
+   <button type="button" class="coach-cta" onclick="coachReset()">Sí, reiniciar</button>
+   <button type="button" class="coach-cta ghost" onclick="closeModal()">Cancelar</button>
+  </div></div>`,"coach-mbox");
+}
 function heroCoach(){
  const c=coachState();
  const roles=coachRoles(c.format);
@@ -5879,7 +6098,6 @@ function heroCoach(){
  const allies=c.ally.slice(0,soloAllyRoles.length);
  const enemies=c.enemy.slice(0,roles.length);
  const seg=(key,opts,cls)=>`<div class="coach-seg ${cls||""}" role="group">${opts.map(([v,l])=>`<button type="button" aria-pressed="${c[key]===v}" class="${c[key]===v?"on":""}" onclick="coachSet('${key}','${v}')">${l}</button>`).join("")}</div>`;
- const banList=HEROES.filter(h=>hxNorm(h.name).startsWith(hxNorm(c.banQ))&&!c.bans.includes(h.id));
  const rankIcon={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Esmeralda":"esmeralda","Diamante":"diamante","Master":"maestro","Grand Master":"gran-maestro","Campeón":"campeon"};
  const rankLabel={"Master":"Maestro","Grand Master":"Gran Maestro"};
  const strong=m?["Tanque","DPS","Support"].map(r=>m.best[r]?[r,m.best[r]]:null).filter(Boolean):[];
@@ -5931,6 +6149,7 @@ function heroCoach(){
    <div class="coach-intro-controls">
     ${seg("party",[["solo","Solo"],["team","En equipo"]],"coach-mode")}
     ${seg("format",[["5v5","5v5"],["6v6","6v6"]],"coach-format")}
+    <button type="button" class="coach-reset-btn" onclick="coachResetAsk()">↺ Reiniciar</button>
    </div>
   </div>
   <div class="coach-steps">
@@ -5938,8 +6157,13 @@ function heroCoach(){
     <div class="coach-step-head"><span class="coach-step-num">1</span><div>
      <h3>Mapa y rango</h3><p>Dónde juegas y a qué nivel.</p></div></div>
     ${coachMapPickerHtml(c,m)}
-    ${m?`<p class="coach-strong-label">Destacan en ${esc(m.name)} según la fuente:</p>
-     <div class="coach-strong">${strong.map(([r,[id,wr]])=>`<span class="coach-strong-hero" title="${r==="DPS"?"Daño":r}: ${esc(heroById(id).name)}, ${String(wr).replace(".",",")} % de victorias"><img src="assets/heroes/${id}.png" alt="${esc(heroById(id).name)}"><small>${esc(heroById(id).name)} · ${String(wr).replace(".",",")}%</small></span>`).join("")}</div>`:""}
+    ${m?`<div class="coach-strong" aria-label="Héroes que destacan en ${esc(m.name)} según la fuente">${strong.map(([r,[id,wr]])=>{
+      const tip=`${esc(heroById(id).name)} · ${String(wr).replace(".",",")} % de victorias`;
+      return `<button type="button" class="coach-strong-hero ${c.strongOpen===id?"on":""}"
+       aria-label="${tip}" aria-expanded="${c.strongOpen===id}" title="${tip}"
+       onclick="coachState().strongOpen=coachState().strongOpen==='${id}'?'':'${id}';VIEWS.heroes()">
+       <img src="assets/heroes/${id}.png" alt="">
+       <span class="coach-strong-tip" role="tooltip">${tip}</span></button>`}).join("")}</div>`:""}
     ${m&&m.sides?seg("side",[["Ataque","Ataque"],["Defensa","Defensa"]],"coach-side"):""}
     <h4 class="coach-label">Tu rango</h4>
     <div class="coach-ranks" role="group" aria-label="Tu rango">${COACH_RANKS.map(r=>`<button type="button" aria-pressed="${c.rank===r}" class="coach-rank ${c.rank===r?"on":""}" onclick="coachSet('rank','${r}')" title="${esc(rankLabel[r]||r)}">
@@ -5954,30 +6178,30 @@ function heroCoach(){
     <div class="coach-seg coach-party-size" role="group">${[[2,"Dúo"],[3,"Trío"],["full","Equipo completo"]].map(([v,l])=>`<button type="button" aria-pressed="${String(c.partySize)===String(v)}" class="${String(c.partySize)===String(v)?"on":""}" onclick="coachState().partySize=${typeof v==="string"?`'${v}'`:v};coachState().seed=0;VIEWS.heroes()">${l}</button>`).join("")}</div>
     ${Array.from({length:size},(_,i)=>`<div class="coach-player-row"><b>Jugador ${i+1}</b>
      <select aria-label="Rol del jugador ${i+1}" onchange="coachState().playerRoles[${i}]=this.value;coachState().playerFixed[${i}]='';VIEWS.heroes()">${["Tanque","DPS","Support"].map(r=>`<option ${c.playerRoles[i]===r?"selected":""} value="${r}">${r==="DPS"?"Daño":r}</option>`).join("")}</select>
-     <select aria-label="Héroe fijado del jugador ${i+1}" onchange="coachState().playerFixed[${i}]=this.value;VIEWS.heroes()"><option value="">héroe libre</option>${heroOptions(c.playerRoles[i],c.playerFixed[i])}</select></div>`).join("")}
+     <button type="button" class="coach-fixed-btn" aria-label="Héroe fijado del jugador ${i+1}"
+      onclick="coachOpenPicker('playerFixed','',${i},'${c.playerRoles[i]}')">
+      ${c.playerFixed[i]?`<img src="assets/heroes/${c.playerFixed[i]}.png" alt=""><span>${esc(heroById(c.playerFixed[i]).name)}</span>`:`<span>Héroe libre…</span>`}</button></div>`).join("")}
     `:`<h4 class="coach-label">¿Qué rol juegas?</h4>
     ${seg("role",[["Tanque","⛨ Tanque"],["DPS","!!! DPS"],["Support","+ Support"]],"coach-role")}
-    <label class="coach-pill-select"><span class="coach-sr">Ya sé mi héroe</span>
-     <select onchange="coachSet('fixed',this.value)"><option value="">Ya sé mi héroe…</option>${HEROES.map(h=>`<option value="${h.id}" ${c.fixed===h.id?"selected":""}>${esc(h.name)} · ${h.role==="DPS"?"Daño":esc(h.role)}</option>`).join("")}</select></label>`}
+    <button type="button" class="coach-fixed-btn coach-fixed-btn--wide" aria-label="Ya sé mi héroe"
+     onclick="coachOpenPicker('fixed','',-1,'')">
+     ${c.fixed?`<img src="assets/heroes/${c.fixed}.png" alt=""><span>Ya sé mi héroe: ${esc(heroById(c.fixed).name)}</span>`:`<span>Ya sé mi héroe…</span>`}</button>`}
     <div class="coach-bans-row"><span class="coach-bans-label">Baneos</span>
      <div class="coach-ban-circles">${banCircles}</div></div>
-    ${c.bans.length<5?`<label class="coach-search"><span aria-hidden="true">⌕</span>
-      <input type="search" aria-label="Buscar héroe para banear" placeholder="Buscar héroe para banear…" value="${esc(c.banQ)}"
-      oninput="coachState().banQ=this.value;VIEWS.heroes();const e=document.querySelector('.coach-step .coach-search:not(.coach-map-search) input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
-     ${c.banQ?`<div class="coach-ban-list">${banList.slice(0,8).map(h=>`<button type="button" onclick="coachBan('${h.id}');coachState().banQ='';VIEWS.heroes()"><img src="assets/heroes/${h.id}.png" alt="">${esc(h.name)}</button>`).join("")||`<span class="coach-note">Ningún héroe con ese nombre.</span>`}</div>`:""}`:`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}
+    ${c.bans.length<5?`<button type="button" class="coach-fixed-btn coach-fixed-btn--wide"
+      onclick="coachOpenPicker('ban','',-1,'')"><span>⊘ Añadir baneo…</span></button>`
+     :`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}
    </section>
    <section class="coach-step">
     <div class="coach-step-head"><span class="coach-step-num">3</span><div>
      <h3>Equipos</h3><p>Cuantos más héroes pongas, más afino.</p></div></div>
     <h4 class="coach-label">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h4>
     ${coachSlotHtml("ally",soloAllyRoles,c.ally)}
-    <div class="coach-ocr"><b>📸 Captura (beta)</b>
-     <span>Sube o pega (Ctrl+V) una captura de la selección de héroes o del Tab y relleno los huecos. La imagen se lee en tu navegador, no se sube a ningún servidor.</span>
-     <div class="coach-ocr-row">${seg("ocrTarget",[["enemy","Equipo rival"],["ally","Mi equipo"]],"coach-ocr-seg")}
-     <label class="coach-cta ghost coach-ocr-btn">${c.ocrBusy?"Leyendo…":"Subir captura"}<input type="file" accept="image/*" hidden ${c.ocrBusy?"disabled":""} onchange="coachOcrFile(this.files[0])"></label></div>
-     ${c.ocrMsg?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}</div>
     <h4 class="coach-label">Equipo rival</h4>
     ${coachSlotHtml("enemy",roles,c.enemy)}
+    <button type="button" class="coach-ocr-line" onclick="coachOpenOcr()">
+     📸 Manda tu captura y rellenamos los equipos <span>(beta)</span></button>
+    ${c.ocrMsg&&!c.ocrOpen?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}
    </section>
   </div>
   <div class="coach-results">${panel}</div>

@@ -899,3 +899,17 @@ rara 2, épica 3, legendaria 5 y arte completo 5 (arte completo no
 cambia; legendaria sube de 4 a 5). El panel de la colección lo
 explica con esas cifras. Crear cartas sigue costando 250/500/1000
 y los porcentajes de sobres no cambian.
+
+## Coach: ajustes de interfaz (30 dic 2026, caché v=20261230u)
+
+Destacan en el mapa: fotos pequeñas sin texto, % al pasar el ratón
+o tocar. Botones de rol más pequeños. Captura compacta debajo del
+equipo rival («Manda tu captura y rellenamos los equipos (beta)»)
+con ventana para subir/pegar y elegir destino: mi equipo, equipo
+rival o los dos (Tab, reparto por posición arriba/abajo si el OCR
+da coordenadas; si no distingue, pregunta sin perder los nombres).
+Botón Reiniciar: limpia solo Coach con confirmación si hay datos;
+el rival de Recomendación/Equipos 5v5 no se borra. Selector de
+héroes con fotos en rejilla (huecos de equipo, baneos, «ya sé mi
+héroe» y héroe fijado del grupo) con filtro por rol, ver todos y
+buscador por principio del nombre.

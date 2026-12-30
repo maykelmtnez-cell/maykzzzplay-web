@@ -656,6 +656,11 @@ details.team summary::-webkit-details-marker{display:none}
 .pill-subscribe .tw-ic{font-size:20px;line-height:1}
 .giveaway-admin{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .pill-close{background:#ffd23f;color:#1a1206;padding:8px 20px;font-size:18px}
+.pill-edit-giveaway{background:rgba(185,140,255,.18);color:#d9c2ff;
+ border:1px solid rgba(185,140,255,.55);padding:8px 20px;font-size:18px}
+.finished-row .pill-edit-giveaway{margin-left:auto;flex:none}
+.gv-datewarn{color:#ffd23f;font-weight:700}
+.gv-datewarn:empty{display:none}
 .btn-delete-giveaway{background:var(--surface2);color:#ff4655}
 .winner-form{margin-top:16px;border-top:1px solid rgba(255,255,255,.16);padding-top:16px}
 .winner-form input{border-radius:999px;border:1px solid rgba(255,255,255,.25);
@@ -977,6 +982,8 @@ button.member-discord.copied{background:#2fd6a3!important;color:#0b1220}
 .duo-swipe-card.top{z-index:2;cursor:grab}.duo-swipe-card.top:active{cursor:grabbing}
 .duo-vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;max-width:320px;margin:0 auto}
 .duo-vs-av{width:104px;height:104px;object-fit:cover;border-radius:50%;border:3px solid #ff5c8a;margin:0 auto;pointer-events:none}
+.duo-av-fallback{display:grid;place-items:center;background:rgba(255,92,138,.16);
+ color:#ffb3c9;font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:44px}
 .duo-pct{background:#ff5c8a;color:#2a0a1c;font-weight:800;border-radius:50%;width:64px;height:64px;display:grid;place-items:center;font-size:19px;z-index:2}
 .duo-vs-name{font-weight:700;font-size:14px}.duo-vs-name.left{grid-column:1}.duo-vs-name.right{grid-column:3}
 .duo-swipe-name{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-size:42px;margin:14px 0 0;text-transform:uppercase}
@@ -1312,3 +1319,31 @@ body.xmas-theme .card,body.xmas-theme .panel-card{box-shadow:0 -2px 0 rgba(255,2
 .hx-voice-diag{margin-top:8px;font-size:12px;color:#8fb4e8;word-break:break-word}
 .hx-mic-meter{height:14px;background:#081831;border:1px solid #2b5ea8;margin:10px 0;overflow:hidden}
 .hx-mic-meter>div{height:100%;width:0;background:#35d07f;transition:width .08s linear}
+
+/* Menú con desplegables (30 dic 2026): Competir / Meta / Comunidad.
+   El desplegable va fijo y anclado por JS al botón, para que el
+   scroll horizontal de la barra en móvil no lo recorte. */
+#nav{z-index:60}
+.nav-group{flex:none;position:relative;display:inline-flex}
+.nav-chev{display:inline-block;font-size:13px;line-height:1;opacity:.85;
+ transition:transform .2s}
+.nav-group.open .nav-chev{transform:rotate(180deg)}
+.nav-group.open>.nav-group-btn{color:var(--text);filter:brightness(1.12)}
+.nav-group.open>.nav-group-btn .badge{display:none}
+.nav-menu{position:fixed;z-index:200;min-width:216px;max-width:calc(100vw - 16px);
+ padding:6px;background:color-mix(in srgb,var(--surface) 96%,transparent);
+ border:1px solid var(--border);border-radius:10px;
+ box-shadow:0 18px 44px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ opacity:0;visibility:hidden;pointer-events:none;
+ transform:translateY(-5px) scale(.98);transform-origin:top left;
+ transition:opacity .18s,transform .18s,visibility .18s}
+.nav-group.open .nav-menu{opacity:1;visibility:visible;pointer-events:auto;
+ transform:translateY(0) scale(1)}
+#nav .nav-menu-item{display:flex;width:100%;align-items:center;gap:10px;
+ padding:10px 14px;border-radius:7px;background:transparent;color:var(--dim);
+ clip-path:none;font-size:17px;text-align:left}
+#nav .nav-menu-item:hover{transform:none;filter:none;color:var(--text);
+ background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#nav .nav-menu-item.on{background:var(--accent);color:var(--on-accent)}
+#nav .nav-menu-item .badge{position:static;margin-left:auto}

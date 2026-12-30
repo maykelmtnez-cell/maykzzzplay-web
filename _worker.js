@@ -866,6 +866,18 @@ async function syncProfile(env, request) {
     cleanBattletag(body?.battletag);
   const flashUntil = Math.min(now + 2 * 3600e3 + 60000,
     Math.max(0, Math.floor(Number(body?.flashUntil) || 0)));
+  /* Una sincronización con héroes vacíos (p. ej. un cliente con la
+     versión que los perdía) nunca machaca los héroes guardados. */
+  let heroes = cleanHeroes(body?.heroes);
+  if (!heroes.length) {
+    try {
+      const cur = await db.prepare(
+        "SELECT heroes FROM users WHERE provider = ? AND provider_id = ?")
+        .bind(account.provider, String(account.id)).first();
+      const stored = parseJsonArraySafe(cur?.heroes);
+      if (stored.length) heroes = stored;
+    } catch { /* sin fila aún: se guarda tal cual */ }
+  }
   await db.prepare(
     `UPDATE users SET profile_name = ?, rank = ?, role = ?, server = ?,
        team = ?, heroes = ?, instagram = ?, twitch_social = ?, discord = ?,
@@ -880,7 +892,7 @@ async function syncProfile(env, request) {
       ROLES_OK.includes(body?.role) ? body.role : "",
       normServer(body?.server),
       cleanText(body?.team, 80),
-      JSON.stringify(cleanHeroes(body?.heroes)),
+      JSON.stringify(heroes),
       cleanHandle(body?.instagram),
       cleanHandle(body?.twitch) ||
         cleanHandle(resolved?.linked?.twitch?.login),
@@ -965,8 +977,14 @@ const COMP_DEF_A=["reinhardt","cassidy","ashe","ana","brigitte"];
 const COMP_DEF_B=["winston","tracer","genji","lucio","kiriko"];
 function personalText(v,max){return String(v||"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,max)}
 function personalAt(v){const at=Math.floor(Number(v)||0);return at>0&&at<=Date.now()+86400e3?at:0}
+/* Los héroes del perfil se guardan por NOMBRE («Torbjörn»,
+   «Soldado: 76», «D.Va»), no por id. El filtro anterior solo dejaba
+   pasar ids en minúscula y descartaba todos los nombres al
+   sincronizar el estado personal (28 dic 2026): el perfil volvía sin
+   héroes y la copia vacía pisaba también users.heroes en D1. */
 function personalHeroIds(v,n){return [...new Set((Array.isArray(v)?v:[])
- .map(x=>personalText(x,30)).filter(x=>/^[a-z0-9-]{2,30}$/.test(x)))].slice(0,n)}
+ .map(x=>personalText(x,30).trim())
+ .filter(x=>/^[\p{L}\p{N}][\p{L}\p{N} .:'-]{1,29}$/u.test(x)))].slice(0,n)}
 function cleanProfileBlock(b){
  const d=(b&&typeof b==="object"&&!Array.isArray(b))?(b.data||b):null;
  if(!d||typeof d!=="object"||Array.isArray(d))return{at:0,data:null};
@@ -1020,6 +1038,16 @@ function compBlockEmpty(b){return !b||(!b.a.some(Boolean)&&!b.b.some(Boolean))||
 function pickPersonalBlock(x,y,emptyFn){
  if(emptyFn(x))return y;if(emptyFn(y))return x;
  return (y.at||0)>(x.at||0)?y:x;
+}
+/* Un perfil sin héroes nunca pisa los héroes guardados en la otra
+   copia: si el bloque que gana no trae héroes y el otro sí, se
+   conservan los del otro (nada de la comunidad se borra). */
+function mergeProfileBlock(x,y){
+ const picked=pickPersonalBlock(x,y,profileBlockEmpty);
+ const other=picked===x?y:x;
+ if(picked?.data&&!picked.data.heroes.length&&other?.data?.heroes.length)
+  return{at:picked.at,data:{...picked.data,heroes:[...other.data.heroes]}};
+ return picked;
 }
 /* Retos semanales verificados de verdad (30 dic 2026): antes el
    botón «Comprobar ahora» sumaba +1 por clic sin consultar nada.
@@ -1215,7 +1243,7 @@ function mergePersonalStates(a, b) {
       tournaments: Math.max(x.stats.tournaments, y.stats.tournaments),
       community: Math.max(x.stats.community, y.stats.community) },
     seenBadges: [...x.seenBadges, ...y.seenBadges],
-    profile: pickPersonalBlock(x.profile, y.profile, profileBlockEmpty),
+    profile: mergeProfileBlock(x.profile, y.profile),
     duo: pickPersonalBlock(x.duo, y.duo, duoBlockEmpty),
     comp: pickPersonalBlock(x.comp, y.comp, compBlockEmpty),
     challengeProgress: mergeChallengeProgress(x.challengeProgress, y.challengeProgress),
@@ -1270,7 +1298,7 @@ async function putPersonalState(env, request) {
   /* Bloques personales: una copia vacía o más vieja (p. ej. un
      cliente con la versión anterior) nunca machaca perfil, dúo ni
      equipos 5v5 guardados; retos/avisos/vistas se fusionan. */
-  state.profile = pickPersonalBlock(existing?.profile, state.profile, profileBlockEmpty);
+  state.profile = mergeProfileBlock(existing?.profile, state.profile);
   state.duo = pickPersonalBlock(existing?.duo, state.duo, duoBlockEmpty);
   state.comp = pickPersonalBlock(existing?.comp, state.comp, compBlockEmpty);
   /* Retos semanales: el servidor manda. Las entradas ya guardadas
@@ -2313,15 +2341,17 @@ async function adminPanel(env, request) {
   });
 }
 
-/* Votos de perks (sección Héroes privada de momento: solo admin
-   puede ver y votar; al abrirla, quitar el candado admin). */
+/* Votos de perks (Héroes pública desde el 30 dic 2026): cualquiera
+   puede ver los conteos; para votar hace falta cuenta (Twitch o
+   Battle.net), un voto por cuenta canónica y nivel. */
 async function perkVotes(env, request) {
   const sessionUser = await readSession(env, request);
   const user = await resolveUser(env, sessionUser);
-  if (!user || !isAdmin(env, user))
-    return json({ ok: false, error: "solo_admin" }, 403);
+  if (request.method === "POST" && !user)
+    return json({ ok: false, error: "sin_sesion" }, 401);
   const db = await getDb(env);
   if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
+  const voter = user ? (user.account || user) : null;
   if (request.method === "POST") {
     const body = await request.json().catch(() => ({}));
     const hero = String(body.hero || "");
@@ -2334,7 +2364,7 @@ async function perkVotes(env, request) {
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(provider, provider_id, hero, level)
        DO UPDATE SET choice = excluded.choice, updated_at = excluded.updated_at`)
-      .bind(user.provider, String(user.id), hero, level, choice, Date.now()).run();
+      .bind(voter.provider, String(voter.id), hero, level, choice, Date.now()).run();
   }
   const { results } = await db.prepare(
     "SELECT hero, level, choice, COUNT(*) AS n FROM perk_votes GROUP BY hero, level, choice").all();
@@ -2344,9 +2374,9 @@ async function perkVotes(env, request) {
     counts[k] = counts[k] || [0, 0];
     counts[k][r.choice] = r.n;
   }
-  const mineRows = await db.prepare(
+  const mineRows = voter ? await db.prepare(
     "SELECT hero, level, choice FROM perk_votes WHERE provider = ? AND provider_id = ?")
-    .bind(user.provider, String(user.id)).all();
+    .bind(voter.provider, String(voter.id)).all() : { results: [] };
   const mine = {};
   for (const r of mineRows.results || []) mine[r.hero + "|" + r.level] = r.choice;
   return json({ ok: true, counts, mine });

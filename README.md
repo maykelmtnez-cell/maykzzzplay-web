@@ -1,5 +1,29 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230h): editar sorteos ya creados (botón
+> «Editar» solo admin en sorteos activos y finalizados, mismo
+> formulario precargado: premio, descripción, imagen y fecha; el
+> ganador y el estado se conservan, y una fecha ya pasada avisa
+> antes de guardar) y arreglo de Buscar dúo: los héroes del perfil
+> se guardan por nombre y el filtro del estado personal solo dejaba
+> pasar ids en minúscula, así que al sincronizar se perdían los
+> héroes principales y la copia vacía pisaba users.heroes; ahora los
+> nombres pasan, un perfil sin héroes nunca pisa los guardados (ni
+> en la fusión personal ni en /api/profile) y la tarjeta de dúo sin
+> héroe muestra el avatar de esa persona o su inicial, nunca el
+> logo. Acumulativo sobre v=20261230g.
+>
+> 30 dic 2026 (caché v=20261230g): navegación con desplegables —
+> Inicio · Competir ▾ (Equipos, Torneos, Tabla) · Juegos · Meta ▾
+> (Tier List, Héroes) · Sorteos · Avisos · Comunidad ▾ (Buscar dúo,
+> Miembros) · Info; el Panel sigue solo para el administrador.
+> Héroes se abre al público: fichas, counters Counterwatch, Equipos
+> 5v5, Recomendación y Perks visibles sin cuenta; votar perks pide
+> cuenta (Twitch o Battle.net), un voto por cuenta y nivel, y los
+> conteos se ven sin sesión. Los badges de apartados agrupados se
+> ven también en el botón del grupo cerrado. Acumulativo sobre
+> v=20261230f (reto semanal verificado).
+>
 > 30 dic 2026 (caché v=20261230f): el reto semanal se verifica de
 > verdad en el servidor (POST /api/challenge/check). Antes el botón
 > «Comprobar ahora» sumaba +1 por clic sin consultar Battle.net.
@@ -292,8 +316,8 @@ fase siguiente con base de datos.
 
 ## Acceso de administrador (solo Maykzzz)
 
-Crear, editar y borrar torneos, marcar ganador, crear/cerrar/eliminar
-sorteos, regalar sobres, reiniciar el juego diario, crear y borrar retos
+Crear, editar y borrar torneos, marcar ganador, crear/editar/cerrar/
+eliminar sorteos, regalar sobres, reiniciar el juego diario, crear y borrar retos
 semanales y borrar mensajes ajenos del chat y de privados es **solo del
 administrador**. La gente normal, al crear su cuenta con Twitch o
 Battle.net, no ve ninguno de esos botones y, si intenta la acción, le
@@ -496,7 +520,7 @@ recibe del servidor los datos de ambas personas (`me` y `other`).
 ## Compartido real, amigos y dos juegos (22 dic 2026)
 Equipos+solicitudes, torneos+inscripciones, tabla (victorias de equipos),
 sorteos, avisos de comunidad y retos semanales se guardan en D1
-(`shared_collections`) y se ven igual para todos; crear sorteos/retos/avisos
+(`shared_collections`) y se ven igual para todos; crear/editar sorteos, retos y avisos
 sigue siendo solo admin. Buscar dúo lista miembros reales y el match mutuo
 se guarda en `duo_likes`. Tier list de comunidad suma las listas guardadas
 en `tier_lists`; clasificación del juego sale de los puntos sincronizados.
@@ -630,9 +654,9 @@ cliente y servidor antes de comparar, sin tocar el anti-borrado
 solo, caché `v=20261223p`.
 
 
-## Héroes privado (23 dic 2026)
+## Héroes (privado 23 dic 2026, público desde el 30 dic 2026)
 
-Pestaña 🔒 Héroes junto a Panel, solo visible para el administrador: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5 y perks con votación (tabla `perk_votes` en D1, se crea sola). Datos de counters de esports.gg (15-dic-2026), perks de wiki.counterpick.app y % de elección 🦊 OW Kitsune leídos el 28-dic-2026 (competitivo 5v5 de streamers, un voto por jugador, acumulado 6-oct a 18-dic-2026; tabla fija `PERK_KITSUNE` en app.js, sin llamadas en vivo); lo marcado «revisar»/«sin verificar» debe comprobarlo Maykzzz antes de abrir la sección al público. Al abrirla: quitar el candado admin de la pestaña, de `VIEWS.heroes` y de `/api/perks/*`.
+Héroes vive en el desplegable Meta ▾, junto a Tier List, y es pública: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5, recomendación y perks con votación (tabla `perk_votes` en D1, se crea sola; ver conteos sin cuenta, votar con cuenta). Counters de Counterwatch (29-dic-2026, partidas reales 5v5 todos los rangos), perks de wiki.counterpick.app y % de elección 🦊 OW Kitsune leídos el 28-dic-2026 (competitivo 5v5 de streamers, acumulado 6-oct a 18-dic-2026; tabla fija `PERK_KITSUNE` en app.js, sin llamadas en vivo).
 
 
 ## Ventajas subs de Twitch (24 dic 2026)

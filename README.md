@@ -1,5 +1,17 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230s): arreglo del motor de Coach.
+> Sin equipos, antes casi todos empataban a 0 y el orden salía por
+> la lista de héroes. Ahora: rangos completos con Esmeralda entre
+> Platino y Diamante (sin Top 500 en Coach); encaje héroe-mapa
+> editorial (perfil de cada mapa × rasgos de cada héroe: líneas
+> largas, pelea corta, vertical, flanco, punto, anti-flanker);
+> fuerza base por tier editorial apoyada en los héroes que destacan
+> en más mapas según la fuente de win rates citada; ajuste de rango
+> continuo (Esmeralda ya premia un poco el techo alto). Counters
+> Counterwatch siguen pesando cuando hay rival y el bonus verificado
+> del que más gana por mapa/rol se mantiene. Diseño intacto.
+>
 > 30 dic 2026 (caché v=20261230r): rediseño visual de Coach —
 > fondo negro, acento naranja del canal, dos columnas
 > (controles a la izquierda, recomendaciones a la derecha),

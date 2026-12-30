@@ -70,7 +70,7 @@ const PERK_KITSUNE={"ana":[[9,91],[4,96],121],"anran":[[26,74],[70,30],26],"ashe
 const kitsunePct=(id,level,i)=>PERK_KITSUNE[id]?.[level]?.[i]??null;
 const KITSUNE_NOTE="🦊 % de elección en partidas de streamers y OWCS según OW Kitsune, leído el 28 dic 2026. No son datos oficiales de Blizzard ni de todos los rangos. Aquí: competitivo 5v5 de streamers, un voto por jugador, acumulado desde el parche del 6 oct 2026 hasta el del 18 dic 2026.";
 
-const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Diamante","Esmeralda","Maestro","Gran Maestro","Campeón","Top 500"];
+const RANKS=["Sin rango","Bronce","Plata","Oro","Platino","Esmeralda","Diamante","Maestro","Gran Maestro","Campeón","Top 500"];
 const RANKIMG={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Esmeralda":"esmeralda","Maestro":"maestro","Gran Maestro":"gran-maestro","Campeón":"campeon","Top 500":"top-500"};
 const SERVERS=["Europa","América","Asia"];
 const SERVER_COLOR={"Europa":"#3fa9f5","América":"#ff5c8a","Asia":"#ffd23f"};
@@ -5448,11 +5448,11 @@ function heroPerks(){
    Fuentes: counters Counterwatch 29-dic-2026 (ratings, 5v5 todos los
    rangos); mejor héroe por mapa/rol según win rates de Blizzard
    leídos el 22-dic-2026 y publicados por tierlist.gg (solo ese
-   héroe por rol recibe bonus de mapa, no hay matriz completa);
-   perks % OW Kitsune 28-dic-2026. Rango y sinergias: ajuste
-   editorial orientativo de MaykzzzPlay, no datos medidos. */
-const COACH_RANKS=["Bronce","Plata","Oro","Platino","Diamante","Master","Grand Master","Top 500","Campeón"];
-const COACH_MAP_NOTE="🗺️ Bonus de mapa: solo el héroe que más gana por rol en cada mapa según los win rates de Blizzard (competitivo, ratón y teclado, Europa+América) leídos el 22 dic 2026 y publicados por tierlist.gg. No hay datos verificados del resto, así que el resto no suma ni resta por mapa.";
+   héroe por rol recibe bonus verificado). Encaje héroe-mapa,
+   fuerza base por tier, rango y sinergias: criterio editorial
+   orientativo de MaykzzzPlay, no datos medidos. */
+const COACH_RANKS=["Bronce","Plata","Oro","Platino","Esmeralda","Diamante","Master","Grand Master","Campeón"];
+const COACH_MAP_NOTE="🗺️ Mapa: el héroe que más gana por rol en cada mapa recibe un bonus verificado según los win rates de Blizzard (competitivo, ratón y teclado, Europa+América) leídos el 22 dic 2026 y publicados por tierlist.gg. Además, el encaje héroe-mapa (líneas largas, pelea cerrada, verticalidad, flancos, punto y anti-flanker) y la fuerza base por tier son criterio editorial de MaykzzzPlay, no datos medidos: sirven para que la recomendación tenga sentido también sin equipos puestos.";
 const COACH_RANK_NOTE="🎚️ El ajuste por rango es orientativo (criterio editorial): en rangos bajos pesan un poco más los héroes constantes y en altos los de techo alto. No son win rates por rango.";
 const COACH_SYN_NOTE="🤝 Sinergias: reglas editoriales concretas de MaykzzzPlay (velocidad con corto alcance, daño potenciado con hitscan, burbuja con flankers…), no datos medidos.";
 /* [id,nombre,modo,con lados,best Tanque,DPS,Support] best=[héroe,win%] o null */
@@ -5490,6 +5490,82 @@ const COACH_MAPS=[
 ["suravasa","Suravasa","Flashpoint",0,["doomfist",54.8],["vendetta",55.6],["brigitte",55.8]]
 ].map(([id,name,mode,sides,t,d,s])=>({id,name,mode,sides:!!sides,best:{Tanque:t,DPS:d,Support:s}}));
 const coachMap=id=>COACH_MAPS.find(m=>m.id===id)||null;
+/* Modelo editorial héroe-mapa (MaykzzzPlay, no dato medido):
+   cada mapa tiene un perfil y cada héroe unos rasgos, en el orden
+   [líneas largas, pelea corta, vertical, flanco/movilidad,
+   aguantar punto, anti-flanker]. El encaje suma perfil×(rasgo-1):
+   un francotirador sube en mapas de líneas largas y baja en
+   pelea cerrada, y al revés con un héroe de corto alcance. */
+const COACH_MAP_PROFILE={
+"antarctic-peninsula":[-1,1.5,0,.5,2,.5],"busan":[.5,.5,1,1,1.5,0],
+"ilios":[1,-.5,2,.5,1,0],"lijiang-tower":[-1,1.5,.5,.5,2,.5],
+"nepal":[-1.5,2,-.5,.5,2,.5],"oasis":[1,.5,1,.5,1.5,0],
+"samoa":[-1.5,2,0,.5,2,.5],
+"circuit-royal":[2,-1.2,.4,-.2,-.6,0],"dorado":[1.2,0,1,.8,-.2,0],
+"grimsvotn":[.8,.5,.5,.5,0,0],"havana":[2,-1,.5,0,-.5,0],
+"junkertown":[1.8,-1,.3,0,-.5,.5],"rialto":[1.5,-.5,.5,.5,0,0],
+"route-66":[1.5,-.5,.8,.5,-.2,0],"shambali":[1.2,0,1,.5,0,0],
+"gibraltar":[1.5,-.5,2,.5,-.5,0],
+"blizzard-world":[.8,.5,.8,.5,1,0],"eichenwalde":[-.5,1.5,0,-.5,1.5,1],
+"hollywood":[1,.5,1,.8,.5,0],"kings-row":[-.8,1.5,0,.5,1.5,.8],
+"midtown":[1.2,0,.8,.5,.5,0],"neon-junction":[0,1,.5,.5,1,0],
+"numbani":[1,0,1.5,1,.5,0],"paraiso":[.8,0,1.5,1,.5,0],
+"colosseo":[-.5,1,.5,1,1.5,0],"esperanca":[0,1,.5,1,1.5,0],
+"new-queen-street":[-.5,1.2,0,.8,1.5,.5],"runasapi":[.8,.5,1,.8,1,0],
+"aatlis":[-1,1.5,0,1,2,.5],"new-junk-city":[-1.5,2,0,.8,2,.5],
+"suravasa":[-1,1.5,.5,1,2,.5]};
+const COACH_TRAITS={
+"d-mon":[1,2,1,1,2,1],"d-va":[1,2,2,2,1.5,1.5],"domina":[1.5,1.5,.5,.5,2.5,1.5],
+"doomfist":[0,3,2,3,1,0],"hazard":[0,3,2,2,1.5,.5],"junker-queen":[0,3,0,1,2.5,.5],
+"mauga":[1,2.5,0,.5,2,1],"orisa":[1.5,2,0,0,2.5,1.5],"ramattra":[1,2.5,.5,.5,2.5,1],
+"reinhardt":[0,3,0,0,3,1],"roadhog":[1,3,0,.5,2,2],"sigma":[2,1,1,0,2,1.5],
+"winston":[0,2.5,2,2.5,1,1],"wrecking-ball":[0,2,2,3,1,0],"zarya":[1,2.5,0,.5,2.5,1.5],
+"anran":[.5,2.5,1,2,1,0],"ashe":[2.5,1,1,.5,1,1],"bastion":[1.5,1,0,0,1.5,1.5],
+"cassidy":[2,1.5,.5,.5,1,2],"echo":[1,1,3,2,.5,.5],"emre":[1.5,1,1,1,1,.5],
+"freja":[2,.5,3,2,.5,.5],"genji":[0,2.5,2,3,.5,0],"hanzo":[2.5,1,2,1,.5,.5],
+"hudson":[1.5,1.5,1,1,1.5,1],"junkrat":[1,2,1,.5,2,1.5],"mei":[1,2.5,.5,.5,2.5,2],
+"pharah":[1,.5,3,2,.5,0],"reaper":[0,3,.5,2,1.5,.5],"shion":[1,2,1.5,2.5,.5,0],
+"sierra":[1.5,1,2,1.5,.5,.5],"sojourn":[2,1,1,2,1,.5],"soldado-76":[2,1,1,1,1,1],
+"symmetra":[.5,2,0,1,3,2],"torbjorn":[1,1.5,0,0,3,3],"tracer":[0,2.5,1,3,.5,0],
+"vendetta":[0,3,2,2.5,1,0],"venture":[0,3,1.5,3,1,0],"widowmaker":[3,0,1,0,0,0],
+"ana":[2.5,0,0,0,.5,1.5],"baptiste":[1.5,1,1,.5,1.5,1],"brigitte":[0,2.5,0,.5,2.5,2.5],
+"doctrine":[1.5,1,1,.5,1.5,1],"illari":[2,1,1,.5,1,1],"jetpack-cat":[1,1.5,3,2,.5,1],
+"juno":[1.5,.5,2,1.5,.5,.5],"kiriko":[1.5,1,2,2,.5,1],"lifeweaver":[1.5,.5,1,1,1.5,1],
+"lucio":[.5,2,2,2,2,1],"mercy":[.5,0,2.5,1.5,.5,0],"mizuki":[1,2,1,1,2,1.5],
+"moira":[.5,2.5,0,1.5,1.5,1],"sombra":[1,2,1,3,.5,1.5],"wuyang":[1.5,1,1,1,1.5,1],
+"zenyatta":[2,.5,0,0,1,1]};
+/* Fuerza base: tier editorial pequeña de MaykzzzPlay (S/A/B/C),
+   apoyada en qué héroes destacan en más mapas según la fuente de
+   win rates citada. No es un win rate por héroe. */
+const COACH_BASE={};
+for(const id of ["wrecking-ball","doomfist","junker-queen","domina","ashe","widowmaker","genji","tracer","sojourn","kiriko","ana","juno"])COACH_BASE[id]=1;
+for(const id of ["winston","d-va","sigma","ramattra","hazard","d-mon","cassidy","soldado-76","hanzo","echo","venture","freja","shion","vendetta","hudson","lucio","brigitte","zenyatta","wuyang","illari","jetpack-cat","doctrine"])COACH_BASE[id]=.6;
+for(const id of ["reinhardt","zarya","mauga","orisa","torbjorn","pharah","mei","reaper","symmetra","junkrat","sierra","mercy","moira","baptiste","lifeweaver","sombra"])COACH_BASE[id]=.2;
+for(const id of ["roadhog","bastion","anran","emre","mizuki"])COACH_BASE[id]=-.2;
+function coachMapFit(id,m){
+ if(!m)return{pts:0,why:"",bad:""};
+ const prof=COACH_MAP_PROFILE[m.id],tr=COACH_TRAITS[id];
+ if(!prof||!tr)return{pts:0,why:"",bad:""};
+ let raw=0,bestI=-1,bestV=0,worstI=-1,worstV=0;
+ for(let i=0;i<6;i++){const v=prof[i]*(tr[i]-1);raw+=v;
+  if(v>bestV){bestV=v;bestI=i}if(v<worstV){worstV=v;worstI=i}}
+ const good=[
+  `aprovecha las líneas largas de ${m.name}`,
+  `su pelea corta rinde en ${m.name}`,
+  `su verticalidad manda en ${m.name}`,
+  `los flancos de ${m.name} le vienen de lujo`,
+  `aguanta el punto en ${m.name} como pocos`,
+  `castiga a los flankers en ${m.name}`];
+ const bad=[
+  `las líneas largas de ${m.name} lo dejan vendido`,
+  `la pelea cerrada de ${m.name} no es su terreno`,
+  `sufre la verticalidad de ${m.name}`,
+  `en ${m.name} le cuesta llegar a su rango`,
+  `le cuesta aguantar el punto en ${m.name}`,
+  `los flankers de ${m.name} lo cazan fácil`];
+ return{pts:raw*.85,why:bestI>=0&&bestV>=.8?good[bestI]:"",bad:worstI>=0&&worstV<=-.8?bad[worstI]:""};
+}
+
 /* Ajuste editorial por rango: constantes vs techo alto */
 const COACH_EASY=new Set(["reinhardt","orisa","mauga","roadhog","soldado-76","torbjorn","bastion","junkrat","mei","reaper","moira","mercy","lucio","brigitte","lifeweaver"]);
 const COACH_HARD=new Set(["doomfist","wrecking-ball","d-va","genji","tracer","widowmaker","hanzo","echo","sojourn","ana","kiriko","zenyatta","baptiste","venture","freja"]);
@@ -5539,24 +5615,30 @@ function coachScore(id,c,allies,enemies){
  let synergy=0;const syn=[];
  for(const a of allies.filter(Boolean)){if(a===id)continue;const s=coachSynergy(id,a);
   if(s.pts){synergy+=s.pts;syn.push([a,s.reasons[0]])}}
- let map=0,mapNote="";
  const m=coachMap(c.map);
+ const fit=coachMapFit(id,m);
+ let mapBonus=0,mapNote="";
  if(m){const best=m.best[h.role];
-  if(best&&best[0]===id){map=Math.min(4,(best[1]-50)*0.7);mapNote=`es el ${h.role==="DPS"?"daño":h.role.toLowerCase()} que más gana en ${m.name} (${String(best[1]).replace(".",",")} %)`}}
+  if(best&&best[0]===id){mapBonus=Math.min(3,(best[1]-50)*.55);
+   mapNote=`es el ${h.role==="DPS"?"daño":h.role.toLowerCase()} que más gana en ${m.name} (${String(best[1]).replace(".",",")} %)`}}
+ const map=fit.pts+mapBonus;
+ const base=COACH_BASE[id]||0;
+ /* Rango continuo: Esmeralda (índice 4) ya es medio-alto y premia
+    un poco el techo alto; Bronce premia lo constante. */
  let rank=0;const ri=COACH_RANKS.indexOf(c.rank);
- if(ri>=0){const low=ri<=2,high=ri>=5;
-  if(low&&COACH_EASY.has(id))rank=1.2;else if(low&&COACH_HARD.has(id))rank=-1.2;
-  else if(high&&COACH_HARD.has(id))rank=1.2;else if(high&&COACH_EASY.has(id))rank=-0.6}
- const total=counter+synergy+map+rank;
- const stars=Math.max(1,Math.min(5,Math.round((3+total/5)*2)/2));
- return{id,total,counter,synergy,map,rank,stars,beats,weak,syn,mapNote};
+ if(ri>=0){const skill=(ri-3)/5;
+  if(COACH_HARD.has(id))rank=skill*1.2;
+  else if(COACH_EASY.has(id))rank=-skill*.7}
+ const total=counter+synergy+map+base+rank;
+ const stars=Math.max(1,Math.min(5,Math.round((3+total/4)*2)/2));
+ return{id,total,counter,synergy,map,mapFit:fit.pts,mapWhy:fit.why,mapBad:fit.bad,base,rank,stars,beats,weak,syn,mapNote};
 }
 function coachCandidates(c,role,allies,enemies,exclude){
  const banned=new Set([...c.bans,...allies.filter(Boolean),...enemies.filter(Boolean),...(exclude||[])]);
  let list=HEROES.filter(h=>h.role===role&&!banned.has(h.id))
   .map(h=>coachScore(h.id,c,allies,enemies));
  const key=c.filter==="counter"?"counter":c.filter==="synergy"?"synergy":c.filter==="map"?"map":"total";
- return list.sort((a,b)=>(b[key]-a[key])||(b.total-a.total));
+ return list.sort((a,b)=>(b[key]-a[key])||(b.total-a.total)||(b.base-a.base)||heroById(a.id).name.localeCompare(heroById(b.id).name,"es"));
 }
 function coachStars(n){
  let out="";for(let i=1;i<=5;i++)out+=n>=i?"★":n>=i-0.5?"⯨":"☆";
@@ -5567,9 +5649,12 @@ function coachMotives(s){
  for(const [y,r] of s.beats)items.push(`<li class="good">Counterea a ${esc(heroById(y).name)}${r?` <span class="coach-rate">+${String(r).replace(".",",")}</span>`:""}</li>`);
  for(const [y] of s.weak)items.push(`<li class="bad">Ojo: le gana ${esc(heroById(y).name)}</li>`);
  for(const [a,why] of s.syn)items.push(`<li class="good" title="${esc(why)}">Sinergia con ${esc(heroById(a).name)}</li>`);
- if(s.mapNote)items.push(`<li class="good" title="${esc(s.mapNote)}">Ventaja de mapa</li>`);
- if(s.rank>0)items.push(`<li class="good">Encaja en tu rango</li>`);
- if(s.rank<0)items.push(`<li class="warn">Situacional en tu rango</li>`);
+ if(s.mapNote)items.push(`<li class="good" title="${esc(s.mapNote)}">El que más gana en este mapa</li>`);
+ if(s.mapWhy)items.push(`<li class="good">${esc(s.mapWhy[0].toUpperCase()+s.mapWhy.slice(1))}</li>`);
+ if(s.mapBad)items.push(`<li class="warn">${esc(s.mapBad[0].toUpperCase()+s.mapBad.slice(1))}</li>`);
+ if(s.base>=1&&items.length<3)items.push(`<li class="good">Fuerza base alta en el meta</li>`);
+ if(s.rank>=.4)items.push(`<li class="good">Su techo alto rinde en tu rango</li>`);
+ if(s.rank<=-.4)items.push(`<li class="warn">Situacional en tu rango</li>`);
  if(!items.length)items.push(`<li class="warn">Sin ventaja clara: entra por rol</li>`);
  return `<ul class="coach-why-list">${items.join("")}</ul>`;
 }
@@ -5750,7 +5835,7 @@ function heroCoach(){
  const mapOpts=Object.entries(COACH_MAPS.reduce((g,mp)=>{(g[mp.mode]=g[mp.mode]||[]).push(mp);return g},{}))
   .map(([mode,list])=>`<optgroup label="${esc(mode)}">${list.map(mp=>`<option value="${mp.id}" ${c.map===mp.id?"selected":""}>${esc(mp.name)} · ${esc(mp.mode)}</option>`).join("")}</optgroup>`).join("");
  const banList=HEROES.filter(h=>hxNorm(h.name).startsWith(hxNorm(c.banQ))&&!c.bans.includes(h.id));
- const rankIcon={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Diamante":"diamante","Master":"maestro","Grand Master":"gran-maestro","Top 500":"top-500","Campeón":"campeon"};
+ const rankIcon={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Esmeralda":"esmeralda","Diamante":"diamante","Master":"maestro","Grand Master":"gran-maestro","Campeón":"campeon"};
  const rankLabel={"Master":"Maestro","Grand Master":"Gran Maestro"};
  const strong=m?["Tanque","DPS","Support"].map(r=>m.best[r]?[r,m.best[r]]:null).filter(Boolean):[];
  let panel="";
@@ -5775,7 +5860,7 @@ function heroCoach(){
    <div class="coach-top-grid">${list.slice(0,3).map((s,i)=>coachPickCard(s,i===0&&!c.fixed?"coach-top":"")).join("")}</div>
    ${list.length>3?`<h4 class="coach-sub">Otras opciones</h4>
     <div class="coach-alt-grid">${list.slice(3,7).map(s=>coachAltPill(s)).join("")}</div>`:""}
-   <p class="coach-note">Estrellas de 1 a 5 según la puntuación total: counters con rating, sinergias, bonus de mapa y ajuste de rango. ⊘ descarta un héroe: pasa a baneos y recalcula.</p>
+   <p class="coach-note">Estrellas de 1 a 5 según la puntuación total: counters con rating, sinergias, encaje con el mapa, fuerza base y ajuste de rango. ⊘ descarta un héroe: pasa a baneos y recalcula.</p>
    ${c.summary?coachSummaryHtml(c,allies,enemies,c.fixed?[c.fixed]:list.slice(0,1).map(s=>s.id)):""}
    <div class="coach-actions"><button type="button" class="coach-cta" onclick="coachSet('summary',${c.summary?"false":"true"})">${c.summary?"Ocultar resumen":"Generar resumen de partida"}</button></div></div>`;
  }else{

@@ -1,5 +1,18 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230t): Coach integrado en la página.
+> Fuera la caja negra pegada: fondo, tarjetas, bordes y radios del
+> resto de Héroes, con el naranja del canal. Composición propia en
+> tres pasos numerados (1 Mapa y rango, 2 Tu rol/grupo y baneos,
+> 3 Equipos) y recomendación debajo, para no calcar la maqueta de
+> Toniki. Selector de mapas propio con foto de cada mapa y tipo en
+> español (Control, Escolta, Híbrido, Avance, Flashpoint),
+> agrupado por tipo, con buscador, cierre al elegir/fuera/Escape y
+> fallback con degradado si una foto falla. Fotos de OverFast API
+> por URL (31/31 comprobadas; Shambali y Gibraltar con clave
+> shambali-monastery y watchpoint-gibraltar), carga diferida.
+> Motor y comportamiento intactos; Esmeralda verificado en rangos.
+>
 > 30 dic 2026 (caché v=20261230s): arreglo del motor de Coach.
 > Sin equipos, antes casi todos empataban a 0 y el orden salía por
 > la lista de héroes. Ahora: rangos completos con Esmeralda entre

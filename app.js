@@ -5600,8 +5600,55 @@ const coachRoles=fmt=>fmt==="6v6"?["Tanque","Tanque","DPS","DPS","Support","Supp
 function coachDefault(){return{party:"solo",partySize:2,format:"5v5",map:"",side:"Ataque",rank:"",role:"",fixed:"",
  bans:[],banQ:"",ally:["","","","","",""],enemy:["","","","","",""],
  playerRoles:["DPS","Support","Tanque","DPS","Support","Tanque"],playerFixed:["","","","","",""],
- filter:"total",seed:0,summary:false,ocrTarget:"enemy",ocrMsg:"",ocrBusy:false}}
-function coachState(){if(!heroUI.coach)heroUI.coach=coachDefault();return heroUI.coach}
+ filter:"total",seed:0,summary:false,ocrTarget:"enemy",ocrMsg:"",ocrBusy:false,mapOpen:false,mapQ:""}}
+function coachState(){if(!heroUI.coach)heroUI.coach=coachDefault();
+ const c=heroUI.coach;if(c.mapOpen===undefined)c.mapOpen=false;if(c.mapQ===undefined)c.mapQ="";return c}
+/* Fotos de mapa de OverFast API (capturas públicas); clave por mapa.
+   Si una foto falla, queda el degradado con el nombre detrás. */
+const COACH_MAP_PHOTO_KEY={shambali:"shambali-monastery",gibraltar:"watchpoint-gibraltar"};
+const coachMapPhoto=mp=>`https://overfast-api.tekrop.fr/static/maps/${COACH_MAP_PHOTO_KEY[mp.id]||mp.id}.jpg`;
+function coachToggleMap(){const c=coachState();c.mapOpen=!c.mapOpen;if(!c.mapOpen)c.mapQ="";VIEWS.heroes();
+ if(c.mapOpen)setTimeout(()=>document.querySelector(".coach-map-search input")?.focus(),30)}
+function coachPickMap(id){const c=coachState();c.map=id;c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
+document.addEventListener("click",e=>{
+ if(tab!=="heroes"||heroUI.mode!=="coach")return;
+ const c=coachState();if(!c.mapOpen)return;
+ if(!e.target.closest(".coach-map-picker")){c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
+});
+document.addEventListener("keydown",e=>{
+ if(e.key!=="Escape"||tab!=="heroes"||heroUI.mode!=="coach")return;
+ const c=coachState();if(c.mapOpen){c.mapOpen=false;c.mapQ="";VIEWS.heroes()}
+});
+function coachMapPickerHtml(c,m){
+ const q=hxNorm(c.mapQ||"");
+ const modes=["Control","Escolta","Híbrido","Avance","Flashpoint"];
+ const groups=modes.map(mode=>{
+  const list=COACH_MAPS.filter(mp=>mp.mode===mode&&(!q||hxNorm(mp.name).includes(q)||hxNorm(mp.mode).includes(q)));
+  if(!list.length)return"";
+  return `<div class="coach-map-group"><h4>${esc(mode)}</h4><div class="coach-map-grid">${list.map(mp=>`
+   <button type="button" class="coach-map-card ${c.map===mp.id?"on":""}" aria-pressed="${c.map===mp.id}"
+    onclick="coachPickMap('${mp.id}')" title="${esc(mp.name)} · ${esc(mp.mode)}">
+    <span class="coach-map-thumb"><span class="coach-map-fallback">${esc(mp.name)}</span>
+     <img src="${coachMapPhoto(mp)}" alt="" loading="lazy" onerror="this.remove()"></span>
+    <span class="coach-map-meta"><b>${esc(mp.name)}</b><small>${esc(mp.mode)}</small></span>
+   </button>`).join("")}</div></div>`}).join("");
+ return `<div class="coach-map-picker">
+  <button type="button" class="coach-map-btn ${m?"":"empty"}" aria-haspopup="listbox" aria-expanded="${!!c.mapOpen}"
+   onclick="coachToggleMap()">
+   ${m?`<span class="coach-map-thumb coach-map-thumb--btn"><span class="coach-map-fallback">${esc(m.name)}</span>
+     <img src="${coachMapPhoto(m)}" alt="" onerror="this.remove()"></span>
+    <span class="coach-map-meta"><b>${esc(m.name)}</b><small>${esc(m.mode)}</small></span>`
+    :`<span class="coach-map-meta"><b>Elige tu mapa</b><small>31 mapas competitivos con foto</small></span>`}
+   <span class="coach-map-chev" aria-hidden="true">${c.mapOpen?"▴":"▾"}</span>
+  </button>
+  ${c.mapOpen?`<div class="coach-map-pop" role="listbox" aria-label="Mapas">
+   <label class="coach-search coach-map-search"><span aria-hidden="true">⌕</span>
+    <input type="search" aria-label="Buscar mapa" placeholder="Buscar mapa o tipo…" value="${esc(c.mapQ||"")}"
+    oninput="coachState().mapQ=this.value;VIEWS.heroes();const e=document.querySelector('.coach-map-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
+   ${groups||`<p class="coach-note">Ningún mapa con ese nombre.</p>`}
+  </div>`:""}
+ </div>`;
+}
 function coachScore(id,c,allies,enemies){
  const h=heroById(id);let counter=0;const beats=[],weak=[];
  for(const y of enemies.filter(Boolean)){
@@ -5832,8 +5879,6 @@ function heroCoach(){
  const allies=c.ally.slice(0,soloAllyRoles.length);
  const enemies=c.enemy.slice(0,roles.length);
  const seg=(key,opts,cls)=>`<div class="coach-seg ${cls||""}" role="group">${opts.map(([v,l])=>`<button type="button" aria-pressed="${c[key]===v}" class="${c[key]===v?"on":""}" onclick="coachSet('${key}','${v}')">${l}</button>`).join("")}</div>`;
- const mapOpts=Object.entries(COACH_MAPS.reduce((g,mp)=>{(g[mp.mode]=g[mp.mode]||[]).push(mp);return g},{}))
-  .map(([mode,list])=>`<optgroup label="${esc(mode)}">${list.map(mp=>`<option value="${mp.id}" ${c.map===mp.id?"selected":""}>${esc(mp.name)} · ${esc(mp.mode)}</option>`).join("")}</optgroup>`).join("");
  const banList=HEROES.filter(h=>hxNorm(h.name).startsWith(hxNorm(c.banQ))&&!c.bans.includes(h.id));
  const rankIcon={"Bronce":"bronce","Plata":"plata","Oro":"oro","Platino":"platino","Esmeralda":"esmeralda","Diamante":"diamante","Master":"maestro","Grand Master":"gran-maestro","Campeón":"campeon"};
  const rankLabel={"Master":"Maestro","Grand Master":"Gran Maestro"};
@@ -5841,7 +5886,7 @@ function heroCoach(){
  let panel="";
  if(missing.length){
   panel=`<div class="coach-panel">
-   <h3 class="coach-h">Te recomiendo</h3>
+   <h3 class="coach-h">Tu recomendación</h3>
    <div class="coach-incomplete"><b>Te falta elegir: ${missing.join(", ")}</b>
    <span>En cuanto lo pongas, la recomendación aparece aquí en vivo, sin botón de enviar.</span></div>
    <div class="coach-missing">${missing.map(x=>`<div class="coach-missing-card"><span>?</span><b>Falta: ${x}</b></div>`).join("")}</div></div>`;
@@ -5850,7 +5895,7 @@ function heroCoach(){
   const list=coachCandidates(c,role,allies,enemies,c.fixed?[c.fixed]:[]);
   const fixedCard=c.fixed?coachPickCard(coachScore(c.fixed,c,allies,enemies),"coach-fixed"):"";
   panel=`<div class="coach-panel">
-   <div class="coach-panel-head"><h3 class="coach-h">Te recomiendo</h3>
+   <div class="coach-panel-head"><h3 class="coach-h">Tu recomendación</h3>
     ${seg("filter",[["total","Mejor"],["counter","Counter"],["synergy","Sinergia"],["map","Mapa"]],"coach-filters")}</div>
    ${enemies.filter(Boolean).length?"":`<div class="coach-incomplete"><b>Información incompleta</b>
     <span>Todavía no afino del todo: añade algún héroe del rival y cuanto más pongas, mejor.</span></div>`}
@@ -5879,63 +5924,64 @@ function heroCoach(){
   ?`<button type="button" class="coach-ban-circle filled" onclick="coachUnban('${c.bans[i]}')" title="Quitar baneo de ${esc(heroById(c.bans[i]).name)}" aria-label="Quitar baneo de ${esc(heroById(c.bans[i]).name)}"><img src="assets/heroes/${c.bans[i]}.png" alt=""><span aria-hidden="true">⊘</span></button>`
   :`<span class="coach-ban-circle" aria-hidden="true"></span>`).join("");
  return `<section class="coach">
-  <div class="coach-intro"><h2>Coach <span>de partida</span></h2>
-  <p>Elige mapa, rango, formato y equipos: te digo qué jugar y por qué, en vivo. En pruebas, conviviendo con Recomendación.</p></div>
-  <div class="coach-layout">
-  <div class="coach-controls">
-   <div class="coach-mode-row">
+  <div class="coach-intro">
+   <div><div class="hx-eyebrow">🎧 COACH DE PARTIDA · EN PRUEBAS</div>
+   <h2>Qué jugar <span>en esta partida</span></h2>
+   <p>Completa los tres pasos y la recomendación se actualiza en vivo, sin botón de enviar. Convive con Recomendación mientras lo pruebas.</p></div>
+   <div class="coach-intro-controls">
     ${seg("party",[["solo","Solo"],["team","En equipo"]],"coach-mode")}
+    ${seg("format",[["5v5","5v5"],["6v6","6v6"]],"coach-format")}
    </div>
-   ${c.party==="team"?`<section class="coach-block"><h3 class="coach-h">Tu grupo</h3>
-    <div class="coach-seg coach-party-size" role="group">${[[2,"Dúo"],[3,"Trío"],["full","Equipo completo"]].map(([v,l])=>`<button type="button" aria-pressed="${String(c.partySize)===String(v)}" class="${String(c.partySize)===String(v)?"on":""}" onclick="coachState().partySize=${typeof v==="string"?`'${v}'`:v};coachState().seed=0;VIEWS.heroes()">${l}</button>`).join("")}</div>
-    ${Array.from({length:size},(_,i)=>`<div class="coach-player-row"><b>Jugador ${i+1}</b>
-     <select aria-label="Rol del jugador ${i+1}" onchange="coachState().playerRoles[${i}]=this.value;coachState().playerFixed[${i}]='';VIEWS.heroes()">${["Tanque","DPS","Support"].map(r=>`<option ${c.playerRoles[i]===r?"selected":""} value="${r}">${r==="DPS"?"Daño":r}</option>`).join("")}</select>
-     <select aria-label="Héroe fijado del jugador ${i+1}" onchange="coachState().playerFixed[${i}]=this.value;VIEWS.heroes()"><option value="">héroe libre</option>${heroOptions(c.playerRoles[i],c.playerFixed[i])}</select></div>`).join("")}
-   </section>`:""}
-   <section class="coach-block"><h3 class="coach-h">Mapa</h3>
-    <label class="coach-map-select"><span class="coach-sr">Mapa</span>
-     <select onchange="coachSet('map',this.value)"><option value="">— elegir mapa —</option>${mapOpts}</select></label>
+  </div>
+  <div class="coach-steps">
+   <section class="coach-step">
+    <div class="coach-step-head"><span class="coach-step-num">1</span><div>
+     <h3>Mapa y rango</h3><p>Dónde juegas y a qué nivel.</p></div></div>
+    ${coachMapPickerHtml(c,m)}
     ${m?`<p class="coach-strong-label">Destacan en ${esc(m.name)} según la fuente:</p>
      <div class="coach-strong">${strong.map(([r,[id,wr]])=>`<span class="coach-strong-hero" title="${r==="DPS"?"Daño":r}: ${esc(heroById(id).name)}, ${String(wr).replace(".",",")} % de victorias"><img src="assets/heroes/${id}.png" alt="${esc(heroById(id).name)}"><small>${esc(heroById(id).name)} · ${String(wr).replace(".",",")}%</small></span>`).join("")}</div>`:""}
     ${m&&m.sides?seg("side",[["Ataque","Ataque"],["Defensa","Defensa"]],"coach-side"):""}
-   </section>
-   <section class="coach-block">
-    <div class="coach-h-row"><h3 class="coach-h">Tu rango</h3>
-     ${seg("format",[["5v5","5v5"],["6v6","6v6"]],"coach-format")}</div>
+    <h4 class="coach-label">Tu rango</h4>
     <div class="coach-ranks" role="group" aria-label="Tu rango">${COACH_RANKS.map(r=>`<button type="button" aria-pressed="${c.rank===r}" class="coach-rank ${c.rank===r?"on":""}" onclick="coachSet('rank','${r}')" title="${esc(rankLabel[r]||r)}">
      <img src="assets/rangos/${rankIcon[r]}.png" alt=""><span>${esc(rankLabel[r]||r)}</span></button>`).join("")}</div>
     ${c.format==="6v6"?`<p class="coach-note">Los counters son datos 5v5; en 6v6 la recomendación es orientativa.</p>`:""}
    </section>
-   ${c.party==="solo"?`<section class="coach-block">
-    <div class="coach-h-row"><h3 class="coach-h">¿Qué rol juegas?</h3>
-     <span class="coach-fixed-link">o fija tu héroe</span></div>
+   <section class="coach-step">
+    <div class="coach-step-head"><span class="coach-step-num">2</span><div>
+     <h3>${c.party==="team"?"Tu grupo y baneos":"Tu rol y baneos"}</h3>
+     <p>${c.party==="team"?"Quiénes sois y qué está fuera.":"Qué juegas tú y qué está fuera."}</p></div></div>
+    ${c.party==="team"?`
+    <div class="coach-seg coach-party-size" role="group">${[[2,"Dúo"],[3,"Trío"],["full","Equipo completo"]].map(([v,l])=>`<button type="button" aria-pressed="${String(c.partySize)===String(v)}" class="${String(c.partySize)===String(v)?"on":""}" onclick="coachState().partySize=${typeof v==="string"?`'${v}'`:v};coachState().seed=0;VIEWS.heroes()">${l}</button>`).join("")}</div>
+    ${Array.from({length:size},(_,i)=>`<div class="coach-player-row"><b>Jugador ${i+1}</b>
+     <select aria-label="Rol del jugador ${i+1}" onchange="coachState().playerRoles[${i}]=this.value;coachState().playerFixed[${i}]='';VIEWS.heroes()">${["Tanque","DPS","Support"].map(r=>`<option ${c.playerRoles[i]===r?"selected":""} value="${r}">${r==="DPS"?"Daño":r}</option>`).join("")}</select>
+     <select aria-label="Héroe fijado del jugador ${i+1}" onchange="coachState().playerFixed[${i}]=this.value;VIEWS.heroes()"><option value="">héroe libre</option>${heroOptions(c.playerRoles[i],c.playerFixed[i])}</select></div>`).join("")}
+    `:`<h4 class="coach-label">¿Qué rol juegas?</h4>
     ${seg("role",[["Tanque","⛨ Tanque"],["DPS","!!! DPS"],["Support","+ Support"]],"coach-role")}
     <label class="coach-pill-select"><span class="coach-sr">Ya sé mi héroe</span>
-     <select onchange="coachSet('fixed',this.value)"><option value="">Ya sé mi héroe…</option>${HEROES.map(h=>`<option value="${h.id}" ${c.fixed===h.id?"selected":""}>${esc(h.name)} · ${h.role==="DPS"?"Daño":esc(h.role)}</option>`).join("")}</select></label>
-   </section>`:""}
-   <section class="coach-block">
+     <select onchange="coachSet('fixed',this.value)"><option value="">Ya sé mi héroe…</option>${HEROES.map(h=>`<option value="${h.id}" ${c.fixed===h.id?"selected":""}>${esc(h.name)} · ${h.role==="DPS"?"Daño":esc(h.role)}</option>`).join("")}</select></label>`}
     <div class="coach-bans-row"><span class="coach-bans-label">Baneos</span>
      <div class="coach-ban-circles">${banCircles}</div></div>
     ${c.bans.length<5?`<label class="coach-search"><span aria-hidden="true">⌕</span>
       <input type="search" aria-label="Buscar héroe para banear" placeholder="Buscar héroe para banear…" value="${esc(c.banQ)}"
-      oninput="coachState().banQ=this.value;VIEWS.heroes();const e=document.querySelector('.coach-search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
+      oninput="coachState().banQ=this.value;VIEWS.heroes();const e=document.querySelector('.coach-step .coach-search:not(.coach-map-search) input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
      ${c.banQ?`<div class="coach-ban-list">${banList.slice(0,8).map(h=>`<button type="button" onclick="coachBan('${h.id}');coachState().banQ='';VIEWS.heroes()"><img src="assets/heroes/${h.id}.png" alt="">${esc(h.name)}</button>`).join("")||`<span class="coach-note">Ningún héroe con ese nombre.</span>`}</div>`:""}`:`<p class="coach-note">Cinco baneos puestos. Toca un círculo para quitar uno.</p>`}
    </section>
-   <section class="coach-block"><h3 class="coach-h">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h3>
+   <section class="coach-step">
+    <div class="coach-step-head"><span class="coach-step-num">3</span><div>
+     <h3>Equipos</h3><p>Cuantos más héroes pongas, más afino.</p></div></div>
+    <h4 class="coach-label">Equipo aliado${c.party==="solo"?" (sin ti)":""}</h4>
     ${coachSlotHtml("ally",soloAllyRoles,c.ally)}
-   </section>
-   <div class="coach-ocr"><b>Captura (beta)</b>
-    <span>Sube o pega (Ctrl+V) una captura de la selección de héroes o del Tab y relleno los huecos. La imagen se lee en tu navegador, no se sube a ningún servidor.</span>
-    <div class="coach-ocr-row">${seg("ocrTarget",[["enemy","Equipo rival"],["ally","Mi equipo"]],"coach-ocr-seg")}
-    <label class="coach-cta ghost coach-ocr-btn">${c.ocrBusy?"Leyendo…":"Subir captura"}<input type="file" accept="image/*" hidden ${c.ocrBusy?"disabled":""} onchange="coachOcrFile(this.files[0])"></label></div>
-    ${c.ocrMsg?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}</div>
-   <section class="coach-block"><h3 class="coach-h">Equipo rival</h3>
+    <div class="coach-ocr"><b>📸 Captura (beta)</b>
+     <span>Sube o pega (Ctrl+V) una captura de la selección de héroes o del Tab y relleno los huecos. La imagen se lee en tu navegador, no se sube a ningún servidor.</span>
+     <div class="coach-ocr-row">${seg("ocrTarget",[["enemy","Equipo rival"],["ally","Mi equipo"]],"coach-ocr-seg")}
+     <label class="coach-cta ghost coach-ocr-btn">${c.ocrBusy?"Leyendo…":"Subir captura"}<input type="file" accept="image/*" hidden ${c.ocrBusy?"disabled":""} onchange="coachOcrFile(this.files[0])"></label></div>
+     ${c.ocrMsg?`<p class="coach-note coach-ocr-msg">${esc(c.ocrMsg)}</p>`:""}</div>
+    <h4 class="coach-label">Equipo rival</h4>
     ${coachSlotHtml("enemy",roles,c.enemy)}
    </section>
   </div>
   <div class="coach-results">${panel}</div>
-  </div>
-  <p class="coach-sources">Counters: Counterwatch, partidas reales 5v5 todos los rangos, leído el 29 dic 2026 (rating 0 empate, de 8 counter duro). Perks de cada héroe en su ficha y en Perks. ${COACH_MAP_NOTE}</p>
+  <p class="coach-sources">Counters: Counterwatch, partidas reales 5v5 todos los rangos, leído el 29 dic 2026 (rating 0 empate, de 8 counter duro). Perks de cada héroe en su ficha y en Perks. Fotos de mapas: OverFast API. ${COACH_MAP_NOTE}</p>
   <p class="coach-sources">${COACH_RANK_NOTE} ${COACH_SYN_NOTE}</p>
  </section>`;
 }

@@ -968,3 +968,17 @@ sin altura mínima forzada en Mapa y rango / Tu rol y baneos,
 paddings y huecos reducidos, selector de mapa y fila de rangos
 compactos y centrados, equipos y captura con menos aire.
 Plegables, rangos sin solape y resto de Coach intactos.
+
+## Caras centradas en Coach y Tabla recogida (30 dic 2026, caché v=20261230z)
+
+Coach: tabla `COACH_FACE` en `app.js` con la posición [x,y] de la
+cara de cada héroe dentro de su render (fracción del PNG,
+estimada sobre la hoja de renders y comprobada simulando las
+tarjetas). El CSS deja la cara al ~38 % de la altura visible en
+tarjeta top, composición en equipo, otras opciones y modal de
+ficha: Torbjörn, D.Va, Mauga, Jetpack Cat y similares suben
+(humo/mechas quedan por encima de la cara en el render) y los
+demás bajan un poco, sin deformar ni cortar la cabeza.
+Tabla: panel de clasificación estrechado a 820px máximo y
+centrado, para que el nombre del equipo y victorias/derrotas
+queden cerca sin hueco vacío en medio. Solo ese apartado.

@@ -5836,6 +5836,28 @@ function coachQuality(stars){
 /* Ficha en ventana dentro de Coach: clic en un personaje recomendado
    abre counters/perks en modal sin cambiar de pestaña; fuera, × o
    Escape cierra y la selección de Coach queda intacta. */
+/* Cara de cada héroe dentro de su render [x,y] como fracción del
+   PNG, estimada sobre la hoja de renders (humo/armas/mechas quedan
+   por encima de la cara en Torbjörn, D.Va, Mauga, etc.). Coach la
+   usa para dejar la cara al ~38 % de la altura visible de la
+   tarjeta en todos los héroes, sin deformar ni cortar la cabeza. */
+const COACH_FACE={
+ana:[0.48,0.050],anran:[0.50,0.050],ashe:[0.47,0.045],baptiste:[0.55,0.065],
+bastion:[0.50,0.075],brigitte:[0.50,0.045],cassidy:[0.48,0.065],"d-mon":[0.52,0.285],
+"d-va":[0.36,0.295],doctrine:[0.50,0.050],domina:[0.55,0.065],doomfist:[0.50,0.075],
+echo:[0.50,0.060],emre:[0.50,0.060],freja:[0.52,0.075],genji:[0.50,0.075],
+hanzo:[0.50,0.065],hazard:[0.50,0.065],hudson:[0.48,0.075],illari:[0.50,0.065],
+"jetpack-cat":[0.50,0.240],"junker-queen":[0.48,0.095],junkrat:[0.55,0.120],
+juno:[0.62,0.100],kiriko:[0.45,0.075],lifeweaver:[0.52,0.085],lucio:[0.50,0.085],
+mauga:[0.52,0.190],mei:[0.50,0.085],mercy:[0.50,0.065],mizuki:[0.42,0.100],
+moira:[0.48,0.085],orisa:[0.52,0.130],pharah:[0.55,0.085],ramattra:[0.55,0.120],
+reaper:[0.50,0.100],reinhardt:[0.50,0.145],roadhog:[0.48,0.180],shion:[0.50,0.065],
+sierra:[0.55,0.075],sigma:[0.55,0.090],sojourn:[0.50,0.065],"soldado-76":[0.50,0.065],
+sombra:[0.42,0.090],symmetra:[0.50,0.075],torbjorn:[0.50,0.300],tracer:[0.50,0.085],
+vendetta:[0.42,0.155],venture:[0.42,0.150],widowmaker:[0.48,0.075],winston:[0.48,0.195],
+"wrecking-ball":[0.52,0.180],wuyang:[0.55,0.085],zarya:[0.50,0.065],zenyatta:[0.42,0.120]};
+const coachFaceStyle=id=>{const f=COACH_FACE[id]||[.5,.1];
+ return ` style="--face-x:${f[0]};--face-y:${f[1]}"`};
 let coachFichaId="";
 function coachFichaMini(id,kind,rating){
  const h=heroById(id);if(!h)return"";
@@ -5868,7 +5890,7 @@ function coachOpenFicha(id){
    <h3>${esc(h.name)}</h3></div>
    <button type="button" class="coach-modal-x" aria-label="Cerrar ficha" onclick="coachCloseFicha()">×</button></div>
   <div class="coach-ficha-head">
-   <div class="coach-ficha-art"><img src="assets/renders/${id}.png" alt="${esc(h.name)}"
+   <div class="coach-ficha-art"><img${coachFaceStyle(id)} src="assets/renders/${id}.png" alt="${esc(h.name)}"
     onerror="this.onerror=null;this.src='assets/heroes/${id}.png'"></div>
    <div class="coach-ficha-info">
     <div class="hx-eyebrow">${esc(h.role).toUpperCase()}${h.ulti?" · ULTI: "+esc(h.ulti).toUpperCase():""}</div>
@@ -5889,7 +5911,7 @@ function coachPickCard(s,extra){
  const h=heroById(s.id),[q,qc]=coachQuality(s.stars);
  return `<article class="coach-pick ${extra||""}">
   <button type="button" class="coach-ban-btn" aria-label="Descartar a ${esc(h.name)}: pasa a baneos y recalcula" title="Descartar: pasa a baneos y recalcula" onclick="coachBan('${s.id}')">⊘</button>
-  <button type="button" class="coach-pick-img" onclick="coachOpenFicha('${s.id}')" title="Ver ficha de ${esc(h.name)} sin salir de Coach"><span class="coach-pick-art"><img src="assets/renders/${s.id}.png" alt="${esc(h.name)}" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'"></span></button>
+  <button type="button" class="coach-pick-img" onclick="coachOpenFicha('${s.id}')" title="Ver ficha de ${esc(h.name)} sin salir de Coach"><span class="coach-pick-art"><img${coachFaceStyle(s.id)} src="assets/renders/${s.id}.png" alt="${esc(h.name)}" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'"></span></button>
   <div class="coach-pick-body">
    <h4 class="coach-pick-name">${esc(h.name)}</h4>
    ${coachStars(s.stars)}
@@ -5901,7 +5923,7 @@ function coachAltPill(s){
  const h=heroById(s.id);
  return `<div class="coach-alt-pill">
   <button type="button" class="coach-alt-main" onclick="coachOpenFicha('${s.id}')" title="Ver ficha de ${esc(h.name)} sin salir de Coach">
-   <img src="assets/renders/${s.id}.png" alt="" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'">
+   <img${coachFaceStyle(s.id)} src="assets/renders/${s.id}.png" alt="" loading="lazy" onerror="this.onerror=null;this.src='assets/heroes/${s.id}.png'">
    <span><b>${esc(h.name)}</b>${coachStars(s.stars)}</span></button>
   <button type="button" class="coach-ban-btn" aria-label="Descartar a ${esc(h.name)}: pasa a baneos y recalcula" title="Descartar: pasa a baneos y recalcula" onclick="coachBan('${s.id}')">⊘</button>
  </div>`;

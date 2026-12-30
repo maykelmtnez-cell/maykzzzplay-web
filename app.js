@@ -150,7 +150,18 @@ blockAt:{profile:0,duo:0,comp:0},comp:null,challengeProgress:{},seenFlags:{}};
 let S;
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem("maykzzzplay")||"{}"))}catch(e){S=structuredClone(DEF)}
 for(const k in DEF)if(S[k]===undefined)S[k]=structuredClone(DEF[k]);
-S.game=Object.assign(structuredClone(DEF.game),S.game);S.duo=Object.assign(structuredClone(DEF.duo),S.duo);
+/* Blindaje de arranque (30 dic 2026): un estado guardado con tipos
+   raros en el navegador (p. ej. Opera GX) no debe dejar la página en
+   azul. Lo que no tenga el tipo esperado vuelve a su valor por
+   defecto; lo demás se conserva tal cual y el servidor sigue mandando
+   en lo personal al iniciar sesión. */
+const _obj=v=>(v&&typeof v==="object"&&!Array.isArray(v))?v:{};
+if(!S||typeof S!=="object"||Array.isArray(S))S=structuredClone(DEF);
+for(const k of["teams","tournaments","challenges","giveaways","notices","chat","messages","seenBadges"])if(!Array.isArray(S[k]))S[k]=structuredClone(DEF[k]);
+S.profile=(S.profile&&typeof S.profile==="object"&&!Array.isArray(S.profile))?S.profile:null;
+S.collection=_obj(S.collection);S.wins=Object.assign(structuredClone(DEF.wins),_obj(S.wins));
+S.game=Object.assign(structuredClone(DEF.game),_obj(S.game));S.duo=Object.assign(structuredClone(DEF.duo),_obj(S.duo));
+S.game.results=_obj(S.game.results);S.duo.seen=_obj(S.duo.seen);S.duo.hours=_obj(S.duo.hours);
 if(!["PC","Consola"].includes(S.duo.platform))S.duo.platform="Consola";
 if(S.duo.wantRole==="Cualquiera")S.duo.wantRole="Me da igual";
 if(!Array.isArray(S.duo.wantRoles)||!S.duo.wantRoles.length)S.duo.wantRoles=[S.duo.wantRole||"Me da igual"];
@@ -166,9 +177,9 @@ for(const t of[...(S.teams||[]),...(S.tournaments||[])])if(t)t.server=normServer
 const TEAM_ROLES=["Tanque","DPS","DPS","Support","Support","Suplente","Suplente"];
 function padTeam(t){if(t&&Array.isArray(t.members))t.members=[...t.members.slice(0,7),...Array(7).fill(null)].slice(0,7);return t}
 for(const t of S.teams||[])padTeam(t);
-S.stats=Object.assign(structuredClone(DEF.stats),S.stats);
-S.blockAt=Object.assign({profile:0,duo:0,comp:0},S.blockAt||{});
-S.challengeProgress=S.challengeProgress||{};S.seenFlags=S.seenFlags||{};
+S.stats=Object.assign(structuredClone(DEF.stats),_obj(S.stats));
+S.blockAt=Object.assign({profile:0,duo:0,comp:0},_obj(S.blockAt));
+S.challengeProgress=_obj(S.challengeProgress);S.seenFlags=_obj(S.seenFlags);
 function normalizeTier(){const valid=new Set(HEROES.map(h=>h.id)),seen=new Set(),out={S:[],A:[],B:[],C:[],D:[]};
  const src=(S.tier&&typeof S.tier==="object"&&!Array.isArray(S.tier))?S.tier:{};
  for(const L of["S","A","B","C","D"]){const arr=Array.isArray(src[L])?src[L]:(typeof src[L]==="string"?[src[L]]:[]);

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600;1,700;1,800&family=Barlow:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261228w">
+<link rel="stylesheet" href="style.css?v=20261230a">
 </head>
 <body>
 <header id="hero"></header>
@@ -29,6 +29,23 @@
   <div id="chatFoot"></div>
 </div>
 <button class="btn chatfab" onclick="toggleChat()">💬 Chat</button>
-<script src="app.js?v=20261228w"></script>
+<script>
+/* Arranque seguro (30 dic 2026): algunos Opera GX se quedaban en azul
+   porque app.js no llegaba a pintar nada. Polyfill de structuredClone
+   para navegadores viejos y red de seguridad: si a los 5 segundos la
+   página sigue vacía, se ofrece recargar saltando la caché en vez de
+   dejar la pantalla azul sin explicación. */
+if(typeof structuredClone!=="function"){window.structuredClone=function(o){return o===undefined?o:JSON.parse(JSON.stringify(o))}}
+setTimeout(function(){
+ var m=document.getElementById("main"),h=document.getElementById("hero");
+ if(m&&h&&!m.innerHTML.trim()&&!h.innerHTML.trim()){
+  m.innerHTML='<div style="max-width:520px;margin:12vh auto;padding:24px;text-align:center;color:#fff;font-family:Barlow,system-ui,sans-serif">'
+   +'<h1 style="font-size:28px;margin:0 0 10px">La página no ha cargado del todo</h1>'
+   +'<p style="opacity:.85;line-height:1.5">Suele ser la caché del navegador. Pulsa el botón para recargar limpio; tu cuenta y tus datos están guardados en el servidor y no se pierde nada.</p>'
+   +'<button onclick="location.replace(location.pathname+\'?r=\'+Date.now())" style="margin-top:14px;padding:12px 22px;border:0;border-radius:10px;background:#f5a623;color:#111;font-weight:800;font-size:16px;cursor:pointer">Recargar la página</button></div>';
+ }
+},5000);
+</script>
+<script src="app.js?v=20261230a"></script>
 </body>
 </html>

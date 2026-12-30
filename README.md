@@ -955,3 +955,16 @@ Esmeralda/Diamante no se solapen. Las tres tarjetas de pasos se
 pueden plegar con «Minimizar» (desplegadas por defecto); plegadas
 muestran un resumen de lo elegido y no borran datos. Mapa y rango
 y Tu rol y baneos comparten altura mínima en escritorio.
+
+## Ancho medio y Coach compacto (30 dic 2026, caché v=20261230y)
+
+El ancho general baja de `min(92vw, 1640px)` a
+`min(84vw, 1400px)` en contenedor, cabecera, navegación y pie:
+en un monitor 1920 el contenido queda en 1400px con márgenes
+laterales claros, sin volver a los 1024px de antes. En móvil
+(≤760px) sigue a 92vw. Coach se compacta: columna de controles
+más estrecha frente a la recomendación sticky de la derecha,
+sin altura mínima forzada en Mapa y rango / Tu rol y baneos,
+paddings y huecos reducidos, selector de mapa y fila de rangos
+compactos y centrados, equipos y captura con menos aire.
+Plegables, rangos sin solape y resto de Coach intactos.

@@ -2341,9 +2341,11 @@ async function adminPanel(env, request) {
   });
 }
 
-/* Votos de perks (Héroes pública desde el 30 dic 2026): cualquiera
-   puede ver los conteos; para votar hace falta cuenta (Twitch o
-   Battle.net), un voto por cuenta canónica y nivel. */
+/* Votos de perks (Héroes solo para subs de Twitch desde el
+   30 dic 2026): los conteos se pueden leer, pero para votar hace
+   falta cuenta con ventajas de sub verificadas (incluida la
+   semana de gracia) o ser administrador; un voto por cuenta
+   canónica y nivel. */
 async function perkVotes(env, request) {
   const sessionUser = await readSession(env, request);
   const user = await resolveUser(env, sessionUser);
@@ -2353,6 +2355,13 @@ async function perkVotes(env, request) {
   if (!db) return json({ ok: false, error: "db_no_conectada" }, 503);
   const voter = user ? (user.account || user) : null;
   if (request.method === "POST") {
+    const admin = isAdmin(env, user);
+    const subRow = await db.prepare(
+      "SELECT sub_tier, sub_since, sub_last_seen, sub_checked_at FROM users WHERE provider=? AND provider_id=?")
+      .bind(voter.provider, String(voter.id)).first();
+    if (!subStateFromRow(subRow, admin).privileges)
+      return json({ ok: false, error: "no_sub",
+        message: "Héroes es solo para suscriptores de Twitch de Maykzzz." }, 403);
     const body = await request.json().catch(() => ({}));
     const hero = String(body.hero || "");
     const level = String(body.level || "");

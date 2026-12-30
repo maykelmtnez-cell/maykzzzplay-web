@@ -83,7 +83,8 @@ const MAP_IMAGES={"King's Row": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQAB
    Se abren al pulsar (no al pasar el ratón: el hueco entre botón y
    menú lo cerraba antes de llegar) y se quedan abiertos hasta
    elegir, pulsar fuera, Escape o pulsar el mismo botón.
-   Héroes ya es pública; el Panel sigue solo-admin (logo). */
+   Héroes es solo para subs de Twitch (candado si no); el Panel
+   sigue solo-admin (logo). Tier List pública para todos. */
 const NAV=[
 {id:"inicio",ic:"🏠",color:"#ffd23f",label:"Inicio"},
 {group:"competir",ic:"🏆",color:"#ffb020",label:"Competir",items:[
@@ -694,7 +695,7 @@ function applyPersonalState(state){
  S.notices.sort((a,b)=>(b.at||0)-(a.at||0));
  S.seenFlags={...S.seenFlags,...p.seenFlags};
  try{
-  if(S.seenFlags["news-heroes-sorteo"])localStorage.setItem("maykzzzplay-novedades-heroes-sorteo-20261230-vista","1");
+  if(S.seenFlags["news-heroes-sorteo-v3"])localStorage.setItem("maykzzzplay-novedades-heroes-sorteo-v3-20261230-vista","1");
  }catch(e){}
  resetBlockHash();
  return p;
@@ -823,6 +824,41 @@ function normFirma(f){return FIRMA_OLD[f]||(FIRMAS.includes(f)?f:"")}
 const SUB_COLORS=["#ff7a1a","#ffd23f","#2fd6a3","#3fa9f5","#b98cff","#ff5c8a","#ff4655","#ffffff"];
 function subState(){return AUTH.sub||AUTH.user?.sub||{active:false,months:0,privileges:isAdmin()}}
 function isSubPriv(){return isAdmin()||subState().privileges===true}
+const PRIME_LINE="¿Tienes Twitch Prime? Suscríbete gratis cada mes con tu Prime.";
+/* Héroes solo para subs de Twitch (30 dic 2026): entra quien tenga
+   ventajas de sub verificadas (incluida la semana de gracia) y
+   Maykzzz como administrador. Tier List sigue pública. */
+function heroesAccess(){return isSubPriv()}
+function heroesLockCase(){
+ if(!AUTH.user)return "sin_cuenta";
+ if(!AUTH.user.linked?.twitch)return "sin_twitch";
+ return "no_sub";
+}
+function heroesLockHtml(){
+ const caso=heroesLockCase();
+ const intro=caso==="sin_cuenta"
+  ?"Para entrar necesitas estar suscrito a <b>Maykzzz</b> en Twitch y conectar tu cuenta de Twitch aquí, para que podamos comprobar tu suscripción."
+  :caso==="sin_twitch"
+  ?"Tienes la cuenta conectada, pero aún no has vinculado tu <b>Twitch</b>. Vincúlalo y, si estás suscrito a <b>Maykzzz</b>, podrás entrar."
+  :"Tu Twitch está vinculado, pero no consta tu suscripción a <b>Maykzzz</b>. Suscríbete y luego pulsa «Comprobar mi suscripción».";
+ const action=caso==="sin_cuenta"
+  ?`<a class="btn pur" href="/auth/twitch">Iniciar sesión con Twitch</a>`
+  :caso==="sin_twitch"
+  ?`<a class="btn pur" href="/auth/link/twitch">Vincular mi Twitch</a>`
+  :`<a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a>`;
+ return `<div class="heroes-lock">
+  <div class="heroes-lock-ic" aria-hidden="true">🔒</div>
+  <h2>Héroes solo para subs de Twitch</h2>
+  <p class="mut">Necesitas estar suscrito a <b>Maykzzz</b> en Twitch para disfrutar de estas ventajas: counters de cada personaje, a cuáles les haces counter tú, recomendación de equipos y perks más seleccionadas.</p>
+  <p class="mut">${intro}</p>
+  <p class="prime-line">🟣 ${PRIME_LINE}</p>
+  <div class="row heroes-lock-btns">
+   <a class="btn" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscribirme en Twitch</a>
+   ${action}
+   <button class="btn ghost" onclick="closeModal()">Ahora no</button>
+  </div></div>`;
+}
+function openHeroesLock(){modal(heroesLockHtml(),"heroes-lock-modal")}
 const FIRMA_SVG={
 "firma-1":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#081426'/><stop offset='.55' stop-color='#07222e'/><stop offset='1' stop-color='#06424a'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke='#2fd6a3'><circle cx='645' cy='120' r='82' stroke-width='11' stroke-dasharray='430 86' transform='rotate(38 645 120)' opacity='.95'/><circle cx='645' cy='120' r='60' stroke-width='2' opacity='.45'/></g><polygon points='598,158 645,74 692,158 645,130' fill='#2fd6a3'/><g fill='#7ff0d4'><circle cx='520' cy='52' r='4'/><circle cx='745' cy='196' r='5'/><circle cx='765' cy='60' r='3'/><rect x='500' y='176' width='9' height='9' transform='rotate(45 504 180)'/></g><path d='M430 240 L560 0 M470 240 L600 0' stroke='#2fd6a3' stroke-width='2' opacity='.18'/></svg>`,
 "firma-2":`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#140e06'/><stop offset='.55' stop-color='#2a1807'/><stop offset='1' stop-color='#4a2405'/></linearGradient></defs><rect width='800' height='240' fill='url(#g)'/><g fill='none' stroke-linecap='square'><path d='M565 168 L645 96 L725 168' stroke='#ff7a1a' stroke-width='22'/><path d='M565 128 L645 56 L725 128' stroke='#ffa53d' stroke-width='22' opacity='.85'/><path d='M565 208 L645 136 L725 208' stroke='#c65300' stroke-width='22' opacity='.7'/></g><path d='M430 240 L560 0 M462 240 L592 0 M494 240 L624 0' stroke='#ff7a1a' stroke-width='3' opacity='.16'/><g fill='#ffd23f'><rect x='752' y='44' width='10' height='10' transform='rotate(45 757 49)'/><circle cx='520' cy='196' r='4'/></g></svg>`,
@@ -883,7 +919,8 @@ async function claimSubPack(){
 }
 function subCustomHtml(kind,draft){
  if(!isSubPriv())return `<div class="sub-box"><h3>🟣 Ventajas de sub de Twitch</h3>
-  <p class="mut">Color para tu nombre, firma con degradado en tu tarjeta, sobre gratis cada sábado e insignias de sub. <a href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscríbete en Twitch</a> y luego comprueba tu suscripción aquí.</p>
+  <p class="mut">Apartado Héroes con counters, recomendación y perks, color para tu nombre, firma con degradado en tu tarjeta, sobre gratis cada sábado e insignias de sub. <a href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">Suscríbete en Twitch</a> y luego comprueba tu suscripción aquí.</p>
+  <p class="prime-line">🟣 ${PRIME_LINE}</p>
   <a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a></div>`;
  const st=subState();
  return `<div class="sub-box"><h3>🟣 Personalización de sub ${st.active?"· activa ✓":"· en margen de una semana"}</h3>
@@ -961,7 +998,7 @@ function scheduleProfileSync(){
 function needProfile(){if(S.profile)return true;openLogin();return false}
 function isConnected(){return !!(AUTH.user||S.profile?.provider)}
 function needConnected(what="hacer esto"){if(isConnected()&&S.profile)return true;
- modal(`<h2>🔒 Conecta tu cuenta</h2><p class="mut">Para ${what} tienes que tener tu cuenta de <b>Twitch</b> o de <b>Battle.net</b> conectada. Ver Inicio, Equipos, Torneos, Tabla, Tier List y Héroes no necesita cuenta.</p>
+ modal(`<h2>🔒 Conecta tu cuenta</h2><p class="mut">Para ${what} tienes que tener tu cuenta de <b>Twitch</b> o de <b>Battle.net</b> conectada. Ver Inicio, Equipos, Torneos, Tabla y Tier List no necesita cuenta. Héroes es solo para subs de Twitch.</p>
  <div class="authbtns"><a class="authbtn twitch" href="/auth/twitch">${TWITCH_SVG}<span>Continuar con Twitch</span></a>
  <a class="authbtn battlenet" href="/auth/battlenet">${BNET_SVG}<span>Continuar con Battle.net</span></a></div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeModal()">Ahora no</button></div>`);return false}
@@ -1234,8 +1271,9 @@ function renderChrome(){
    return `<div class="nav-group${open?" open":""}" data-nav-group="${it.group}">
     <button class="nav-group-btn${active?" on":""}" style="--navc:${it.color}" aria-haspopup="true" aria-expanded="${open}"
      onclick="toggleNavMenu('${it.group}',event)"><span class="ic" style="color:${it.color}">${it.ic}</span><span class="nav-label">${it.label}</span><span class="nav-chev" aria-hidden="true">▾</span>${badgeHtml(total?{n:total}:null)}</button>
-    <div class="nav-menu" role="menu">${it.items.map(x=>
-     `<button class="nav-menu-item${tab===x.id?" on":""}" role="menuitem" onclick="go('${x.id}')"><span class="ic" style="color:${x.color}">${x.ic}</span>${x.label}${badgeHtml(badgeOf(x.id))}</button>`).join("")}</div>
+    <div class="nav-menu" role="menu">${it.items.map(x=>{
+     const locked=x.id==="heroes"&&AUTH.checked&&!heroesAccess();
+     return `<button class="nav-menu-item${tab===x.id?" on":""}${locked?" locked":""}" role="menuitem"${locked?' title="Solo para suscriptores de Twitch" aria-label="Héroes, solo para suscriptores de Twitch"':""} onclick="go('${x.id}')"><span class="ic" style="color:${x.color}">${x.ic}</span>${x.label}${locked?'<span class="nav-lock" aria-hidden="true">🔒</span>':""}${badgeHtml(badgeOf(x.id))}</button>`}).join("")}</div>
    </div>`}).join("")+"</div>";
  $("#nav").classList.toggle("menu-open",!!navOpenId);
  if(navOpenId)positionNavMenu(document.querySelector(`[data-nav-group="${navOpenId}"]`));
@@ -1268,7 +1306,13 @@ function openBell(){
  <button class="btn ghost" onclick="closeModal();go('avisos')">Ver avisos</button></div>`);
 }
 const VIEWS={};
-function go(t){const y=window.scrollY;tab=t;navOpenId=null;renderChrome();(VIEWS[t]||VIEWS.inicio)();
+function go(t){
+ if(t==="heroes"&&!heroesAccess()){
+  navOpenId=null;renderChrome();
+  if(!AUTH.checked){loadAuth().then(()=>{renderChrome();if(heroesAccess())go("heroes");else openHeroesLock()});return}
+  openHeroesLock();return;
+ }
+ const y=window.scrollY;tab=t;navOpenId=null;renderChrome();(VIEWS[t]||VIEWS.inicio)();
  const restore=()=>{const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
   window.scrollTo({top:Math.min(y,max),behavior:"instant"})};
  restore();requestAnimationFrame(restore)}
@@ -1987,8 +2031,9 @@ function openProfile(){
      <span class="small">(las estadísticas solo se ven si tu perfil de carrera está en público: Opciones &gt; Social &gt; Perfil de carrera)</span>`:""}</p>`:""}
  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">🟣 Suscripción de Twitch</h3>
  <p class="mut">${isSubPriv()
-   ?`Tienes las ventajas de sub activas${subState().months?` · ${subState().months} mes(es) estimado(s) en la web`:""}: color y firma en tu tarjeta, sobre gratis cada sábado e insignias de 1, 5 y 12 meses.`
-   :"Suscríbete a Maykzzz en Twitch y desbloquea color y firma en tu tarjeta, sobre gratis cada sábado e insignias de sub."}</p>
+   ?`Tienes las ventajas de sub activas${subState().months?` · ${subState().months} mes(es) estimado(s) en la web`:""}: apartado Héroes con counters, recomendación y perks, color y firma en tu tarjeta, sobre gratis cada sábado e insignias de 1, 5 y 12 meses.`
+   :"Suscríbete a Maykzzz en Twitch y desbloquea el apartado Héroes con counters, recomendación y perks, color y firma en tu tarjeta, sobre gratis cada sábado e insignias de sub."}</p>
+ <p class="prime-line">🟣 ${PRIME_LINE}</p>
  <div class="row"><a class="btn pur" href="${subCheckHref()}">Comprobar mi suscripción</a>
  <span id="sub-pack-box">${subPackHtml()}</span></div></div>
  <div id="profile-sub-box">${subCustomHtml("profile",profileDraft)}</div>
@@ -3427,6 +3472,7 @@ VIEWS.sorteos=function(){
      <p class="giveaway-who">Participan todos los suscriptores de Twitch.</p>
      <p class="giveaway-how">No tienes que apuntarte a nada: si estás suscrito cuando termine el plazo, entras automáticamente en el sorteo.</p>
      <a class="pill-btn pill-subscribe" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">${TWITCH_ICON} Suscribirme en Twitch</a>
+     <p class="giveaway-prime">🟣 ${PRIME_LINE}</p>
      ${giveawayAdmin()?`<div class="giveaway-admin">
        <button class="pill-btn pill-edit-giveaway" onclick="editGiveaway('${g.id}')">✏️ Editar</button>
        <button class="pill-btn pill-close" onclick="giveawayClosing='${g.id}';VIEWS.sorteos()">🏆 Cerrar sorteo</button>
@@ -3449,6 +3495,7 @@ VIEWS.sorteos=function(){
      <div class="giveaway-prize">Sin sorteo activo</div>
      <p class="giveaway-how">El sorteo mensual para subs aparecerá aquí. Participan todos los suscriptores de Twitch automáticamente.</p>
      <a class="pill-btn pill-subscribe" href="https://www.twitch.tv/maykzzzplay" target="_blank" rel="noopener">${TWITCH_ICON} Suscribirme en Twitch</a>
+     <p class="giveaway-prime">🟣 ${PRIME_LINE}</p>
      </div></div>`}
   ${done.length?`<button class="pill-btn finished-toggle ${finishedOpen?"open":""}" onclick="finishedOpen=!finishedOpen;VIEWS.sorteos()">
      <span>🏆 Sorteos finalizados <span class="n">(${done.length})</span></span><span class="chev">▾</span></button>
@@ -5344,6 +5391,7 @@ async function votePerk(hero,level,choice){
   const d=await r.json().catch(()=>null);
   if(d?.ok){perkVotes={counts:d.counts||{},mine:d.mine||{},loaded:true};VIEWS.heroes()}
   else if(d?.error==="sin_sesion")needConnected("votar las perks");
+  else if(d?.error==="no_sub")openHeroesLock();
   else notify("⭐ Perks","No se ha podido guardar el voto.");
  }catch(e){notify("⭐ Perks","No se ha podido guardar el voto.")}
 }
@@ -5395,6 +5443,15 @@ function heroPerks(){
  </section>`;
 }
 VIEWS.heroes=function(){
+ if(!heroesAccess()){
+  if(!AUTH.checked){
+   $("#main").innerHTML=`<div class="card"><p class="mut">Comprobando tu suscripción de Twitch…</p></div>`;
+   loadAuth().then(()=>{renderChrome();if(tab==="heroes")VIEWS.heroes()});
+   return;
+  }
+  $("#main").innerHTML=`<div class="card heroes-lock-card">${heroesLockHtml()}</div>`;
+  return;
+ }
  const modes=[["fichas","📇 Fichas"],["counters","🎯 Counters"],
   ["equipos","🛡️ Equipos 5v5"],["recomendacion","🧭 Recomendación"],["perks","⭐ Perks"]];
  $("#main").innerHTML=`<div class="hx-wrap">
@@ -5589,15 +5646,17 @@ async function friendAction(key,action){
  }catch(e){}
 }
 
-/* Novedades 30 dic 2026: nuevo apartado Héroes en Meta y, si hay
-   sorteo activo, bloque de sorteo en la misma tarjeta. Una sola
-   vez por persona (marca nueva news-heroes-sorteo: también le sale
-   a quien ya vio la tarjeta solo-Héroes de la v=20261230m). Es el
-   único mensaje de entrada: la bienvenida se quitó el 30 dic 2026. */
-const NEWS_KEY="maykzzzplay-novedades-heroes-sorteo-20261230-vista";
+/* Novedades 30 dic 2026: nuevo apartado Héroes en Meta (solo
+   subs de Twitch, con asterisco y línea de Prime desde la
+   v=20261230p) y, si hay sorteo activo, bloque de sorteo en la
+   misma tarjeta. Una sola vez por persona (marca
+   news-heroes-sorteo-v3: le sale una vez también a quien vio la
+   tarjeta anterior). Es el único mensaje de entrada: la
+   bienvenida se quitó el 30 dic 2026. */
+const NEWS_KEY="maykzzzplay-novedades-heroes-sorteo-v3-20261230-vista";
 function closeNews(){
  try{localStorage.setItem(NEWS_KEY,"1")}catch(e){}
- S.seenFlags["news-heroes-sorteo"]=1;S.seenFlags["news-heroes"]=1;save();
+ S.seenFlags["news-heroes-sorteo-v3"]=1;S.seenFlags["news-heroes-sorteo-v2"]=1;S.seenFlags["news-heroes"]=1;save();
  document.querySelector("#newsOverlay")?.remove();
 }
 function openHeroesFromNews(){closeNews();go("heroes")}
@@ -5623,12 +5682,25 @@ function giveawayEndLabel(g){
  if(isNaN(d))return "";
  return d.toLocaleDateString("es-ES",{day:"numeric",month:"long"});
 }
+function giveawayEndTime(g){
+ const d=new Date(g?.ends);
+ if(isNaN(d))return "";
+ return d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+}
+function giveawayDaysLeft(g){
+ const d=new Date(g?.ends);
+ if(isNaN(d))return "";
+ const days=Math.ceil((d.getTime()-Date.now())/86400000);
+ if(days<=0)return "¡Acaba hoy!";
+ if(days===1)return "Queda 1 día";
+ return "Quedan "+days+" días";
+}
 let newsShowing=false,newsTries=0;
 async function showNewsIfDue(){
  if(newsShowing||document.querySelector("#newsOverlay"))return;
- const seen=()=>!!S.seenFlags["news-heroes-sorteo"];
+ const seen=()=>!!S.seenFlags["news-heroes-sorteo-v3"];
  if(seen())return;
- try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo"]=1;return}}catch(e){return}
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v3"]=1;return}}catch(e){return}
  newsShowing=true;
  /* Los sorteos vienen de los datos compartidos y la marca de visto
     puede venir del estado personal de la cuenta: se espera a ambos
@@ -5642,7 +5714,7 @@ async function showNewsIfDue(){
  }catch(e){}
  newsShowing=false;
  if(seen())return;
- try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo"]=1;return}}catch(e){return}
+ try{if(localStorage.getItem(NEWS_KEY)){S.seenFlags["news-heroes-sorteo-v3"]=1;return}}catch(e){return}
  if(document.querySelector("#newsOverlay"))return;
  /* Si hay otra ventana abierta (p. ej. completar perfil tras
     iniciar sesión), se espera un poco en vez de taparla. */
@@ -5651,13 +5723,20 @@ async function showNewsIfDue(){
  }
  const g=activeGiveawayForNews();
  const endLabel=g?giveawayEndLabel(g):"";
- const heroesBlock=`<div class="news-block">
-   <h2 class="news-block-title">🦸 ¡Nuevo apartado:<br><span class="welcome-brand">HÉROES!</span></h2>
-   <p class="news-block-text">Dentro del botón <b>Meta</b> tienes el nuevo apartado de <b>Héroes</b>: aprende qué personajes le hacen counter a cada héroe y a cuáles les haces counter tú, y mira las perks más seleccionadas de cada uno.</p>
+ const endTime=g?giveawayEndTime(g):"";
+ const daysLeft=g?giveawayDaysLeft(g):"";
+ const heroesBlock=`<div class="news-block news-block-heroes">
+   <div class="news-eyebrow">⚔️ ¡Nuevo apartado!</div>
+   <h2 class="news-block-title news-title-heroes">HÉROES</h2>
+   <p class="news-block-text">Dentro del botón <b>Meta</b>: aprende qué personajes le hacen counter a cada héroe, a cuáles les haces counter tú y las perks más seleccionadas.*</p>
+   <p class="news-footnote">*Solo para suscriptores de Twitch.<br>🟣 Con Twitch Prime, la suscripción te sale gratis.</p>
+   <div class="news-chips"><span>Counters</span><span>Perks</span><span>Recomendación</span></div>
   </div>`;
  const giveawayBlock=g?`<div class="news-block news-block-giveaway">
-   <h2 class="news-block-title">🎁 ¡SORTEO<br>EN MARCHA!</h2>
-   <p class="news-block-text">En el apartado <b>Sorteos</b> hay un sorteo en marcha${endLabel?` que acaba el <b>${esc(endLabel)}</b>`:""}. ¡Todavía estás a tiempo!</p>
+   <div class="news-eyebrow news-eyebrow-giveaway">🎁 Sorteo</div>
+   <h2 class="news-block-title">EN MARCHA</h2>
+   <p class="news-block-text">En el apartado <b>Sorteos</b> hay un sorteo en marcha. ¡Todavía estás a tiempo!</p>
+   ${endLabel?`<div class="news-date"><span class="news-date-day">${esc(endLabel)}</span>${endTime?`<span class="news-date-time">${esc(endTime)}</span>`:""}${daysLeft?`<span class="news-date-left">${esc(daysLeft)}</span>`:""}</div>`:""}
   </div>`:"";
  const ov=document.createElement("div");
  ov.id="newsOverlay";ov.className="welcome-overlay";
@@ -5669,7 +5748,7 @@ async function showNewsIfDue(){
   <div class="welcome-kicker">✨ Novedades ✨</div>
   <div class="news-blocks${g?" two":""}">${heroesBlock}${giveawayBlock}</div>
   <div class="xmas-btns news-btns">
-   <button class="btn welcome-btn" onclick="openHeroesFromNews()">Ver Héroes 🦸</button>
+   <button class="btn welcome-btn" onclick="openHeroesFromNews()">Ver Héroes ${heroesAccess()?"⚔️":"🔒"}</button>
    ${g?`<button class="btn welcome-btn news-btn-giveaway" onclick="openGiveawayFromNews()">Ver sorteo 🎁</button>`:""}
    <button class="btn ghost welcome-btn" onclick="closeNews()">¡A jugar! 🎮</button>
   </div>

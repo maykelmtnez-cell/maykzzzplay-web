@@ -1,5 +1,31 @@
 # MaykzzzPlay · maykzzzplay.com
 
+> 30 dic 2026 (caché v=20261230p): Héroes pasa a ser solo para
+> suscriptores de Twitch (ventajas de sub verificadas, incluida la
+> semana de gracia; Maykzzz como administrador entra siempre).
+> Tier List sigue pública. Quien no sea sub ve un candado 🔒 en
+> Héroes dentro del desplegable Meta y, al pulsarlo (o llegar por
+> la tarjeta de novedades o cualquier otra vía), un mensaje con
+> los casos sin cuenta / sin Twitch vinculado / Twitch vinculado
+> sin suscripción, botón de suscribirse, botón de
+> vincular/comprobar según el caso y la línea de Twitch Prime
+> («¿Tienes Twitch Prime? Suscríbete gratis cada mes con tu
+> Prime.»), que también sale en la tarjeta de novedades (con
+> asterisco «*Solo para suscriptores de Twitch.» en el bloque de
+> Héroes y marca nueva news-heroes-sorteo-v3), en el bloque de
+> suscripción de Mi perfil y en la zona de suscribirse de
+> Sorteos. Votar perks en servidor también exige sub (403
+> no_sub). Acumulativo sobre v=20261230o.
+>
+> 30 dic 2026 (caché v=20261230o): rediseño estético de la tarjeta
+> de novedades tras verla Maykzzz en captura: título de Héroes en
+> una línea («⚔️ ¡Nuevo apartado!» + «HÉROES» en grande, fuera el
+> emoji de superhéroe), bloques a la misma altura con pie alineado
+> (chips Counters/Perks/Recomendación y fecha grande del sorteo con
+> hora real y días que quedan). Comportamiento igual; marca de
+> visto nueva (news-heroes-sorteo-v2) para verla una vez con el
+> diseño nuevo. Acumulativo sobre v=20261230n.
+>
 > 30 dic 2026 (caché v=20261230n): la tarjeta de novedades lleva
 > dos bloques en la misma tarjeta: Héroes y, solo mientras haya un
 > sorteo en marcha de verdad (sin ganador y con fecha de fin en el
@@ -713,9 +739,9 @@ cliente y servidor antes de comparar, sin tocar el anti-borrado
 solo, caché `v=20261223p`.
 
 
-## Héroes (privado 23 dic 2026, público desde el 30 dic 2026)
+## Héroes (privado 23 dic 2026, público el 30 dic 2026 y solo para subs de Twitch desde ese mismo día)
 
-Héroes vive en el desplegable Meta ▾, junto a Tier List, y es pública: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5, recomendación y perks con votación (tabla `perk_votes` en D1, se crea sola; ver conteos sin cuenta, votar con cuenta). Counters de Counterwatch (29-dic-2026, partidas reales 5v5 todos los rangos), perks de wiki.counterpick.app y % de elección 🦊 OW Kitsune leídos el 28-dic-2026 (competitivo 5v5 de streamers, acumulado 6-oct a 18-dic-2026; tabla fija `PERK_KITSUNE` en app.js, sin llamadas en vivo).
+Héroes vive en el desplegable Meta ▾, junto a Tier List (pública), y es solo para suscriptores de Twitch con ventajas verificadas (incluida la semana de gracia) y para el administrador; quien no sea sub ve candado y mensaje de suscripción con línea de Twitch Prime: fichas de los 55 héroes, counters, cara a cara, comparador de equipos 5v5, recomendación y perks con votación (tabla `perk_votes` en D1, se crea sola; votar exige sub en servidor, 403 `no_sub` si no). Counters de Counterwatch (29-dic-2026, partidas reales 5v5 todos los rangos), perks de wiki.counterpick.app y % de elección 🦊 OW Kitsune leídos el 28-dic-2026 (competitivo 5v5 de streamers, acumulado 6-oct a 18-dic-2026; tabla fija `PERK_KITSUNE` en app.js, sin llamadas en vivo).
 
 
 ## Ventajas subs de Twitch (24 dic 2026)

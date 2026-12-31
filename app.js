@@ -2227,6 +2227,9 @@ function toggleHero(name){
 }
 function saveProfile(){
  const name=$("#pf-name").value.trim();if(!name){alert("Pon tu nombre");return}
+ // Guardado expreso del usuario: el bloque se fecha ahora sí o sí,
+ // para que la copia vieja del servidor no lo revierta al fusionar.
+ S.blockAt.profile=Date.now();
  const old=S.profile?.name;
  S.profile={...(S.profile||{}),name,battletag:$("#pf-bt").value.trim(),rank:profileDraft.rank,role:$("#pf-role").value,
   server:$("#pf-server").value,platform:$("#pf-platform").value,heroes:profileDraft.heroes,
@@ -4362,6 +4365,7 @@ function duoHoursTextFrom(hours){
 }
 function saveDuoCard(){
  if(!needConnected("guardar tu tarjeta de Buscar dúo"))return;
+ S.blockAt.duo=Date.now();S.blockAt.profile=Date.now();
  const d=duoDraft;
  S.duo.roles=d.roles;S.duo.myRole=$("#ds-mainrole").value;S.duo.modes=d.modes;
  S.duo.wantRoles=[...(d.wantRoles||["Me da igual"])];S.duo.wantRole=S.duo.wantRoles.join(" + ");S.duo.server=d.server;S.duo.platform=d.platform;S.duo.rank=d.rank;

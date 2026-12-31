@@ -2234,8 +2234,11 @@ function saveProfile(){
   nameColor:profileDraft.nameColor||"",firma:profileDraft.firma||""};
  delete S.profile.isAdmin;delete S.profile.admin;delete S.profile.isCreator;
  S.duo.platform=S.profile.platform;
- if(old&&old!==name)S.teams.forEach(t=>{if(t.captain===old)t.captain=name;
-   t.members.forEach(m=>{if(m&&m.name===old)m.name=name})});
+ // Nombre y rango nuevos también en su equipo (31 dic 2026).
+ S.teams.forEach(t=>{if(old&&t.captain===old)t.captain=name;
+   t.members.forEach(m=>{if(m&&(m.name===old||m.name===name)){m.name=name;m.rank=S.profile.rank}})});
+ (S.teams||[]).forEach(t=>(t.requests||[]).forEach(r=>{
+   if(r&&(r.name===old||r.name===name)){r.name=name;r.rank=S.profile.rank}}));
  save();closeModal();VIEWS[tab]();
 }
 function giftPacks(){
@@ -4370,6 +4373,8 @@ function saveDuoCard(){
  if(S.profile){S.profile.rank=d.rank;S.profile.server=d.server;S.profile.role=S.duo.myRole;
   if(S.duo.battletag)S.profile.battletag=S.duo.battletag;
   if(S.duo.discord)S.profile.discord=S.duo.discord}
+ if(S.profile)S.teams.forEach(t=>t.members.forEach(m=>{
+  if(m&&m.name===S.profile.name)m.rank=S.profile.rank}));
  duoDraft=null;save();sub.duo="buscar";VIEWS.duo();
  notify("💞 Tarjeta guardada","Tu tarjeta de Buscar dúo está actualizada.");
 }

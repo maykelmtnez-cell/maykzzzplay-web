@@ -1999,7 +1999,9 @@ async function putShared(env,request){
    for(let i=0;i<om.length;i++){
     if(sameJson(om[i]??null,nm[i]??null))continue;
     const mine=om[i]&&actorNames.has(normName(om[i].name));
-    if(!mine||!(nm[i]===null||(nm[i]&&nm[i].rank===om[i].rank)))
+    // Uno mismo puede salir, renombrarse o cambiarse el rango en
+    // su equipo (31 dic 2026); lo demás, solo capitán o admin.
+    if(!mine||!(nm[i]===null||(nm[i]&&actorNames.has(normName(nm[i].name)))))
      return deny("solo_capitan_o_admin");
    }
    neu.captainKey=old.captainKey||"";

@@ -2412,21 +2412,32 @@ function toggleTournamentOpen(id){
  const t=S.tournaments.find(x=>x.id===id);if(!t)return;
  t.open=!t.open;save();VIEWS[tab]();
 }
-function joinTournament(id){
+async function joinTournament(id){
  const tt=S.tournaments.find(x=>x.id===id);
  if(tt&&tt.open===false){alert("Las inscripciones de este torneo todavía no están abiertas.");return}
  if(!needProfile())return;
  const t=S.tournaments.find(x=>x.id===id),team=myTeam();
  if((t.format==="5v5"||t.format==="6v6")&&!team){
   alert("Este torneo es por equipos: crea tu equipo o únete a uno primero.");go("equipos");return}
+ if(team&&t.format!=="1v1"&&!isTeamCaptain(team)){
+  alert("Solo el capitán de «"+team.name+"» ("+team.captain+") puede apuntar al equipo al torneo. Pídele que lo apunte él.");return}
  const entry={name:t.format==="1v1"?S.profile.name:(team?.name||S.profile.name),rank:S.profile.rank};
  if(t.signups.some(s=>s.name===entry.name)){alert("Ya estáis apuntados.");return}
  if(t.cap&&t.signups.length>=t.cap){
   t.waitlist.push(entry);
   notify("Lista de espera: "+t.title,"Estás en el puesto "+t.waitlist.length+". Si alguien se retira, entras automáticamente.");}
- else{t.signups.push(entry);S.stats.tournaments++;
-  notify("Apuntado a "+t.title,"Nos vemos el "+new Date(t.when).toLocaleString("es-ES")+".");}
+ else{t.signups.push(entry);S.stats.tournaments++;}
  save();VIEWS[tab]();
+ let res=await pushShared("tournaments");
+ if(!res.ok&&res.status===409){
+  const t2=S.tournaments.find(x=>x.id===id);
+  if(t2&&!t2.signups.some(x=>x.name===entry.name)&&!t2.waitlist.some(x=>x.name===entry.name)){
+   if(t2.cap&&t2.signups.length>=t2.cap)t2.waitlist.push(entry);else t2.signups.push(entry);
+   sharedHashes.tournaments="";res=await pushShared("tournaments");VIEWS[tab]();
+  }else res={ok:true};
+ }
+ if(res.ok)notify("Apuntado a "+t.title,"Nos vemos el "+new Date(t.when).toLocaleString("es-ES")+".");
+ else notify("Inscripción no guardada","No se ha podido guardar tu inscripción ("+(res.error||"sin conexión")+"). Recarga e inténtalo otra vez.");
 }
 function leaveTournament(id){
  const t=S.tournaments.find(x=>x.id===id);

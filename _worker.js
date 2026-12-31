@@ -2015,6 +2015,8 @@ async function putShared(env,request){
  if(name==="tournaments"&&!isAdm){
   const teamsRow=await auth.db.prepare(
    "SELECT data FROM shared_collections WHERE name='teams'").first();
+  // Apuntar al equipo solo puede hacerlo su capitán (decisión de
+  // Maykzzz, 31 dic 2026).
   const myTeams=new Set(parseJsonArray(teamsRow?.data)
    .filter(t=>isCaptain(t)).map(t=>normName(t.name)));
   const ownEntry=e=>actorNames.has(normName(e?.name))||myTeams.has(normName(e?.name));
